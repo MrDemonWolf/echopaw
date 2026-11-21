@@ -5,14 +5,21 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct CharacterPack {
-    let idle: NSImage
-    let talking: NSImage
-    let blinking: NSImage?
-    let talkingBlinking: NSImage?
+    let poses: CharacterPoses
     let name: String
+    let outfits: [CharacterOutfit]
+    let accessories: [CharacterAccessory]
+    private let anchors: [String: CharacterAnchor]
+
+    var idle: NSImage { poses.idle }
+    var talking: NSImage { poses.talking }
+    var blinking: NSImage? { poses.blinking }
+    var talkingBlinking: NSImage? { poses.talkingBlinking }
 
     private static let maximumPNGBytes = 16 * 1024 * 1024
-    private static let maximumStoredBytes = 4 * maximumPNGBytes + 16 * 1024
+    private static let maximumPackBytes = 80 * 1024 * 1024
+    private static let maximumManifestBytes = 64 * 1024
+    private static let maximumStoredBytes = maximumPackBytes + 2 * maximumManifestBytes
     private static let maximumDimension = 2_048
     private static let fileFlags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC
 
@@ -64,23 +71,49 @@ struct CharacterPack {
         guard directory >= 0 else { throw PackError.folderUnavailable }
         defer { close(directory) }
 
-        func source(_ name: String) throws -> Data? {
-            let file = openat(directory, name, fileFlags)
+        var remainingBytes = maximumPackBytes
+        func source(_ name: String, limit: Int = maximumPNGBytes) throws -> Data? {
+            let components = name.split(separator: "/", omittingEmptySubsequences: false)
+            guard let filename = components.last,
+                  components.count == 1 || (components.count == 2 && components.first == "art"),
+                  filename.utf8.count <= 120, !filename.hasPrefix("."),
+                  filename.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) ||
+                      (97...122).contains($0) || [45, 46, 95].contains($0) })
+            else { throw PackError.invalidPath }
+            let parent = components.count == 1 ? directory :
+                openat(directory, "art", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard parent >= 0 else { throw PackError.sourceUnavailable(name) }
+            defer { if parent != directory { close(parent) } }
+            let file = openat(parent, String(filename), fileFlags)
             if file < 0, errno == ENOENT { return nil }
             guard file >= 0 else { throw PackError.sourceUnavailable(name) }
             defer { close(file) }
-            return try read(file, maximumBytes: maximumPNGBytes, name: name)
+            let data = try read(file, maximumBytes: limit, name: name)
+            remainingBytes -= data.count
+            guard remainingBytes >= 0 else { throw PackError.packTooLarge }
+            return data
         }
 
         guard let idle = try source("idle.png") else { throw PackError.sourceUnavailable("idle.png") }
         guard let talking = try source("talking.png") else { throw PackError.sourceUnavailable("talking.png") }
-        let stored = try StoredPack(
+        var stored = try StoredPack(
             name: folder.lastPathComponent,
             idle: idle,
             talking: talking,
             blinking: source("blinking.png"),
             talkingBlinking: source("talking-blinking.png")
         )
+        if let data = try source("manifest.json", limit: maximumManifestBytes) {
+            guard let manifest = try? JSONDecoder().decode(CharacterWardrobeManifest.self, from: data) else {
+                throw PackError.invalidWardrobe
+            }
+            stored.name = manifest.name ?? stored.name
+            stored.wardrobe = try manifest.loadAssets { path in
+                guard path.lowercased().hasSuffix(".png") else { throw PackError.invalidPath }
+                guard let data = try source(path) else { throw PackError.sourceUnavailable(path) }
+                return data
+            }
+        }
         return try save(stored, storageRoot: storageRoot)
     }
 
@@ -122,38 +155,75 @@ struct CharacterPack {
     }
 
     func image(isTalking: Bool, isBlinking: Bool) -> NSImage {
-        if isTalking { return isBlinking ? talkingBlinking ?? talking : talking }
-        return isBlinking ? blinking ?? idle : idle
+        poses.image(isTalking: isTalking, isBlinking: isBlinking)
+    }
+
+    func look(outfitID: String?, accessories selected: Set<String>, mirrored: Bool) throws -> CharacterPoses {
+        let outfit = outfits.first { $0.id == outfitID }
+        let layout = anchors.merging(outfit?.anchors ?? [:]) { _, override in override }
+        return try (outfit?.poses ?? poses).composed(
+            accessories: accessories.filter { selected.contains($0.id) }, anchors: layout, mirrored: mirrored
+        )
     }
 
     private init(_ stored: StoredPack) throws {
-        let idle = try Self.decodePNG(stored.idle, name: "idle.png")
-        let talking = try Self.decodePNG(stored.talking, name: "talking.png")
-        guard idle.width == talking.width, idle.height == talking.height else {
-            throw PackError.canvasMismatch("talking.png")
-        }
-
+        var remainingPixels = 16 * 1024 * 1024
+        let idle = try Self.decodePNG(stored.idle, name: "idle.png", remainingPixels: &remainingPixels)
         let size = NSSize(width: idle.width, height: idle.height)
-        func blinkImage(_ data: Data?, named name: String) throws -> NSImage? {
-            guard let data else { return nil }
-            let image = try Self.decodePNG(data, name: name)
+        func poseImage(_ data: Data, named name: String) throws -> NSImage {
+            let image = try Self.decodePNG(data, name: name, remainingPixels: &remainingPixels)
             guard image.width == idle.width, image.height == idle.height else {
                 throw PackError.canvasMismatch(name)
             }
             return NSImage(cgImage: image, size: size)
         }
-        self.idle = NSImage(cgImage: idle, size: size)
-        self.talking = NSImage(cgImage: talking, size: size)
-        self.blinking = try blinkImage(stored.blinking, named: "blinking.png")
-        self.talkingBlinking = try blinkImage(stored.talkingBlinking, named: "talking-blinking.png")
-        let cleaned = stored.name
+        poses = try CharacterPoses(
+            idle: NSImage(cgImage: idle, size: size), talking: poseImage(stored.talking, named: "talking.png"),
+            blinking: stored.blinking.map { try poseImage($0, named: "blinking.png") },
+            talkingBlinking: stored.talkingBlinking.map { try poseImage($0, named: "talking-blinking.png") }
+        )
+        name = Self.displayName(stored.name, fallback: "Imported character")
+        let outfitAssets = stored.wardrobe?.outfits ?? [:]
+        let accessoryAssets = stored.wardrobe?.props ?? [:]
+        let commonAnchors = stored.wardrobe?.anchors ?? [:]
+        guard outfitAssets.count <= 8, accessoryAssets.count <= 8,
+              CharacterWardrobeAssets.validAnchors(commonAnchors)
+        else { throw PackError.invalidWardrobe }
+        anchors = commonAnchors
+        outfits = try outfitAssets.sorted { $0.key < $1.key }.map { id, outfit in
+            guard CharacterWardrobeAssets.validID(id),
+                  CharacterWardrobeAssets.validAnchors(outfit.anchors, overriding: commonAnchors) else {
+                throw PackError.invalidWardrobe
+            }
+            let title = Self.displayName(outfit.name, fallback: id)
+            let assets = outfit.poses
+            let frames = try CharacterPoses(
+                idle: poseImage(assets.idle, named: "\(title) idle"), talking: poseImage(assets.talking, named: "\(title) talking"),
+                blinking: assets.blinking.map { try poseImage($0, named: "\(title) blink") },
+                talkingBlinking: assets.talkingBlinking.map { try poseImage($0, named: "\(title) talking blink") }
+            )
+            return CharacterOutfit(id: id, name: title, poses: frames, anchors: outfit.anchors)
+        }
+        accessories = try accessoryAssets.sorted { $0.key < $1.key }.map { id, asset in
+            guard CharacterWardrobeAssets.validID(id), (0.05...4).contains(asset.scale),
+                  (-360...360).contains(asset.rotationDegrees), asset.anchor.map({ commonAnchors[$0] != nil }) ?? true
+            else { throw PackError.invalidWardrobe }
+            let title = Self.displayName(asset.name, fallback: id)
+            let image = try Self.decodePNG(asset.image, name: title, remainingPixels: &remainingPixels)
+            return CharacterAccessory(id: id, name: title, image: image, anchor: asset.anchor,
+                                      scale: asset.scale, rotationDegrees: asset.rotationDegrees)
+        }
+    }
+
+    private static func displayName(_ name: String?, fallback: String) -> String {
+        let cleaned = (name ?? "")
             .components(separatedBy: .controlCharacters)
             .joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        self.name = cleaned.isEmpty ? "Imported character" : String(cleaned.prefix(80))
+        return cleaned.isEmpty ? fallback : String(cleaned.prefix(80))
     }
 
-    private static func decodePNG(_ data: Data, name: String) throws -> CGImage {
+    private static func decodePNG(_ data: Data, name: String, remainingPixels: inout Int) throws -> CGImage {
         guard data.count <= maximumPNGBytes,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetType(source) as String? == UTType.png.identifier,
@@ -167,6 +237,8 @@ struct CharacterPack {
         guard width <= maximumDimension, height <= maximumDimension else {
             throw PackError.canvasTooLarge(name)
         }
+        remainingPixels -= width * height
+        guard remainingPixels >= 0 else { throw PackError.packTooLarge }
 
         let container = CGImageSourceCopyProperties(source, nil) as? [CFString: Any]
         let png = container?[kCGImagePropertyPNGDictionary] as? [CFString: Any]
@@ -214,15 +286,16 @@ struct CharacterPack {
     }
 
     private struct StoredPack: Codable {
-        let name: String
+        var name: String
         let idle: Data
         let talking: Data
         let blinking: Data?
         let talkingBlinking: Data?
+        var wardrobe: CharacterWardrobeAssets? = nil
     }
 }
 
-private enum PackError: LocalizedError {
+enum PackError: LocalizedError {
     case sampleUnavailable
     case savedUnavailable
     case folderUnavailable
@@ -231,6 +304,11 @@ private enum PackError: LocalizedError {
     case invalidPNG(String)
     case canvasTooLarge(String)
     case canvasMismatch(String)
+    case unsupportedManifest
+    case invalidWardrobe
+    case invalidPath
+    case packTooLarge
+    case renderFailed
     case saveFailed
 
     var errorDescription: String? {
@@ -244,13 +322,23 @@ private enum PackError: LocalizedError {
         case let .sourceUnavailable(name):
             "Add a readable \(name) file to the folder. Aliases and symbolic links cannot be imported."
         case let .fileTooLarge(name):
-            "\(name) must be 16 MiB or smaller."
+            name == "manifest.json" ? "The manifest must be 64 KiB or smaller." : "\(name) must be 16 MiB or smaller."
         case let .invalidPNG(name):
             "\(name) could not be opened as a static PNG."
         case let .canvasTooLarge(name):
             "\(name) must be 2048 × 2048 pixels or smaller."
         case let .canvasMismatch(name):
             "Export \(name) with the same canvas size as idle.png."
+        case .unsupportedManifest:
+            "Use version 1 of the character manifest."
+        case .invalidWardrobe:
+            "Check the outfit, accessory and anchor entries in manifest.json."
+        case .invalidPath:
+            "Use plain PNG filenames at the pack root or in art/."
+        case .packTooLarge:
+            "Use fewer or smaller PNGs. A pack can contain up to 80 MiB of source art and 16 million decoded pixels."
+        case .renderFailed:
+            "The character layers could not be drawn. Try smaller artwork."
         case .saveFailed:
             "The character could not be saved. Free some space or check folder permissions and try again."
         }

@@ -2,6 +2,12 @@
 
 Specification proposal, 2026-11-18. An artist can start with a folder containing `idle.png` and `talking.png`. Export both with the same canvas, transparent background and registration. Align faces and body positions in the source art. The app icon and shipped example art have their own sources and licenses.
 
+## Implemented pilot format
+
+Folder import recognizes the base files `idle.png` and `talking.png` and optional `blinking.png` and `talking-blinking.png`. Add a version `1` manifest for named outfits, independent accessories and normalized anchors. Each outfit needs its own idle and talking pair and can supply `blinking`, `talkingBlinking` and anchor overrides. An outfit without closed-eye art keeps its matching open-eye pose during a blink. See the [manifest example](../../apps/docs/src/content/docs/character/props-outfits.md).
+
+The pilot supports up to eight outfits, eight accessories and 16 anchors per layout. Declared image paths are plain PNG filenames at the pack root or directly inside `art/`. The 64 KiB manifest and PNG references stay within an 80 MiB source budget. Static PNGs are limited to 16 MiB each, 2048 pixels per side and 16 Mi decoded pixels across the pack. An invalid reference leaves the previously saved pack in place. Selected poses are composited on appearance changes and reused by the editor and the same OBS panel. The pack and up to four composited poses are held in memory. Expressions, manifest-based base blink timing and export remain proposals below.
+
 ```text
 Example Character/
   idle.png
