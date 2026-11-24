@@ -5,6 +5,7 @@ Research checked 2026-11-18. Voice activity and wake-phrase listening are indepe
 | Feature | Reads | Produces | Sends |
 | --- | --- | --- | --- |
 | Voice activity | Short windows of selected microphone samples | A local state such as attentive, then idle | Nothing to the cloud |
+| Talk rehearsal | Selected microphone samples during a deliberate turn of up to eight seconds | The latest local transcript, shown for five seconds after release | Nothing to the cloud |
 | Wake phrase | Selected microphone samples during an explicitly enabled local recognition session | One keyword event after a valid match | The event can initiate a normal, PackGuard-checked OpenAI text interaction. Audio and transcripts stay local in this mode. |
 | Push-to-talk | Mic samples during a bounded, deliberate turn after initial consent | A wake or ask event, with local transcript only when the user explicitly chooses a voice question | For a voice question, show that recognized text may be sent to OpenAI with the request. |
 | Cloud transcription, later | A deliberately captured short clip | Recognized text for one turn | Audio leaves the Mac only in this separately disclosed, explicit opt-in mode. |
@@ -15,7 +16,7 @@ Use one input path and one input device for both features. Expose System Default
 
 Request macOS microphone access only after the user chooses a mic feature or PTT. Use `NSMicrophoneUsageDescription` and confirm the hardened-runtime Audio Input entitlement on the signed build. The Apple Speech framework has its own `NSSpeechRecognitionUsageDescription` and authorization flow, including local-only use. Request it only for recognition. Denied or revoked permission leaves the corresponding feature off and gives a System Settings path and manual trigger. If a selected input disappears or playback/reconfiguration invalidates a turn, discard in-flight buffers and ask the user to resume after reconnect. No silent substitution of a loopback or another microphone. On sleep, quit or emergency stop, transition to off and release capture. [Apple macOS capture authorization](https://developer.apple.com/documentation/bundleresources/requesting-authorization-for-media-capture-on-macos), [Audio Input entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.device.audio-input), [Speech permissions](https://developer.apple.com/documentation/speech/asking-permission-to-use-speech-recognition).
 
-Keep samples only in bounded volatile buffers. Discard partial text as the turn ends. Store neither recordings nor raw transcripts by default. Diagnostics may report counts and reasons such as permission denied or cancelled without attaching audio or transcriptions. Validate zero outgoing audio during voice activity and local wake testing using traffic inspection and offline operation.
+Keep samples only in bounded volatile buffers. At the end of a Talk rehearsal, keep only the latest recognized text in memory for the five-second preview. Cancellation clears it immediately. Store neither recordings nor raw transcripts by default. Diagnostics may report counts and reasons such as permission denied or cancelled without attaching audio or transcriptions. Validate zero outgoing audio during voice activity and local wake testing using traffic inspection and offline operation.
 
 ## A. Voice activity reactions
 

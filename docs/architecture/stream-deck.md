@@ -9,7 +9,7 @@ Research checked 2026-11-18. Ship keyboard commands and menu-bar controls in the
 | Speech mute | Stop active playback and cancel pending voice work. Display confirmed app mute state. Explicit unmute never replays an interrupted item. |
 | AI responses | Pause generation and cancel pending AI work. Keep app safety protections and local controls active. |
 | Microphone listening | Show active policy and toggle a previously authorized local mode. Native UI owns initial opt-in, mode selection and permissions. |
-| Push-to-talk | Begin on key down, release on key up. App enforces the microphone timeout and cancels on disconnect, hidden action, suspend or lost release. |
+| Talk | Key down interrupts the active reply. Open the mic once playback clears and only while the same press is still held. Key up closes the turn. The app enforces the microphone timeout and cancels on disconnect, hidden action, suspend or lost release. |
 | Manual reaction | Trigger a named configured animation or reaction through the native scheduler. |
 | Reaction mode | Choose Quiet, Balanced, Chatty or Chaos. Stream Deck settings may bind each key to a mode. |
 | Expression and outfit | Select by stable ID. Disable a choice that is unavailable in the current pack. |

@@ -1,12 +1,12 @@
 # Native interface
 
-The implemented workspace has Dashboard, Character and standard Settings. Dashboard keeps playback and session controls beside the preview. Character has its own inspector. The capture window contains the sprite alone. [Native evidence](../research/native-preview-validation.md)
+The implemented workspace keeps Dashboard and Character above the Stream, Connections and App groups. Dashboard keeps playback and session controls beside the preview. Character has its own inspector. The capture window contains the sprite alone. [Native setup](setup.md)
 
 The editing layout draws on a central canvas with playback controls and separate tool options. The reference screens were inspected directly. [Jitter on Mobbin](https://mobbin.com/screens/c1a132d2-1608-4f0e-bbe9-407971863344?utm_source=codex&utm_medium=ai-assistant&utm_source_platform=mcp) · [OpenAI Platform on Mobbin](https://mobbin.com/screens/09970017-5714-437b-8ba6-01d0ad9afdec?utm_source=codex&utm_medium=ai-assistant&utm_source_platform=mcp) · [Apple NavigationSplitView](https://developer.apple.com/documentation/swiftui/navigationsplitview)
 
 ## Future destinations
 
-Proposed SwiftUI layout reviewed against Apple’s guidance on 2026-11-18. Use one main `NavigationSplitView`, familiar toolbar commands and a normal Mac window. Group the sidebar by task. Keep Audio & capture, Microphone, API Keys, Twitch and General in the Settings section of the main sidebar. **EchoPaw > Settings** opens that workspace. An optional menu bar item mirrors important actions and opens Dashboard. The separate OBS output window shows the character content only. [Interactive Dashboard prototype](../../apps/docs/src/content/docs/start/interface-preview.mdx)
+Proposed SwiftUI layout reviewed against Apple’s guidance on 2026-11-18. Use one resizable workspace with familiar toolbar commands. Group the sidebar by task. **EchoPaw > Settings** opens the same workspace. The menu bar item mirrors important actions and opens Dashboard. The separate OBS output window shows the character content only. [Interactive Dashboard prototype](../../apps/docs/src/content/docs/start/interface-preview.mdx)
 
 ```text
 ╭──────────────────────────────────────────────────────────────────╮
@@ -21,7 +21,7 @@ Proposed SwiftUI layout reviewed against Apple’s guidance on 2026-11-18. Use o
 │ Stream              │  └───────────────────┘  Twitch   Unlinked │
 │   Twitch            │  [Preview reaction]     Queue    Empty    │
 │   Reactions         │                                            │
-│   OBS Setup         │  [Advanced Setup]        [Open overlay]   │
+│   OBS Setup         │                          [Open overlay]   │
 │                     │                                            │
 │ Sound and services  │  [Mute speech]          [Pause AI]        │
 │   Voice & AI        │                                            │

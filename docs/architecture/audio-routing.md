@@ -34,4 +34,4 @@ BlackHole is an optional independently installed driver. It cannot isolate speec
 - [ ] Test a wired headset, USB interface, Bluetooth output and BlackHole 2ch where available. Switch output during speech, unplug the selected route and reconnect, sleep and wake, and change System Default.
 - [ ] Record device type, drift or dropout, exact fallback behavior, and p50/p95 first-sound and stop timing. Proposed local targets are first audio ≤150 ms p95 after decoded audio is ready and emergency silence ≤150 ms p95 on wired output. Keep cloud calls in a separate timing report.
 
-These are design and test instructions. No OBS or audio device tests were run.
+System Default worked in a local recording with each capture route. The remaining cases are hardware and streaming-mix checks. [OBS setup](../../apps/docs/src/content/docs/stream/obs.md)
