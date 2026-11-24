@@ -4,6 +4,8 @@ Planning estimates checked November 18, 2026. Provider rates are USD, before pla
 
 ## Cost per session and month
 
+**Gemini TTS comparison, November 24, 2026.** Google lists standard Flash-Lite TTS output at $0.0015 per ten seconds through December 31, 2026, rising to $0.003 on January 1, 2027. At 300 ten-second lines, estimated audio output costs $0.45 or $0.90 respectively. Add text input and Brain charges separately. Use recorded line duration when comparing with ElevenLabs character pricing. This estimate is independent of permission to use the service on stream. [Google TTS rate card](https://aistudio.google.com/docs/models/gemini-3.8-flash-lite-tts#pricing)
+
 Use GPT-6 Luna Standard short-context rates of $0.10 per 1M uncached input tokens and $0.50 per 1M output tokens. Use $0.04 per 1,000 characters as the ElevenLabs v4 Turbo metered reference, separate from subscription billing or commercial entitlement. The example assumes 900 input tokens, 80 billed output tokens and 120 speech characters for each completed spoken reply. [OpenAI Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [ElevenLabs API rate card](https://elevenlabs.io/pricing/api?v=1019).
 
 | Example | Replies | Dialogue | Metered voice | Combined |

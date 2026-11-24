@@ -4,7 +4,7 @@ Planning draft, 2026-11-18. Publish a plain-language software and provider notic
 
 ## Proposed release notice
 
-EchoPaw is free and open source under the GNU General Public License version 3. You can obtain the license and corresponding source with the release. Optional accounts for Twitch, OpenAI and ElevenLabs remain subject to each provider’s terms, access rules and charges. A Twitch broadcaster or bot account is yours, as are the third-party API keys you add.
+EchoPaw is free and open source under the GNU General Public License version 3. You can obtain the license and corresponding source with the release. Optional accounts for Twitch, OpenAI, Google Gemini and ElevenLabs remain subject to each provider’s terms, access rules and charges. A Twitch broadcaster or bot account is yours, as are the third-party API keys you add.
 
 Use character assets and voices for which you have the necessary permissions. Review your provider plan and chosen voice before using speech on a monetized stream. ElevenLabs Free allows noncommercial use subject to its terms and attribution requirements. EchoPaw reserves Free-tier output for private noncommercial testing as a product default. Choose a plan and voice with a commercial license or obtain express authorization before streaming monetized output.
 
