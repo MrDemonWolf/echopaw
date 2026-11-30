@@ -1,44 +1,44 @@
 {
-  "fill" : {
-    "solid" : "extended-srgb:0.03922,0.08627,0.20000,1.00000"
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.05098,0.16471,0.33725,1.00000"
   },
-  "groups" : [
+  "groups": [
     {
-      "name" : "Wolf ears",
-      "layers" : [
+      "name": "Howling wolf",
+      "layers": [
         {
-          "image-name" : "02-wolf-ears.svg",
-          "name" : "Wolf ears",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [0, 0]
-          }
+          "image-name": "02-howling-wolf.svg",
+          "name": "Wolf profile"
         }
       ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.15
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.22
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     },
     {
-      "name" : "Speech bubble",
-      "layers" : [
+      "name": "Speech bubble",
+      "layers": [
         {
-          "image-name" : "01-speech-bubble.svg",
-          "name" : "Speech bubble",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [0, 0]
-          }
+          "image-name": "01-speech-bubble.svg",
+          "name": "Speech bubble"
         }
       ],
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.25
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.16
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.28
       }
     }
   ],
-  "supported-platforms" : {
-    "squares" : "shared"
+  "supported-platforms": {
+    "squares": "shared"
   }
 }
