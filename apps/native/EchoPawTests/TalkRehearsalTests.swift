@@ -1,0 +1,159 @@
+import Foundation
+import Testing
+import os
+@testable import EchoPaw
+
+@MainActor
+struct TalkRehearsalTests {
+    @Test func releaseWhilePlaybackDrainsSkipsPermissionAndCapture() async throws {
+        let clock = TestClock()
+        let input = CaptureProbe()
+        var requested = false
+        var released = false
+        let mic = LocalMicrophone(authorize: { requested = true; return true },
+                                  worker: input, sleep: clock.sleep) { _ in }
+        defer { mic.stop(); clock.finish() }
+
+        let tail: Duration = .milliseconds(400)
+        let turn = try #require(mic.beginTalk(deviceID: "", preparePlayback: { tail }) { released = true })
+        try await waitUntil { clock.isWaiting(for: tail) }
+        mic.endTalk(turn)
+        clock.elapse(tail)
+        await Task.yield()
+
+        #expect(released)
+        #expect(!requested)
+        #expect(!input.started)
+        #expect(mic.state == .off)
+    }
+
+    @Test func releaseWhilePermissionIsPendingDoesNotStartCapture() async throws {
+        let input = CaptureProbe()
+        var authorization: CheckedContinuation<Bool, Never>?
+        let mic = LocalMicrophone(authorize: { await withCheckedContinuation { authorization = $0 } },
+                                  authorizeSpeech: { true }, worker: input) { _ in }
+        defer { mic.stop(); authorization?.resume(returning: false) }
+
+        let turn = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {}))
+        try await waitUntil { authorization != nil }
+        mic.endTalk(turn)
+        authorization?.resume(returning: true)
+        authorization = nil
+        await Task.yield()
+
+        #expect(!input.started)
+        #expect(!mic.isTalkActive)
+    }
+
+    @Test func stopInvalidatesAlreadyQueuedCaptureAndRejectsLateResults() async throws {
+        let input = CaptureProbe()
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true }, worker: input) { _ in }
+        var released = false
+        defer { mic.stop() }
+
+        _ = mic.beginTalk(deviceID: "", preparePlayback: { .zero }) { released = true }
+        try await waitUntil { input.started }
+        #expect(input.acceptsAudio)
+        mic.stop()
+        #expect(!input.acceptsAudio)
+
+        input.emit(.ready)
+        input.emit(.transcript("Late synthetic words", isFinal: true))
+        await drainMainQueue()
+        #expect(released)
+        #expect(mic.state == .off)
+        #expect(mic.rehearsalTranscript == nil)
+    }
+
+    @Test func normalReleaseShowsLatestWordsThenDiscardsThem() async throws {
+        let clock = TestClock()
+        let input = CaptureProbe()
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true },
+                                  worker: input, sleep: clock.sleep) { _ in }
+        defer { mic.stop(); clock.finish() }
+        let turn = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {}))
+        try await waitUntil { input.started }
+        input.emit(.ready)
+        input.emit(.transcript("Synthetic rehearsal", isFinal: false))
+        await drainMainQueue()
+
+        mic.endTalk(turn)
+        #expect(!input.acceptsAudio)
+        #expect(mic.rehearsalTranscript == "Synthetic rehearsal")
+        let lifetime: Duration = .seconds(5)
+        try await waitUntil { clock.isWaiting(for: lifetime) }
+        clock.elapse(lifetime)
+        try await waitUntil { mic.rehearsalTranscript == nil }
+    }
+
+    @Test func timeoutDiscardsWordsAndStopsCapture() async throws {
+        let clock = TestClock()
+        let input = CaptureProbe()
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true },
+                                  worker: input, sleep: clock.sleep) { _ in }
+        defer { mic.stop(); clock.finish() }
+        _ = mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {})
+        let limit: Duration = .seconds(8)
+        try await waitUntil { input.started && clock.isWaiting(for: limit) }
+        input.emit(.ready)
+        input.emit(.transcript("Synthetic rehearsal", isFinal: false))
+        await drainMainQueue()
+
+        clock.elapse(limit)
+        try await waitUntil { mic.state == .off }
+        #expect(!input.acceptsAudio)
+        #expect(mic.rehearsalTranscript == nil)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while !condition(), ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        try #require(condition())
+    }
+
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
+}
+
+@MainActor
+private final class TestClock {
+    private var pending: [Duration: CheckedContinuation<Void, Never>] = [:]
+
+    func sleep(_ duration: Duration) async throws {
+        await withCheckedContinuation { pending[duration] = $0 }
+        try Task.checkCancellation()
+    }
+
+    func isWaiting(for duration: Duration) -> Bool { pending[duration] != nil }
+    func elapse(_ duration: Duration) { pending.removeValue(forKey: duration)?.resume() }
+    func finish() {
+        for waiter in pending.values { waiter.resume() }
+        pending.removeAll()
+    }
+}
+
+private final class CaptureProbe: MicrophoneCapture {
+    private struct Run: Sendable {
+        let allowed: OSAllocatedUnfairLock<Bool>
+        let notify: @Sendable (MicrophoneEvent) -> Void
+    }
+
+    private let run = OSAllocatedUnfairLock<Run?>(initialState: nil)
+
+    var started: Bool { run.withLock { $0 != nil } }
+    var acceptsAudio: Bool { run.withLock { $0?.allowed.withLock { $0 } ?? false } }
+
+    func start(id: String, mode: MicrophoneMode, allowed: OSAllocatedUnfairLock<Bool>,
+               notify: @escaping @Sendable (MicrophoneEvent) -> Void) {
+        run.withLock { $0 = Run(allowed: allowed, notify: notify) }
+    }
+
+    func emit(_ event: MicrophoneEvent) { run.withLock { $0 }?.notify(event) }
+    func stop() {}
+    func setPlaying(_ value: Bool) {}
+}

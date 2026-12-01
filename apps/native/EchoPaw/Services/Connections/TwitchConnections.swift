@@ -23,6 +23,7 @@ final class TwitchConnections {
     private var states = [TwitchRole: TwitchConnectionState]()
     private var saved = Set<TwitchRole>()
     private var started = false
+    private var resetting = false
     @ObservationIgnored private var tasks = [TwitchRole: Task<Void, Never>]()
     private let store: any ConnectionSecretStore
     private let defaults: UserDefaults
@@ -47,7 +48,7 @@ final class TwitchConnections {
     func hasSavedAccount(_ role: TwitchRole) -> Bool { saved.contains(role) }
 
     var canEditClientID: Bool {
-        started && activeSignIn == nil && saved.isEmpty && TwitchRole.allCases.allSatisfy { state(for: $0) != .checking }
+        !resetting && started && activeSignIn == nil && saved.isEmpty && TwitchRole.allCases.allSatisfy { state(for: $0) != .checking }
     }
 
     func saveClientID(_ value: String) throws {
@@ -59,7 +60,7 @@ final class TwitchConnections {
     }
 
     func canConnect(_ role: TwitchRole) -> Bool {
-        guard !clientID.isEmpty, activeSignIn == nil, !saved.contains(role) else { return false }
+        guard !resetting, !clientID.isEmpty, activeSignIn == nil, !saved.contains(role) else { return false }
         switch state(for: role) {
         case .disconnected, .problem: return true
         default: return false
@@ -70,6 +71,25 @@ final class TwitchConnections {
         guard !started else { return }
         started = true
         for role in TwitchRole.allCases { retryValidation(role) }
+    }
+
+    func prepareForReset() async {
+        resetting = true
+        let inFlight = Array(tasks.values)
+        tasks.removeAll()
+        for task in inFlight { task.cancel() }
+        // A validation or sign-in may already be committing a token pair.
+        for task in inFlight { await task.value }
+    }
+
+    func recoverFromResetFailure() {
+        resetting = false
+        activeSignIn = nil
+        states.removeAll()
+        saved.removeAll()
+        removing.removeAll()
+        started = false
+        restore()
     }
 
     func connect(_ role: TwitchRole) {
@@ -91,7 +111,7 @@ final class TwitchConnections {
     }
 
     func disconnect(_ role: TwitchRole) {
-        guard saved.contains(role), !removing.contains(role) else { return }
+        guard !resetting, saved.contains(role), !removing.contains(role) else { return }
         let previous = tasks.removeValue(forKey: role)
         previous?.cancel()
         removing.insert(role)
@@ -117,7 +137,7 @@ final class TwitchConnections {
     }
 
     func retryValidation(_ role: TwitchRole) {
-        guard activeSignIn != role, !removing.contains(role), states[role] != .checking else { return }
+        guard !resetting, activeSignIn != role, !removing.contains(role), states[role] != .checking else { return }
         tasks[role]?.cancel()
         states[role] = .checking
         tasks[role] = Task {
@@ -136,8 +156,9 @@ final class TwitchConnections {
                     identity = try await api.validate(account.tokens.access_token)
                 } catch TwitchAuthError.unauthorized {
                     account.tokens = try await api.refresh(clientID: account.clientID, token: account.tokens.refresh_token)
-                    // Persist the replacement refresh token before another network request can fail.
+                    // Preserve the single-use replacement even if cancellation is already pending.
                     try await write(account, role: role)
+                    try Task.checkCancellation()
                     identity = try await api.validate(account.tokens.access_token)
                 }
                 try Task.checkCancellation()
@@ -234,7 +255,6 @@ final class TwitchConnections {
     }
 
     private func write(_ account: Account, role: TwitchRole) async throws {
-        try Task.checkCancellation()
         do { try await store.write(JSONEncoder().encode(account), account: role.account) }
         catch { throw TwitchAuthError.storage }
     }

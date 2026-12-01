@@ -103,7 +103,8 @@ struct TwitchOAuth {
             request.httpBody = form.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
         }
         let (data, response) = try await send(request)
-        try Task.checkCancellation()
+        // A refresh response may be the only copy of the replacement token.
+        if fields["grant_type"] != "refresh_token" { try Task.checkCancellation() }
         guard let http = response as? HTTPURLResponse else { throw TwitchAuthError.service }
         if http.statusCode == 200 { return data }
         if http.statusCode == 429 { throw TwitchAuthError.slowDown }

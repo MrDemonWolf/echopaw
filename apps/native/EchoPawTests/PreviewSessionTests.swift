@@ -133,6 +133,23 @@ struct PreviewSessionTests {
         #expect(fixture.preferences.string(forKey: "outputDeviceUID") == nil)
     }
 
+    @Test("Sample playback stays blocked while Talk owns the microphone")
+    func talkBlocksPlayback() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        #expect(session.canTestOutput)
+        #expect(session.prepareTalk() == .zero)
+        #expect(session.prepareTalk() == nil)
+        #expect(!session.canControlTestOutput)
+        session.toggleTestOutput()
+        #expect(!session.audio.isPlaying)
+        session.releaseTalk()
+        #expect(session.canTestOutput)
+        session.emergencyStop()
+        #expect(session.prepareTalk() == nil)
+    }
+
     @Test("Emergency stop rejects late activity, and resuming leaves speech muted")
     func emergencyStopLatches() throws {
         let fixture = try Fixture()

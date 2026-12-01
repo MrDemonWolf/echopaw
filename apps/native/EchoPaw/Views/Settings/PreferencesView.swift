@@ -24,7 +24,12 @@ struct AudioPreferences: View {
 }
 
 struct GeneralPreferences: View {
+    let isResetting: Bool
+    let resetApp: () async throws -> Void
     @AppStorage("windowAppearance") private var appearance = "system"
+    @State private var confirmingReset = false
+    @State private var confirmation = ""
+    @State private var resetError: String?
 
     var body: some View {
         Form {
@@ -33,6 +38,48 @@ struct GeneralPreferences: View {
                 Text("Light").tag("light")
                 Text("Dark").tag("dark")
             }
+            Section {
+                Button("Reset EchoPaw…", role: .destructive) {
+                    confirmation = ""
+                    confirmingReset = true
+                }
+                if isResetting {
+                    ProgressView("Resetting EchoPaw…").controlSize(.small)
+                }
+                if let resetError {
+                    Label(resetError, systemImage: "exclamationmark.triangle")
+                }
+            } footer: {
+                Text("Clear preferences and saved credentials on this Mac. Onboarding opens the next time you launch EchoPaw.")
+            }
+        }
+        .sheet(isPresented: $confirmingReset) {
+            VStack(alignment: .leading, spacing: EP.space4) {
+                Text("Reset EchoPaw?")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Text("EchoPaw will clear preferences and local copies of provider keys and Twitch tokens, then quit. Imported character files stay on this Mac. Manage online access in your provider accounts.")
+                TextField("Type RESET to confirm", text: $confirmation)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("reset.confirmation")
+                HStack {
+                    Spacer()
+                    Button("Cancel", role: .cancel) { confirmingReset = false }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Reset and quit", role: .destructive) {
+                        guard confirmation == "RESET" else { return }
+                        confirmingReset = false
+                        resetError = nil
+                        Task {
+                            do { try await resetApp() }
+                            catch { resetError = error.localizedDescription }
+                        }
+                    }
+                    .disabled(confirmation != "RESET")
+                }
+            }
+            .padding(EP.space6)
+            .frame(width: 400)
         }
     }
 }

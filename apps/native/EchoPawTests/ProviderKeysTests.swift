@@ -16,16 +16,18 @@ struct ProviderKeysTests {
         try await keys.save(" trimmed-test-value\n", for: .openAI)
         #expect(await store.read("api-key.openAI") == Data("trimmed-test-value".utf8))
         try await keys.save("replacement-test-value", for: .openAI)
+        try await keys.save("google-test-value", for: .gemini)
         try await keys.save("eleven-test-value", for: .elevenLabs)
 
         let reopened = ProviderKeys(store: store, verification: accepted)
         await reopened.reload()
-        #expect(reopened.isSaved(.openAI) && reopened.isSaved(.elevenLabs))
+        #expect(KeyProvider.allCases.allSatisfy { reopened.isSaved($0) })
         #expect(await store.read("api-key.openAI") == Data("replacement-test-value".utf8))
         try await reopened.remove(.openAI)
         try await reopened.remove(.openAI)
         #expect(!reopened.isSaved(.openAI))
         #expect(reopened.isSaved(.elevenLabs))
+        #expect(await store.read("api-key.gemini") == Data("google-test-value".utf8))
         #expect(await store.read("api-key.openAI") == nil)
     }
 
@@ -81,6 +83,11 @@ struct ProviderKeysTests {
                 #expect(request.url?.absoluteString == "https://api.elevenlabs.io/v2/voices?page_size=1")
                 #expect(request.value(forHTTPHeaderField: "xi-api-key") == "sample-elevenlabs")
                 #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+            case "generativelanguage.googleapis.com":
+                #expect(request.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")
+                #expect(request.value(forHTTPHeaderField: "x-goog-api-key") == "sample-gemini")
+                #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+                #expect(request.value(forHTTPHeaderField: "xi-api-key") == nil)
             default: Issue.record("Unexpected verification destination.")
             }
             return 200
@@ -88,7 +95,49 @@ struct ProviderKeysTests {
         let keys = ProviderKeys(store: TestStore(), verification: verification)
         try await keys.save(" sample-openai\n", for: .openAI)
         try await keys.save("sample-elevenlabs", for: .elevenLabs)
+        try await keys.save("sample-gemini", for: .gemini)
     }
+
+    @Test func rejectedGoogleKeyKeepsThePreviousKey() async throws {
+        let store = TestStore()
+        let keys = ProviderKeys(store: store, verification: ProviderKeyVerification { request in
+            request.value(forHTTPHeaderField: "x-goog-api-key") == "old-google-fixture" ? 200 : 400
+        })
+        try await keys.save("old-google-fixture", for: .gemini)
+        await #expect(throws: KeyVerificationError.rejected(.gemini)) {
+            try await keys.save("new-google-fixture", for: .gemini)
+        }
+        #expect(await store.read("api-key.gemini") == Data("old-google-fixture".utf8))
+    }
+
+    #if DEBUG
+    @Test func stoppedSessionRejectsLateBrainReplyAndNeedsAnotherExplicitRequest() async throws {
+        let store = TestStore()
+        let gate = SuspendedReply()
+        let keys = ProviderKeys(store: store, verification: accepted, rehearsal: BrainRehearsal { _ in
+            await gate.wait()
+            return (Data(), 503)
+        })
+        let domain = "EchoPaw.BrainTests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let session = PreviewSession(preferences: defaults)
+        session.onEmergencyStop = { keys.clearBrainCheck() }
+        try await keys.save("google-fixture", for: .gemini)
+        let active = try #require(keys.tryBrain(.gemini, model: .flashLite, session: session))
+        #expect(keys.tryBrain(.gemini, model: .flashLite, session: session) == nil)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while await !gate.started && ContinuousClock.now < deadline { await Task.yield() }
+        try #require(await gate.started)
+        session.emergencyStop()
+        #expect(keys.tryBrain(.gemini, model: .flashLite, session: session) == nil)
+        session.resume()
+        await gate.finish()
+        await active.value
+        #expect(keys.brainCheck == .idle)
+        #expect(await store.reads == 1)
+    }
+    #endif
 
     @Test(arguments: [301, 401, 403, 429, 500])
     func unsuccessfulCheckPreservesExistingKey(_ status: Int) async throws {
@@ -116,6 +165,16 @@ struct ProviderKeysTests {
         await #expect(throws: CancellationError.self) { try await save.value }
         #expect(keys.state(for: .elevenLabs) == .absent)
         #expect(await store.read("api-key.elevenLabs") == nil)
+    }
+
+    private actor SuspendedReply {
+        private var continuation: CheckedContinuation<Void, Never>?
+        var started: Bool { continuation != nil }
+        func wait() async { await withCheckedContinuation { continuation = $0 } }
+        func finish() {
+            continuation?.resume()
+            continuation = nil
+        }
     }
 
     private actor TestStore: ConnectionSecretStore {

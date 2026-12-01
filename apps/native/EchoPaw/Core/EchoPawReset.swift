@@ -1,0 +1,25 @@
+import Foundation
+
+@MainActor
+struct EchoPawReset {
+    let preferences: UserDefaults
+    let domain: String
+    let keys: ProviderKeys
+    let twitch: TwitchConnections
+    let removeCredentials: () async throws -> Void
+
+    func run(stopping stopSession: () -> Void) async throws {
+        try keys.beginReset()
+        stopSession()
+        await twitch.prepareForReset()
+        do {
+            try await removeCredentials()
+        } catch {
+            twitch.recoverFromResetFailure()
+            await keys.recoverFromResetFailure()
+            throw error
+        }
+        // Keep account operations paused until the app quits.
+        preferences.removePersistentDomain(forName: domain)
+    }
+}

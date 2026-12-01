@@ -12,15 +12,13 @@ struct EchoPawApp: App {
     @State private var providerKeys: ProviderKeys
     @State private var twitch: TwitchConnections
     @State private var destination = WorkspacePage.dashboard
+    @State private var isResetting = false
+    private let preferences: UserDefaults
+    private let reset: EchoPawReset
 
     init() {
         BrandType.registerFonts()
-        let session = PreviewSession()
-        let mic = LocalMicrophone { [weak session] in session?.setMicrophoneActivity($0) }
-        session.onEmergencyStop = { [weak mic] in mic?.stop() }
-        session.onPlaybackChange = { [weak mic] in mic?.setPlaying($0) }
-        _session = State(initialValue: session)
-        _mic = State(initialValue: mic)
+        var domain = Bundle.main.bundleIdentifier ?? "com.mrdemonwolf.echopaw.dev"
         var service: String?
         var defaults = UserDefaults.standard
         #if DEBUG
@@ -29,10 +27,26 @@ struct EchoPawApp: App {
             ?? (environment["XCTestConfigurationFilePath"] == nil ? nil : UUID())
         if let testID {
             let suite = "com.mrdemonwolf.echopaw.tests." + testID.uuidString
+            domain = suite
             service = suite
             defaults = UserDefaults(suiteName: suite)!
         }
         #endif
+        preferences = defaults
+        _appearance = AppStorage(wrappedValue: "system", "windowAppearance", store: defaults)
+        let session = PreviewSession(preferences: defaults)
+        let onMicrophoneActivity: (Bool) -> Void = { [weak session] in session?.setMicrophoneActivity($0) }
+        #if DEBUG
+        let mic = environment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] == "1"
+            ? LocalMicrophone(authorize: { preconditionFailure("Quick Start requested microphone permission") },
+                              activity: onMicrophoneActivity)
+            : LocalMicrophone(activity: onMicrophoneActivity)
+        #else
+        let mic = LocalMicrophone(activity: onMicrophoneActivity)
+        #endif
+        session.onPlaybackChange = { [weak mic] in mic?.setPlaying($0) }
+        _session = State(initialValue: session)
+        _mic = State(initialValue: mic)
         let store = KeychainSecretStore(service: service)
         #if DEBUG
         let verification = service == nil
@@ -43,8 +57,20 @@ struct EchoPawApp: App {
         #else
         let verification = ProviderKeyVerification()
         #endif
+        #if DEBUG
+        let rehearsal = service == nil ? BrainRehearsal() : BrainRehearsal { _ in (Data(), 503) }
+        let keys = ProviderKeys(store: store, verification: verification, rehearsal: rehearsal)
+        #else
         let keys = ProviderKeys(store: store, verification: verification)
+        #endif
+        session.onEmergencyStop = { [weak mic, weak keys] in
+            mic?.stop()
+            keys?.clearBrainCheck()
+        }
         let twitch = TwitchConnections(store: store, defaults: defaults)
+        reset = EchoPawReset(preferences: defaults, domain: domain, keys: keys, twitch: twitch) {
+            try await store.removeConnectionCredentials()
+        }
         _providerKeys = State(initialValue: keys)
         _twitch = State(initialValue: twitch)
         twitch.restore()
@@ -53,14 +79,17 @@ struct EchoPawApp: App {
 
     var body: some Scene {
         Window("EchoPaw", id: DashboardView.windowID) {
-            DashboardView(session: session, mic: mic, destination: $destination)
+            DashboardView(session: session, mic: mic, destination: $destination,
+                          isResetting: isResetting, resetApp: resetApp)
+                .defaultAppStorage(preferences)
                 .preferredColorScheme(scheme)
                 .environment(providerKeys)
                 .environment(twitch)
-                .modifier(OfferSetupGuide())
+                .modifier(OfferOnboarding(preferences: preferences))
+                .disabled(isResetting)
                 .windowFullScreenBehavior(.disabled)
         }
-        .windowResizability(.contentMinSize)
+        .windowResizability(.contentSize)
         .defaultSize(width: 940, height: 710)
         .defaultLaunchBehavior(.presented)
         .commands {
@@ -68,7 +97,7 @@ struct EchoPawApp: App {
                 OpenWorkspaceSettingsButton(destination: $destination)
             }
             CommandGroup(after: .help) {
-                OpenSetupGuideButton()
+                OpenOnboardingButton()
             }
             CommandGroup(after: .windowList) {
                 Button(session.captureActionTitle, action: session.toggleCapture)
@@ -95,13 +124,15 @@ struct EchoPawApp: App {
                     .keyboardShortcut("k", modifiers: [.command, .shift])
                     .disabled(session.isStopped)
                 Button("Resume preview", action: session.resume)
-                    .disabled(!session.isStopped)
+                    .disabled(!session.isStopped || isResetting)
             }
         }
 
-        Window("Setup Guide", id: SetupGuide.windowID) {
-            SetupGuide(session: session, destination: $destination)
+        Window("Onboarding", id: OnboardingView.windowID) {
+            OnboardingView(session: session, destination: $destination)
+                .defaultAppStorage(preferences)
                 .preferredColorScheme(scheme)
+                .disabled(isResetting)
                 .windowFullScreenBehavior(.disabled)
         }
         .windowResizability(.contentMinSize)
@@ -118,10 +149,33 @@ struct EchoPawApp: App {
         .defaultLaunchBehavior(.suppressed)
         #endif
 
-        MenuBarExtra("EchoPaw", systemImage: session.isStopped ? "stop.circle" : (mic.state == .off ? "waveform" : "mic.fill")) {
-            if mic.state != .off { Button("Stop microphone listening", action: mic.stop) }
-            PreviewMenu(session: session)
+        MenuBarExtra {
+            if isResetting {
+                Text("Resetting EchoPaw…")
+            } else {
+                if mic.state != .off { Button("Stop microphone listening", action: mic.stop) }
+                PreviewMenu(session: session)
+            }
+        } label: {
+            if session.isStopped {
+                Label("EchoPaw, rehearsal stopped", systemImage: "stop.circle")
+            } else if mic.state != .off {
+                Label("EchoPaw, microphone: \(mic.state.rawValue)", systemImage: "mic.fill")
+            } else {
+                Label("EchoPaw", image: "MenuBarMark")
+            }
         }
+    }
+
+    private func resetApp() async throws {
+        guard !isResetting else { throw CredentialError.busy }
+        isResetting = true
+        do { try await reset.run(stopping: session.emergencyStop) }
+        catch {
+            isResetting = false
+            throw error
+        }
+        NSApp.terminate(nil)
     }
 }
 
@@ -149,7 +203,7 @@ private struct PreviewMenu: View {
             openWindow(id: DashboardView.windowID)
             NSApp.activate()
         }
-        OpenSetupGuideButton()
+        OpenOnboardingButton()
         Button(session.captureActionTitle, action: session.toggleCapture)
             .disabled(session.character == nil || session.isStopped)
         Divider()

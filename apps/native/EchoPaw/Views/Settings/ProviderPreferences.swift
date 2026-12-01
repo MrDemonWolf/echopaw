@@ -1,21 +1,99 @@
 import SwiftUI
 
 struct ProviderPreferences: View {
+    let session: PreviewSession
     @Environment(ProviderKeys.self) private var keys
+    @AppStorage("brainProvider") private var provider = BrainProvider.openAI
+    @AppStorage("openAIBrainModel") private var openAIModel = BrainModel.luna.rawValue
+    @AppStorage("geminiBrainModel") private var geminiModel = BrainModel.flashLite.rawValue
+    @State private var confirmingCheck = false
+    @State private var previewsPersonality = false
+
+    private var modelID: Binding<String> { provider == .openAI ? $openAIModel : $geminiModel }
+    private var selectedModel: BrainModel? { provider.models.first { $0.rawValue == modelID.wrappedValue } }
 
     var body: some View {
         Form {
             Section {
-                ForEach(KeyProvider.allCases, id: \.self) { provider in
-                    ProviderKeyRow(provider: provider, keys: keys)
+                Picker("Provider", selection: $provider) {
+                    ForEach(BrainProvider.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                .accessibilityIdentifier("brain.provider")
+                Picker("Model", selection: modelID) {
+                    ForEach(provider.models, id: \.self) { Text($0.title).tag($0.rawValue) }
+                    if selectedModel == nil { Text("Unavailable model").tag(modelID.wrappedValue) }
+                }
+                .accessibilityIdentifier("brain.model")
+                LabeledContent("Starter personality") {
+                    Button("Preview…") { previewsPersonality = true }
+                        .accessibilityLabel("Preview starter personality")
+                        .popover(isPresented: $previewsPersonality) {
+                            VStack(alignment: .leading, spacing: EP.space3) {
+                                Text("Starter personality").font(.headline).accessibilityAddTraits(.isHeader)
+                                Text(StarterWolfSoul.disposition)
+                                Text(StarterWolfSoul.speakingStyle)
+                                Divider()
+                                Text(StarterWolfSoul.wave).italic()
+                                    .accessibilityLabel("Example greeting: " + StarterWolfSoul.wave)
+                            }
+                            .padding(EP.space4)
+                            .frame(width: 300)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                }
+                ProviderKeyRow(provider: provider.keyProvider, keys: keys)
+                    .id(provider)
             } header: {
-                Text("Provider keys")
+                Text("Brain")
             } footer: {
-                Text("EchoPaw checks each new key with its provider before saving it to this Mac’s Keychain. The mascot preview works offline.")
+                Text("Choose who handles text. EchoPaw checks read access before saving a key in this Mac’s Keychain.")
+            }
+            #if DEBUG
+            Section("Private Brain rehearsal") {
+                if keys.brainCheck == .running {
+                    ProgressView("Waiting for \(provider.title)…").controlSize(.small)
+                    Button("Cancel check") { keys.clearBrainCheck() }
+                } else {
+                    Button("Try a sample reply…") { confirmingCheck = true }
+                        .disabled(!keys.isSaved(provider.keyProvider) || selectedModel == nil || session.isStopped)
+                }
+                switch keys.brainCheck {
+                case .reply(let line): LabeledContent("Wolf’s rehearsal line", value: line)
+                case .failed(let message):
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("brain.rehearsal.error")
+                case .idle, .running: EmptyView()
+                }
+                if session.isStopped {
+                    Text("Resume the session to try a reply.")
+                } else if !keys.isSaved(provider.keyProvider) {
+                    Text("Add your \(provider.title) key to try a reply.")
+                }
+            }
+            #endif
+            Section {
+                ProviderKeyRow(provider: .elevenLabs, keys: keys)
+            } header: {
+                Text("Voice")
+            } footer: {
+                Text("The Dashboard plays a bundled sample offline. Saving an ElevenLabs key checks access to your voice list.")
             }
         }
         .task { await keys.reload() }
+        .onChange(of: provider) { keys.clearBrainCheck() }
+        .onChange(of: modelID.wrappedValue) { keys.clearBrainCheck() }
+        .onDisappear { keys.clearBrainCheck() }
+        #if DEBUG
+        .alert("Try a reply with \(provider.title)?", isPresented: $confirmingCheck) {
+            Button("Cancel", role: .cancel) {}
+            Button("Send sample") {
+                if let selectedModel { keys.tryBrain(provider, model: selectedModel, session: session) }
+            }
+        } message: {
+            Text("Send one made-up scene to \(selectedModel?.title ?? provider.title). Your API account may be charged. Only a built-in reply appears here. Your mic and Twitch chat stay out of this check.")
+        }
+        #endif
     }
 }
 
@@ -84,9 +162,7 @@ private struct KeyEditor: View {
             Text("EchoPaw sends this key to \(provider.title) to check read access. This uses no text or speech generation.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Link("Manage keys at " + provider.title, destination: provider == .openAI
-                 ? URL(string: "https://platform.openai.com/api-keys")!
-                 : URL(string: "https://elevenlabs.io/app/api/api-keys")!)
+            Link("Manage keys at " + provider.title, destination: provider.manageKeysURL)
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .accessibilityIdentifier("key-check-error")

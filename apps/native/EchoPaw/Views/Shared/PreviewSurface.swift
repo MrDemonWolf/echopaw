@@ -16,13 +16,14 @@ enum BrandType {
 
 struct PreviewSurface: View {
     let session: PreviewSession
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Group {
             if let image = session.image {
                 Image(nsImage: image)
                     .resizable().scaledToFit()
-                    .padding(.vertical, EP.space3)
+                    .padding(EP.space3)
                     .accessibilityLabel(session.isTalking ? "Talking mascot" : "Idle mascot")
             } else {
                 ContentUnavailableView("Choose a character", systemImage: "pawprint")
@@ -30,20 +31,21 @@ struct PreviewSurface: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            Canvas { context, size in
-                let tile = EP.space4
-                var checks = Path()
-                for row in 0..<Int(ceil(size.height / tile)) {
-                    for column in stride(from: row % 2, to: Int(ceil(size.width / tile)), by: 2) {
-                        checks.addRect(CGRect(x: CGFloat(column) * tile, y: CGFloat(row) * tile,
-                                              width: tile, height: tile))
-                    }
+            Rectangle()
+                .fill(.primary.opacity(0.07))
+                .mask {
+                    Rectangle().fill(ImagePaint(image: Image("TransparencyTile"), scale: EP.space4 / 16))
                 }
-                context.fill(checks, with: .color(.primary.opacity(0.07)))
-            }
-            .background(Color(nsColor: .windowBackgroundColor))
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
+                .background(Color(nsColor: .windowBackgroundColor))
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+        .clipShape(.rect(cornerRadius: EP.radiusPanel))
+        .overlay {
+            RoundedRectangle(cornerRadius: EP.radiusPanel)
+                .strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0.13))
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -69,7 +71,7 @@ struct TalkingButton: View {
     let session: PreviewSession
 
     var body: some View {
-        Button(session.audio.isPlaying ? "Stop test" : "Preview talking",
+        Button(session.testOutputActionTitle,
                systemImage: session.audio.isPlaying ? "stop.fill" : "play.fill",
                action: session.toggleTestOutput)
             .buttonStyle(.borderedProminent)

@@ -7,3 +7,4 @@ xcuserdata/
 .env
 .env.*
 !.env.example
+apps/native/Config/LocalSigning.xcconfig

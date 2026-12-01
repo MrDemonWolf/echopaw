@@ -26,6 +26,12 @@ actor KeychainSecretStore: ConnectionSecretStore {
          kSecAttrAccount as String: account]
     }
 
+    func removeConnectionCredentials() throws {
+        for account in KeyProvider.allCases.map(\.account) + TwitchRole.allCases.map(\.account) {
+            try remove(account)
+        }
+    }
+
     func contains(_ account: String) async throws -> Bool {
         var query = item(account)
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -65,9 +71,23 @@ actor KeychainSecretStore: ConnectionSecretStore {
 }
 
 enum KeyProvider: String, CaseIterable {
-    case openAI, elevenLabs
+    case openAI, gemini, elevenLabs
 
-    var title: String { self == .openAI ? "OpenAI" : "ElevenLabs" }
+    var title: String {
+        switch self {
+        case .openAI: "OpenAI"
+        case .gemini: "Google Gemini"
+        case .elevenLabs: "ElevenLabs"
+        }
+    }
+
+    var manageKeysURL: URL {
+        switch self {
+        case .openAI: URL(string: "https://platform.openai.com/api-keys")!
+        case .gemini: URL(string: "https://aistudio.google.com/apikey")!
+        case .elevenLabs: URL(string: "https://elevenlabs.io/app/api/api-keys")!
+        }
+    }
     fileprivate var account: String { "api-key." + rawValue }
 }
 
@@ -85,6 +105,10 @@ enum CredentialError: LocalizedError {
 
 @Observable @MainActor
 final class ProviderKeys {
+    enum BrainCheck: Equatable {
+        case idle, running, reply(String), failed(String)
+    }
+
     enum State: String {
         case checking = "Checking…", absent = "No key saved", saved = "Key saved", unavailable = "Keychain unavailable"
         case verifying = "Checking key…", saving = "Saving…", removing = "Removing…"
@@ -94,19 +118,75 @@ final class ProviderKeys {
 
     private let store: any ConnectionSecretStore
     private let verification: ProviderKeyVerification
+    private let rehearsal: BrainRehearsal
+    private(set) var brainCheck: BrainCheck = .idle
+    @ObservationIgnored private var brainTask: Task<Void, Never>?
+    @ObservationIgnored private var activeBrainCheck: UUID?
     private var states: [KeyProvider: State] = [:]
+    private var resetting = false
     @ObservationIgnored private var currentReload = UUID()
 
-    init(store: any ConnectionSecretStore, verification: ProviderKeyVerification = .init()) {
+    init(store: any ConnectionSecretStore, verification: ProviderKeyVerification = .init(),
+         rehearsal: BrainRehearsal = .init()) {
         self.store = store
         self.verification = verification
+        self.rehearsal = rehearsal
     }
 
     func state(for provider: KeyProvider) -> State { states[provider] ?? .checking }
     func status(for provider: KeyProvider) -> String { state(for: provider).rawValue }
     func isSaved(_ provider: KeyProvider) -> Bool { state(for: provider) == .saved }
 
+    #if DEBUG
+    @discardableResult
+    func tryBrain(_ provider: BrainProvider, model: BrainModel, session: PreviewSession) -> Task<Void, Never>? {
+        guard !session.isStopped, !resetting, isSaved(provider.keyProvider), brainTask == nil else { return nil }
+        let id = UUID()
+        activeBrainCheck = id
+        brainCheck = .running
+        brainTask = Task {
+            defer {
+                if activeBrainCheck == id { brainTask = nil }
+            }
+            do {
+                guard let data = try await store.read(provider.keyProvider.account),
+                      let key = String(data: data, encoding: .utf8), !key.isEmpty else {
+                    throw CredentialError.keychainUnavailable
+                }
+                try Task.checkCancellation()
+                let line = try await rehearsal.check(provider, key: key, model: model)
+                guard activeBrainCheck == id, !session.isStopped else { return }
+                brainCheck = .reply(line)
+            } catch {
+                guard activeBrainCheck == id, !session.isStopped else { return }
+                brainCheck = .failed(error.localizedDescription)
+            }
+        }
+        return brainTask
+    }
+    #endif
+
+    func clearBrainCheck() {
+        activeBrainCheck = nil
+        brainTask?.cancel()
+        brainTask = nil
+        brainCheck = .idle
+    }
+
+    func beginReset() throws {
+        guard !resetting, !states.values.contains(where: \.isChanging) else { throw CredentialError.busy }
+        resetting = true
+        clearBrainCheck()
+        currentReload = UUID()
+    }
+
+    func recoverFromResetFailure() async {
+        resetting = false
+        await reload()
+    }
+
     func reload() async {
+        guard !resetting else { return }
         let reload = UUID()
         currentReload = reload
         for provider in KeyProvider.allCases where states[provider]?.isChanging != true {
@@ -120,12 +200,14 @@ final class ProviderKeys {
     }
 
     func save(_ input: String, for provider: KeyProvider) async throws {
+        guard !resetting else { throw CredentialError.busy }
         let key = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, key.utf8.count <= 4096, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw CredentialError.invalidKey
         }
         let previous = state(for: provider)
         guard !previous.isChanging else { throw CredentialError.busy }
+        if provider != .elevenLabs { clearBrainCheck() }
         states[provider] = .verifying
         do {
             try await verification.check(key, for: provider)
@@ -144,7 +226,8 @@ final class ProviderKeys {
     }
 
     func remove(_ provider: KeyProvider) async throws {
-        guard states[provider]?.isChanging != true else { throw CredentialError.busy }
+        guard !resetting, states[provider]?.isChanging != true else { throw CredentialError.busy }
+        if provider != .elevenLabs { clearBrainCheck() }
         states[provider] = .removing
         do { try await store.remove(provider.account) }
         catch {

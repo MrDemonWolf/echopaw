@@ -1,6 +1,7 @@
 import AVFoundation
 import Observation
 import Speech
+import os
 
 @MainActor @Observable
 final class LocalMicrophone {
@@ -8,54 +9,145 @@ final class LocalMicrophone {
     private(set) var state = State.off
     private(set) var message: String?
     private(set) var inputs: [AVCaptureDevice] = []
+    private(set) var hasTalkAccess = false
+    private(set) var requestingTalkAccess = false
+    private(set) var isTalkActive = false
+    private(set) var rehearsalTranscript: String?
+    @ObservationIgnored private var latestWords = ""
     private var generation = UUID()
-    private let worker = InputWorker()
+    private let worker: any MicrophoneCapture
+    private var runAllowed: OSAllocatedUnfairLock<Bool>?
+    @ObservationIgnored private var startup: Task<Void, Never>?
+    @ObservationIgnored private var deadline: Task<Void, Never>?
+    @ObservationIgnored private var discardTranscript: Task<Void, Never>?
+    private var onTalkEnd: (() -> Void)?
     private let authorize: () async -> Bool
+    private let authorizeSpeech: () async -> Bool
+    private let sleep: (Duration) async throws -> Void
     private let activity: (Bool) -> Void
 
     init(authorize: @escaping () async -> Bool = { await AVCaptureDevice.requestAccess(for: .audio) },
+         authorizeSpeech: @escaping () async -> Bool = {
+             await withCheckedContinuation { continuation in
+                 SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
+             }
+         },
+         worker: (any MicrophoneCapture)? = nil,
+         sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          activity: @escaping (Bool) -> Void) {
         self.authorize = authorize
+        self.authorizeSpeech = authorizeSpeech
+        self.worker = worker ?? InputWorker()
+        self.sleep = sleep
         self.activity = activity
     }
 
     func refreshInputs() {
+        hasTalkAccess = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized &&
+            SFSpeechRecognizer.authorizationStatus() == .authorized
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
         inputs = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external],
                                                   mediaType: .audio, position: .unspecified).devices
     }
 
     func start(deviceID: String, followsVoice: Bool, phrase: String?) {
-        guard state == .off, followsVoice || phrase != nil else { return }
+        guard state == .off, !requestingTalkAccess, followsVoice || phrase != nil else { return }
+        launch(deviceID: deviceID, mode: phrase.map(MicrophoneMode.wake) ?? .activity,
+               followsVoice: followsVoice)
+    }
+
+    func requestTalkAccess() async {
+        guard state == .off, !requestingTalkAccess else { return }
+        requestingTalkAccess = true
+        let turn = generation
+        defer { requestingTalkAccess = false }
+
+        let micAllowed = await authorize()
+        guard generation == turn else { return }
+        let speechAllowed = micAllowed ? await authorizeSpeech() : false
+        guard generation == turn else { return }
+        refreshInputs()
+        message = micAllowed && speechAllowed
+            ? nil : "Allow microphone and speech access in System Settings > Privacy & Security."
+    }
+
+    @discardableResult
+    func beginTalk(deviceID: String, preparePlayback: () -> Duration?, onEnd: @escaping () -> Void) -> UUID? {
+        guard state == .off, !requestingTalkAccess, let drain = preparePlayback() else { return nil }
+        isTalkActive = true
+        onTalkEnd = onEnd
+        launch(deviceID: deviceID, mode: .talk, followsVoice: false, drain: drain)
+        let turn = generation
+        deadline = Task { [weak self, sleep] in
+            do { try await sleep(.seconds(8)) } catch { return }
+            guard !Task.isCancelled, self?.generation == turn else { return }
+            // A lost release must close capture and discard the turn.
+            self?.finish(turn, "Talk timed out. Start a new rehearsal when ready.")
+        }
+        return turn
+    }
+
+    func endTalk(_ turn: UUID? = nil) {
+        guard isTalkActive, turn == nil || turn == generation else { return }
+        let heard = latestWords
+        let wasListening = state == .listening
+        stop()
+        guard wasListening else { return }
+        guard !heard.isEmpty else {
+            message = "No words recognized. Wait for Listening locally before speaking."
+            return
+        }
+        rehearsalTranscript = heard
+        let publishedTurn = generation
+        discardTranscript = Task { [weak self, sleep] in
+            do { try await sleep(.seconds(5)) } catch { return }
+            guard !Task.isCancelled, self?.generation == publishedTurn else { return }
+            self?.rehearsalTranscript = nil
+        }
+    }
+
+    func cancelTalk() {
+        if isTalkActive || rehearsalTranscript != nil { stop() }
+    }
+
+    private func launch(deviceID: String, mode: MicrophoneMode, followsVoice: Bool, drain: Duration = .zero) {
         state = .starting
         message = nil
+        clearTranscript()
         let turn = UUID()
         generation = turn
-        Task { [self] in
-            guard generation == turn else { return }
+        let allowed = OSAllocatedUnfairLock(initialState: true)
+        runAllowed = allowed
+        startup = Task { [weak self] in
+            guard let self, generation == turn else { return }
+            if drain > .zero {
+                do { try await sleep(drain) } catch { return }
+                guard generation == turn else { return }
+            }
             guard await authorize() else {
                 finish(turn, "Allow microphone access in System Settings > Privacy & Security.")
                 return
             }
             guard generation == turn else { return }
             refreshInputs()
-            if phrase != nil {
-                let permission = await withCheckedContinuation { continuation in
-                    SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-                }
+            if mode.requiresSpeech {
+                let permission = await authorizeSpeech()
                 guard generation == turn else { return }
-                guard permission == .authorized else {
-                    finish(turn, "Allow Speech Recognition or turn off wake phrase detection.")
+                guard permission else {
+                    finish(turn, "Allow Speech Recognition in System Settings > Privacy & Security.")
                     return
                 }
             }
-            worker.start(id: deviceID, phrase: phrase) { [weak self] event in
-                Task { @MainActor [weak self] in
+            worker.start(id: deviceID, mode: mode, allowed: allowed) { [weak self] event in
+                DispatchQueue.main.async { [weak self] in
                     guard let self, generation == turn else { return }
                     switch event {
                     case .ready: state = .listening
                     case .activity(let active): if followsVoice { activity(active) }
                     case .keyword: message = "Wake phrase heard locally."
+                    case .transcript(let words, let isFinal):
+                        latestWords = words
+                        if isFinal { endTalk(turn) }
                     case .failed(let reason): finish(turn, reason)
                     }
                 }
@@ -65,10 +157,21 @@ final class LocalMicrophone {
 
     func stop() {
         generation = UUID()
+        startup?.cancel()
+        startup = nil
+        runAllowed?.withLock { $0 = false }
+        runAllowed = nil
+        deadline?.cancel()
+        deadline = nil
+        clearTranscript()
         state = .off
         message = nil
         activity(false)
         worker.stop()
+        isTalkActive = false
+        let onEnd = onTalkEnd
+        onTalkEnd = nil
+        onEnd?()
     }
 
     func setPlaying(_ playing: Bool) { worker.setPlaying(playing) }
@@ -78,17 +181,45 @@ final class LocalMicrophone {
         stop()
         message = reason
     }
+
+    private func clearTranscript() {
+        discardTranscript?.cancel()
+        discardTranscript = nil
+        rehearsalTranscript = nil
+        latestWords = ""
+    }
+}
+
+enum MicrophoneMode: Sendable {
+    case activity, wake(String), talk
+
+    var requiresSpeech: Bool {
+        if case .activity = self { return false }
+        return true
+    }
+}
+
+enum MicrophoneEvent: Sendable {
+    case ready, activity(Bool), keyword, transcript(String, isFinal: Bool), failed(String)
+}
+
+protocol MicrophoneCapture: Sendable {
+    func start(id: String, mode: MicrophoneMode, allowed: OSAllocatedUnfairLock<Bool>,
+               notify: @escaping @Sendable (MicrophoneEvent) -> Void)
+    func stop()
+    func setPlaying(_ value: Bool)
 }
 
 // Capture objects and recognition callbacks are confined to this serial queue.
-private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
-    enum Event: Sendable { case ready, activity(Bool), keyword, failed(String) }
+private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, MicrophoneCapture, @unchecked Sendable {
     private let queue = DispatchQueue(label: "dev.echopaw.local-input")
     private var capture: AVCaptureSession?
+    private var audioOutput: AVCaptureAudioDataOutput?
     private var observers: [NSObjectProtocol] = []
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var recognition: SFSpeechRecognitionTask?
-    private var notify: (@Sendable (Event) -> Void)?
+    private var notify: (@Sendable (MicrophoneEvent) -> Void)?
+    private var allowed: OSAllocatedUnfairLock<Bool>?
     private var lastActive = false
     private var suppressUntil = ContinuousClock.now
     private var playing = false
@@ -96,9 +227,12 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
     private var lastMatchEnd = -1
     private var lastHeard = ContinuousClock.now
 
-    func start(id: String, phrase: String?, notify: @escaping @Sendable (Event) -> Void) {
+    func start(id: String, mode: MicrophoneMode, allowed: OSAllocatedUnfairLock<Bool>,
+               notify: @escaping @Sendable (MicrophoneEvent) -> Void) {
         queue.async { [self] in
             tearDown()
+            guard allowed.withLock({ $0 }) else { return }
+            self.allowed = allowed
             self.notify = notify
             guard let device = id.isEmpty ? AVCaptureDevice.default(for: .audio) : AVCaptureDevice(uniqueID: id),
                   device.isConnected, let input = try? AVCaptureDeviceInput(device: device) else {
@@ -112,8 +246,9 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
             guard session.canAddOutput(output) else { fail("The microphone output could not be opened."); return }
             session.addOutput(output)
             output.setSampleBufferDelegate(self, queue: queue)
+            audioOutput = output
             capture = session
-            if let phrase, !startRecognition(phrase) { return }
+            if mode.requiresSpeech, !startRecognition(mode) { return }
             let run = token
             for (name, object) in [(AVCaptureSession.runtimeErrorNotification, session as AnyObject),
                                    (AVCaptureDevice.wasDisconnectedNotification, device as AnyObject)] {
@@ -125,14 +260,16 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
                 }
                 observers.append(observer)
             }
+            guard allowed.withLock({ $0 }) else { tearDown(); return }
             session.startRunning()
+            guard allowed.withLock({ $0 }) else { tearDown(); return }
             if session.isRunning { notify(.ready) } else { fail("Microphone capture could not start.") }
         }
     }
 
-    private func startRecognition(_ phrase: String) -> Bool {
+    private func startRecognition(_ mode: MicrophoneMode) -> Bool {
         guard let recognizer = SFSpeechRecognizer(), recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
-            fail("On-device speech recognition is unavailable for this language. Turn off wake phrase detection to use voice activity.")
+            fail("On-device speech recognition is unavailable for this language. Voice activity is still available.")
             return false
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -141,29 +278,46 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
         self.request = request
         let run = token
         recognition = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            let words = result?.bestTranscription.segments.map(\.substring) ?? []
-            let finished = result?.isFinal == true || error != nil
+            let transcription = result?.bestTranscription
+            let isFinal = result?.isFinal == true
+            let hasError = error != nil
+            let segments: [String]
+            let words: String
+            switch mode {
+            case .wake:
+                segments = transcription?.segments.map(\.substring) ?? []
+                words = ""
+            case .talk, .activity:
+                segments = []
+                words = transcription.map { String($0.formattedString.prefix(1_000)) } ?? ""
+            }
             self?.queue.async { [weak self] in
-                guard let self, token == run else { return }
-                if !playing, ContinuousClock.now >= suppressUntil,
-                   let end = WakePhrase.lastMatch(in: words, phrase: phrase),
-                   end > lastMatchEnd {
-                    lastMatchEnd = end
-                    if ContinuousClock.now >= lastHeard {
-                        lastHeard = .now.advanced(by: .seconds(3))
-                        notify?(.keyword)
+                guard let self, token == run, allowed?.withLock({ $0 }) == true else { return }
+                switch mode {
+                case .talk:
+                    if hasError {
+                        fail("Local transcription ended. Try another Talk rehearsal.")
+                    } else if !playing, ContinuousClock.now >= suppressUntil {
+                        notify?(.transcript(words, isFinal: isFinal))
                     }
+                case .wake(let phrase):
+                    if !playing, ContinuousClock.now >= suppressUntil {
+                        matchWakePhrase(phrase, in: segments)
+                    }
+                    if isFinal || hasError { fail("Local keyword listening ended. Start listening again when ready.") }
+                case .activity:
+                    break
                 }
-                if finished { fail("Local keyword listening ended. Start listening again when ready.") }
             }
         }
         return true
     }
 
     func setPlaying(_ value: Bool) {
+        let tail = ContinuousClock.now.advanced(by: .milliseconds(400))
         queue.async { [self] in
             playing = value
-            suppressUntil = .now.advanced(by: .milliseconds(400))
+            suppressUntil = tail
             if lastActive { lastActive = false; notify?(.activity(false)) }
         }
     }
@@ -171,11 +325,20 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
     func stop() { queue.async { [self] in tearDown() } }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard notify != nil, !playing, ContinuousClock.now >= suppressUntil else { return }
+        guard output === audioOutput, allowed?.withLock({ $0 }) == true,
+              !playing, ContinuousClock.now >= suppressUntil else { return }
         let peak = connection.audioChannels.map(\.averagePowerLevel).max() ?? -160
         let active = peak > (lastActive ? -43 : -36)
         if lastActive != active { lastActive = active; notify?(.activity(active)) }
         request?.appendAudioSampleBuffer(sampleBuffer)
+    }
+
+    private func matchWakePhrase(_ phrase: String, in words: [String]) {
+        guard let end = WakePhrase.lastMatch(in: words, phrase: phrase), end > lastMatchEnd else { return }
+        lastMatchEnd = end
+        guard ContinuousClock.now >= lastHeard else { return }
+        lastHeard = .now.advanced(by: .seconds(3))
+        notify?(.keyword)
     }
 
     private func fail(_ reason: String) {
@@ -191,9 +354,12 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
         recognition = nil
         request?.endAudio()
         request = nil
+        audioOutput?.setSampleBufferDelegate(nil, queue: nil)
+        audioOutput = nil
         capture?.stopRunning()
         capture = nil
         notify = nil
+        allowed = nil
         lastMatchEnd = -1
         lastHeard = .now
         lastActive = false

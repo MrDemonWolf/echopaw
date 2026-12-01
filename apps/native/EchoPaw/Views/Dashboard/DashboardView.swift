@@ -30,76 +30,93 @@ struct DashboardView: View {
     let session: PreviewSession
     let mic: LocalMicrophone
     @Binding var destination: WorkspacePage
-    @Environment(\.openWindow) private var openWindow
+    let isResetting: Bool
+    let resetApp: () async throws -> Void
     @SceneStorage("characterInspector") private var inspector = true
+    @State private var showsSidebar = true
 
     var body: some View {
-        NavigationSplitView {
-            VStack(alignment: .leading, spacing: 0) {
-                Label {
-                    Text("EchoPaw").font(.custom(EP.headingFamily, size: EP.brandSize, relativeTo: .headline).weight(.semibold)).lineLimit(1)
-                } icon: {
-                    Image(nsImage: NSApplication.shared.applicationIconImage)
-                        .resizable().frame(width: 26, height: 26).accessibilityHidden(true)
-                }
-                .padding(EP.space4)
-                List(selection: $destination) {
-                    pageLink(.dashboard)
-                    pageLink(.character)
-                    Section("Settings") {
-                        ForEach(WorkspacePage.settings, id: \.self) { page in
-                            pageLink(page)
-                        }
-                    }
-                }
-                .listStyle(.sidebar)
+        HStack(spacing: 0) {
+            if showsSidebar {
+                sidebar
                 Divider()
-                Button("Setup Guide", systemImage: "checklist") { openWindow(id: SetupGuide.windowID) }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(EP.space4)
             }
-            .navigationSplitViewColumnWidth(min: 158, ideal: EP.sidebarWidth, max: 230)
-        } detail: {
-            Group {
-                switch destination {
-                case .dashboard:
-                    SessionDashboard(session: session) { destination = .audio }
-                case .character: CharacterView(session: session, inspector: $inspector)
-                case .audio: AudioPreferences(session: session)
-                case .microphone:
-                    Form { MicrophonePreferences(mic: mic, stopped: session.isStopped) }
-                case .apiKeys: ProviderPreferences()
-                case .twitch: TwitchPreferences()
-                case .general: GeneralPreferences()
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationTitle(destination.rawValue)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
+                    showsSidebar.toggle()
                 }
+                .labelStyle(.iconOnly)
+                .keyboardShortcut("s", modifiers: [.control, .command])
+                .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")
+                .accessibilityIdentifier("workspace.sidebarToggle")
             }
-            .formStyle(.grouped)
-            .navigationTitle(destination.rawValue)
-            .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    if mic.state != .off {
-                        Button(mic.state == .starting ? "Cancel listening" : "Stop listening",
-                               systemImage: "mic.fill", action: mic.stop)
-                            .labelStyle(.titleAndIcon)
-                    }
-                    Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
-                        .help(session.captureActionTitle + " (⇧⌘O)")
-                        .disabled(session.character == nil || session.isStopped)
-                    Button(session.isStopped ? "Resume preview" : "Emergency stop",
-                           systemImage: session.isStopped ? "play.circle" : "stop.circle") {
-                        if session.isStopped { session.resume() } else { session.emergencyStop() }
-                    }
-                    .labelStyle(.titleAndIcon)
-                    .help(session.isStopped ? "Restore controls and keep speech muted" : "Stop the session immediately (⇧⌘K)")
+            ToolbarItemGroup(placement: .primaryAction) {
+                if mic.state != .off {
+                    Button(mic.state == .starting ? "Cancel listening" : "Stop listening",
+                           systemImage: "mic.fill", action: mic.stop)
+                        .labelStyle(.iconOnly)
+                        .help("Turn off microphone listening")
                 }
+                Button(session.isStopped ? "Resume preview" : "Emergency stop",
+                       systemImage: session.isStopped ? "play.circle" : "stop.circle") {
+                    if session.isStopped { session.resume() } else { session.emergencyStop() }
+                }
+                .labelStyle(.titleAndIcon)
+                .help(session.isStopped ? "Restore controls and keep speech muted" : "Stop the session immediately (⇧⌘K)")
             }
         }
-        .frame(minWidth: EP.workspaceMinWidth, minHeight: EP.workspaceMinHeight)
+        .frame(minWidth: EP.workspaceMinWidth, maxWidth: EP.workspaceMaxWidth,
+               minHeight: EP.workspaceMinHeight, maxHeight: EP.workspaceMaxHeight)
         .onAppear { session.setPreviewVisible(true) }
         .onDisappear { session.setPreviewVisible(false) }
         .onChange(of: session.isStopped) { _, stopped in
             if stopped { AccessibilityNotification.Announcement("Stopped. Resume preview when ready.").post() }
         }
+    }
+
+    private var sidebar: some View {
+        List(selection: $destination) {
+            Section {
+                pageLink(.dashboard)
+                pageLink(.character)
+            }
+            Section("Stream") {
+                pageLink(.audio)
+                pageLink(.microphone)
+            }
+            Section("Connections") {
+                pageLink(.twitch)
+                pageLink(.apiKeys)
+            }
+            Section("App") { pageLink(.general) }
+        }
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(.regularMaterial)
+        .frame(width: EP.sidebarWidth)
+    }
+
+    private var detail: some View {
+        Group {
+            switch destination {
+            case .dashboard:
+                SessionDashboard(session: session, chooseOutput: { destination = .audio },
+                                 tryTalk: { destination = .microphone })
+            case .character: CharacterView(session: session, inspector: $inspector)
+            case .audio: AudioPreferences(session: session)
+            case .microphone:
+                Form { MicrophonePreferences(mic: mic, session: session) }
+            case .apiKeys: ProviderPreferences(session: session)
+            case .twitch: TwitchPreferences()
+            case .general: GeneralPreferences(isResetting: isResetting, resetApp: resetApp)
+            }
+        }
+        .formStyle(.grouped)
     }
 
     private func pageLink(_ page: WorkspacePage) -> some View {
@@ -110,73 +127,81 @@ struct DashboardView: View {
 private struct SessionDashboard: View {
     let session: PreviewSession
     let chooseOutput: () -> Void
+    let tryTalk: () -> Void
+    @State private var showsActivity = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
+        VStack(alignment: .leading, spacing: EP.space3) {
+            HStack(spacing: EP.space3) {
                 VStack(alignment: .leading, spacing: EP.space1) {
-                    Text(session.character?.name ?? "Mascot preview")
-                        .font(BrandType.heading)
-                        .accessibilityAddTraits(.isHeader)
                     Label(session.isStopped ? "Rehearsal stopped" : "Offline rehearsal",
                           systemImage: session.isStopped ? "stop.circle" : "headphones")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text(session.character?.name ?? "Mascot preview")
+                        .font(BrandType.heading)
+                        .lineLimit(2)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                Spacer(minLength: EP.space2)
-                Button("Choose output…", action: chooseOutput)
-                    .accessibilityLabel("Open audio settings")
+                Spacer(minLength: 0)
+                Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
+                    .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
+                    .disabled(session.character == nil || session.isStopped)
             }
-            .padding(.horizontal, EP.space4)
-            .padding(.vertical, EP.space2)
 
             PreviewSurface(session: session)
 
+            SessionControls(session: session, tryTalk: tryTalk)
+                .padding(.vertical, EP.space1)
+
             Divider()
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: EP.space4) {
-                    SessionControls(session: session).fixedSize()
-                    Divider()
-                    AudioDestination(session: session)
-                }
-                VStack(spacing: EP.space2) {
-                    SessionControls(session: session)
-                    AudioDestination(session: session)
+            HStack(spacing: EP.space3) {
+                AudioDestination(audio: session.audio, chooseOutput: chooseOutput)
+                Spacer(minLength: 0)
+                if !session.recentActivity.isEmpty {
+                    Button("Recent activity", systemImage: "clock.arrow.circlepath") {
+                        showsActivity.toggle()
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Recent activity")
+                    .popover(isPresented: $showsActivity) {
+                        VStack(alignment: .leading, spacing: EP.space2) {
+                            Text("Recent activity").font(.headline).accessibilityAddTraits(.isHeader)
+                            ForEach(Array(session.recentActivity.enumerated()), id: \.offset) { _, event in
+                                Text(event)
+                            }
+                        }
+                        .padding(EP.space4)
+                    }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(EP.space3)
-            if !session.recentActivity.isEmpty {
-                DisclosureGroup("Recent activity") {
-                    activity
-                }
-                .padding(.horizontal, EP.space4)
-                .padding(.bottom, EP.space2)
-            }
-        }
-    }
-
-    private var activity: some View {
-        VStack(alignment: .leading, spacing: EP.space2) {
-            ForEach(Array(session.recentActivity.prefix(3).enumerated()), id: \.offset) { _, event in
-                Label(event, systemImage: "clock").font(.callout).foregroundStyle(.secondary)
+            if let error = session.audio.lastError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(EP.space4)
     }
-
 }
 
 struct SessionControls: View {
     let session: PreviewSession
+    var tryTalk: (() -> Void)? = nil
 
     var body: some View {
-        VStack(spacing: EP.space2) {
-            playback
-                .controlSize(.large)
-            state
-                .foregroundStyle(.secondary)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: EP.space3) {
+                playback
+                Spacer(minLength: EP.space2)
+                status
+            }
+            VStack(alignment: .leading, spacing: EP.space2) {
+                playback
+                status
+            }
         }
-        .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var playback: some View {
@@ -186,31 +211,51 @@ struct SessionControls: View {
                    systemImage: session.isMuted ? "speaker.slash" : "speaker.wave.2",
                    action: session.toggleMute)
                 .disabled(session.isStopped)
+            if let tryTalk {
+                Button("Try Talk…", systemImage: "mic", action: tryTalk)
+                    .help("Open local microphone rehearsal")
+            }
         }
+        .controlSize(.large)
+        .fixedSize()
     }
 
-    private var state: some View {
-        Label(session.playbackLabel, systemImage: session.isStopped ? "stop.circle" : "waveform")
-            .font(.callout).fixedSize(horizontal: true, vertical: false)
+    private var status: some View {
+        Text(session.playbackLabel)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize()
     }
 }
 
 private struct AudioDestination: View {
-    let session: PreviewSession
+    let audio: PreviewAudio
+    let chooseOutput: () -> Void
+
+    private var deviceName: String {
+        guard let uid = audio.selectedDeviceUID else { return "System Default" }
+        return audio.devices.first { $0.uid == uid }?.name ?? "Device unavailable"
+    }
 
     var body: some View {
-        HStack(spacing: EP.space3) {
-            Image(systemName: "hifispeaker").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Audio output").font(.headline)
-                Text(session.audio.devices.first { $0.uid == session.audio.selectedDeviceUID }?.name
-                     ?? (session.audio.selectedDeviceUID == nil ? "System Default" : "Device unavailable"))
-                    .font(BrandType.body).foregroundStyle(.secondary)
-                if let error = session.audio.lastError {
-                    Label(error, systemImage: "exclamationmark.triangle").font(.callout)
+        Button(action: chooseOutput) {
+            HStack(spacing: EP.space2) {
+                Image(systemName: "hifispeaker")
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Audio output").font(.caption).foregroundStyle(.secondary)
+                    Text(deviceName)
+                        .font(.body.weight(.medium))
+                        .lineLimit(2)
+                        .truncationMode(.middle)
                 }
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help("Choose output: " + deviceName)
+        .accessibilityLabel("Open audio settings")
+        .accessibilityValue(deviceName)
     }
 }

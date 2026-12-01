@@ -9,7 +9,7 @@ bun design-system/scripts/native-tokens.ts --check
 
 The generator checks required colors and resolves CSS aliases. The docs check also fails on native token drift. Preserve native control sizes, system accent, focus rings and disabled labels. Branded surfaces use adaptive navy or paper, Montserrat headings and Roboto body. The font licenses travel with the app.
 
-Dashboard and Character share a resizable workspace with a 760 × 480 point content minimum. The workspace, Settings, gallery and mascot panel are windowed.
+Dashboard and Character share a resizable workspace with a content size from 864 × 544 to 1440 × 896 points. The workspace, Settings, gallery and mascot panel are windowed.
 
 ## Native components
 

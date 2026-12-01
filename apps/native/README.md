@@ -1,6 +1,6 @@
 # EchoPaw for macOS
 
-EchoPaw is a Swift 6 and SwiftUI offline mascot preview for Apple Silicon Macs running macOS 15 or later.
+EchoPaw is a Swift 6 and SwiftUI offline mascot preview. It requires a Mac with Apple silicon running macOS 15 or later. Both Debug and Release build for `arm64` only.
 
 ## Build and run
 
@@ -12,12 +12,12 @@ Quit a running older build first. This script builds the shared Xcode scheme and
 
 ## Try the wolf
 
-1. In **Dashboard**, choose **Preview talking**. A bundled sound drives the mouth. **Mute speech** stops the sound while idle blinking continues.
-2. In **Character**, choose **Preview blink**. In the inspector, select two PNGs or import a folder with `idle.png` and `talking.png`. Add `blinking.png` and `talking-blinking.png` to a folder pack for closed eyes. Reduce Motion pauses automatic blinks.
-3. Use **Choose output…** for System Default or an explicit device. A missing selection blocks playback until you choose a usable output.
+1. In **Dashboard**, choose **Play sample line**. A bundled sound drives the mouth. **Mute speech** stops the sound while idle blinking continues.
+2. In **Character**, choose **Preview blink**. In the inspector, select two PNGs, or use **Change character → Import folder…** for a pack with `idle.png` and `talking.png`. Add `blinking.png` and `talking-blinking.png` to a folder pack for closed eyes. Reduce Motion pauses automatic blinks.
+3. Click **Audio output** on the dashboard for System Default or an explicit device. A missing selection blocks playback until you choose a usable output.
 4. **Show mascot window** opens the sprite-only panel. Choose it in OBS window capture. **Emergency stop** closes it, stops sound and mic listening, and latches speech mute. Resume and unmute deliberately.
 
-Optional local mic controls live in Settings. The sample needs no microphone access, provider account or network service. **Window > Show component gallery** is available in Debug.
+Optional local mic controls live under **Stream → Microphone**. The sample needs no microphone access, provider account or network service. See the [setup guides and shortcuts](../docs/src/content/docs/start/advanced-setup.md). **Window > Show component gallery** is available in Debug.
 
 ## Development checks
 
@@ -28,4 +28,4 @@ xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
   -derivedDataPath apps/native/DerivedData test
 ```
 
-See the [native evidence](../../docs/research/native-preview-validation.md) and [art provenance](../../docs/research/starter-wolf-art.md).
+See the [starter wolf art provenance](../../docs/research/starter-wolf-art.md).

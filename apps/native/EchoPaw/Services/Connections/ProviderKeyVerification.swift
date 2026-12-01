@@ -27,15 +27,18 @@ struct ProviderKeyVerification: Sendable {
     }
 
     func check(_ key: String, for provider: KeyProvider) async throws {
-        var request = URLRequest(url: provider == .openAI
-            ? URL(string: "https://api.openai.com/v1/models")!
-            : URL(string: "https://api.elevenlabs.io/v2/voices?page_size=1")!,
-            cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
-        if provider == .openAI {
-            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        } else {
-            request.setValue(key, forHTTPHeaderField: "xi-api-key")
+        let endpoint: (url: String, header: String, credential: String)
+        switch provider {
+        case .openAI:
+            endpoint = ("https://api.openai.com/v1/models", "Authorization", "Bearer " + key)
+        case .gemini:
+            endpoint = ("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", "x-goog-api-key", key)
+        case .elevenLabs:
+            endpoint = ("https://api.elevenlabs.io/v2/voices?page_size=1", "xi-api-key", key)
         }
+        var request = URLRequest(url: URL(string: endpoint.url)!, cachePolicy: .reloadIgnoringLocalCacheData,
+                                 timeoutInterval: 12)
+        request.setValue(endpoint.credential, forHTTPHeaderField: endpoint.header)
 
         let status: Int
         do {
@@ -48,6 +51,7 @@ struct ProviderKeyVerification: Sendable {
         }
         switch status {
         case 200: return
+        case 400 where provider == .gemini: throw KeyVerificationError.rejected(.gemini)
         case 401, 403: throw KeyVerificationError.rejected(provider)
         case 429: throw KeyVerificationError.rateLimited
         default: throw KeyVerificationError.unavailable
@@ -61,9 +65,11 @@ enum KeyVerificationError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .rejected(let provider):
-            provider == .openAI
-                ? "OpenAI declined the check. Check the key and give it read access to List models."
-                : "ElevenLabs declined the check. Check the key, its Voices read permission and any IP restrictions."
+            switch provider {
+            case .openAI: "OpenAI declined the check. Check the key and give it read access to List models."
+            case .gemini: "Google declined the check. Verify the key in AI Studio and its access to the Gemini API."
+            case .elevenLabs: "ElevenLabs declined the check. Check the key, its Voices read permission and any IP restrictions."
+            }
         case .rateLimited: "The provider is limiting requests. Wait a moment and try again."
         case .unavailable: "The key check couldn’t finish. Check your connection and try again."
         }

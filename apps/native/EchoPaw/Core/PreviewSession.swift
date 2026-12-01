@@ -10,6 +10,7 @@ final class PreviewSession {
     let audio: PreviewAudio
     private let capture = MascotWindow()
     private let preferences: UserDefaults
+    private let characterStorage: URL?
     private let schedule: BlinkScheduler
     private let blinkInterval: () -> Duration
 
@@ -22,9 +23,16 @@ final class PreviewSession {
 
     private(set) var isBlinking = false
     private(set) var character: CharacterPack?
-    private(set) var characterError: String?
+    private var renderedPoses: CharacterPoses?
+    private(set) var outfitID: String?
+    private(set) var accessoryIDs: Set<String> = []
+    private(set) var isMirrored = false
+    private var importError: String?
+    private var lookError: String?
+    var characterError: String? { lookError ?? importError }
     private(set) var isStopped = false
     private(set) var isMuted = false
+    private var talkOwnsMicrophone = false
     private(set) var isMicrophoneActive = false
     private(set) var isCaptureVisible = false
     private(set) var recentActivity: [String] = []
@@ -45,12 +53,12 @@ final class PreviewSession {
     }
 
     var hasBlinkFrames: Bool {
-        character?.blinking != nil || character?.talkingBlinking != nil
+        renderedPoses?.blinking != nil || renderedPoses?.talkingBlinking != nil
     }
 
     var canPreviewBlink: Bool {
         guard !isStopped, previewVisible || isCaptureVisible else { return false }
-        return isTalking ? character?.talkingBlinking != nil : character?.blinking != nil
+        return isTalking ? renderedPoses?.talkingBlinking != nil : renderedPoses?.blinking != nil
     }
 
     var usesChromaKey: Bool {
@@ -63,15 +71,16 @@ final class PreviewSession {
     var isTalking: Bool { audio.isSpeaking || isMicrophoneActive }
 
     var canTestOutput: Bool {
-        character != nil && !isStopped && !isMuted && !audio.isPlaying && audio.isSelectedOutputAvailable
+        character != nil && !isStopped && !isMuted && !talkOwnsMicrophone &&
+            !audio.isPlaying && audio.isSelectedOutputAvailable
     }
 
     var canControlTestOutput: Bool { audio.isPlaying || canTestOutput }
-    var testOutputActionTitle: String { audio.isPlaying ? "Stop test" : "Preview talking" }
+    var testOutputActionTitle: String { audio.isPlaying ? "Stop test" : "Play sample line" }
     var captureActionTitle: String { isCaptureVisible ? "Hide mascot window" : "Show mascot window" }
 
     var image: NSImage? {
-        character?.image(isTalking: isTalking, isBlinking: isBlinking)
+        renderedPoses?.image(isTalking: isTalking, isBlinking: isBlinking)
     }
 
     var playbackLabel: String {
@@ -85,6 +94,7 @@ final class PreviewSession {
 
     init(
         preferences: UserDefaults = .standard,
+        characterStorage: URL? = nil,
         schedule: @escaping BlinkScheduler = { delay, fire in
             Task {
                 do { try await Task.sleep(for: delay) } catch { return }
@@ -95,6 +105,7 @@ final class PreviewSession {
         blinkInterval: @escaping () -> Duration = { .seconds(Double.random(in: 3.2...5.6)) }
     ) {
         self.preferences = preferences
+        self.characterStorage = characterStorage
         self.schedule = schedule
         self.blinkInterval = blinkInterval
         audio = PreviewAudio(preferences: preferences)
@@ -128,14 +139,22 @@ final class PreviewSession {
             }
 
         do {
-            if !preferences.bool(forKey: "useSampleCharacter"), let saved = try CharacterPack.saved() {
+            if !preferences.bool(forKey: "useSampleCharacter"), let saved = try CharacterPack.saved(storageRoot: characterStorage) {
                 character = saved
             } else {
                 character = try CharacterPack.sample()
             }
         } catch {
             character = try? CharacterPack.sample()
-            characterError = error.localizedDescription
+            importError = error.localizedDescription
+        }
+        if let character {
+            renderedPoses = character.poses
+            let outfit = preferences.string(forKey: "outfitID")
+            let selected = Set(preferences.stringArray(forKey: "accessoryIDs") ?? [])
+            applyLook(outfit: character.outfits.first { $0.id == outfit }?.id,
+                      accessories: selected.intersection(character.accessories.map(\.id)),
+                      mirrored: preferences.bool(forKey: "mirrorCharacter"))
         }
     }
 
@@ -161,35 +180,85 @@ final class PreviewSession {
     }
 
     func importCharacter(_ result: Result<URL, Error>) {
-        importCharacter { try CharacterPack.importFolder(result.get()) }
+        importCharacter { try CharacterPack.importFolder(result.get(), storageRoot: characterStorage) }
     }
 
     func importCharacterImages(idle: URL, speaking: URL) {
-        importCharacter { try CharacterPack.importImages(idle: idle, speaking: speaking) }
+        importCharacter { try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: characterStorage) }
     }
 
     private func importCharacter(_ load: () throws -> CharacterPack) {
         do {
             character = try load()
+            resetLook()
             preferences.set(false, forKey: "useSampleCharacter")
-            characterError = nil
+            importError = nil
             scheduleBlinking()
             record("Imported character")
         } catch {
-            characterError = error.localizedDescription
+            importError = error.localizedDescription
         }
     }
 
     func useSample() {
         do {
             character = try CharacterPack.sample()
+            resetLook()
             preferences.set(true, forKey: "useSampleCharacter")
-            characterError = nil
+            importError = nil
             scheduleBlinking()
             record("Selected starter wolf")
         } catch {
-            characterError = error.localizedDescription
+            importError = error.localizedDescription
         }
+    }
+
+    func selectOutfit(_ id: String?) {
+        guard id == nil || character?.outfits.contains(where: { $0.id == id }) == true else { return }
+        applyLook(outfit: id, accessories: accessoryIDs, mirrored: isMirrored)
+    }
+
+    func setAccessory(_ id: String, enabled: Bool) {
+        guard character?.accessories.contains(where: { $0.id == id }) == true else { return }
+        var selected = accessoryIDs
+        if enabled { selected.insert(id) } else { selected.remove(id) }
+        applyLook(outfit: outfitID, accessories: selected, mirrored: isMirrored)
+    }
+
+    func setMirrored(_ value: Bool) {
+        applyLook(outfit: outfitID, accessories: accessoryIDs, mirrored: value)
+    }
+
+    private func applyLook(outfit: String?, accessories: Set<String>, mirrored: Bool) {
+        guard let character, outfit != outfitID || accessories != accessoryIDs || mirrored != isMirrored else { return }
+        do {
+            let next = try character.look(outfitID: outfit, accessories: accessories, mirrored: mirrored)
+            let changedOutfit = outfit != outfitID
+            renderedPoses = next
+            outfitID = outfit
+            accessoryIDs = accessories
+            isMirrored = mirrored
+            saveLook()
+            lookError = nil
+            if changedOutfit { scheduleBlinking() } else { updateCapture() }
+        } catch {
+            lookError = error.localizedDescription
+        }
+    }
+
+    private func resetLook() {
+        renderedPoses = character?.poses
+        outfitID = nil
+        accessoryIDs = []
+        isMirrored = false
+        lookError = nil
+        saveLook()
+    }
+
+    private func saveLook() {
+        preferences.set(outfitID, forKey: "outfitID")
+        preferences.set(accessoryIDs.sorted(), forKey: "accessoryIDs")
+        preferences.set(isMirrored, forKey: "mirrorCharacter")
     }
 
     func toggleTestOutput() {
@@ -200,6 +269,16 @@ final class PreviewSession {
             audio.playTest()
         }
     }
+
+    func prepareTalk() -> Duration? {
+        guard !isStopped, !talkOwnsMicrophone else { return nil }
+        talkOwnsMicrophone = true
+        audio.stop()
+        let now = ContinuousClock.now
+        return microphoneMayResumeAt.map { max(.zero, now.duration(to: $0)) } ?? .zero
+    }
+
+    func releaseTalk() { talkOwnsMicrophone = false }
 
     func toggleMute() {
         guard !isStopped else { return }

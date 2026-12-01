@@ -1,14 +1,15 @@
 // !$*UTF8*$!
 {
 	archiveVersion = 1;
-	classes = {};
+	classes = {
+	};
 	objectVersion = 77;
 	objects = {
 
 /* Begin PBXContainerItemProxy section */
-		A0000000000000000000000F = {
+		A0000000000000000000000F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = A00000000000000000000001;
+			containerPortal = A00000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A00000000000000000000002;
 			remoteInfo = EchoPaw;
@@ -16,32 +17,73 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A00000000000000000000050 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Debug.xcconfig; sourceTree = "<group>"; };
 		A00000000000000000000008 /* EchoPaw.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EchoPaw.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000009 /* EchoPawTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EchoPawTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000040 /* EchoPawUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = EchoPawUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A00000000000000000000006 /* EchoPaw */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EchoPaw; sourceTree = "<group>"; };
-		A00000000000000000000007 /* EchoPawTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EchoPawTests; sourceTree = "<group>"; };
-		A00000000000000000000041 = {isa = PBXFileSystemSynchronizedRootGroup; path = EchoPawUITests; sourceTree = "<group>"; };
+		A00000000000000000000006 /* EchoPaw */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EchoPaw;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000007 /* EchoPawTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EchoPawTests;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000041 /* EchoPawUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EchoPawUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		A0000000000000000000000B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A0000000000000000000000E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A00000000000000000000043 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0000000000000000000000E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000043 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		A00000000000000000000004 = {
 			isa = PBXGroup;
-			children = (A00000000000000000000006, A00000000000000000000007, A00000000000000000000041, A00000000000000000000005);
+			children = (
+				A00000000000000000000050 /* Debug.xcconfig */,
+				A00000000000000000000006 /* EchoPaw */,
+				A00000000000000000000007 /* EchoPawTests */,
+				A00000000000000000000041 /* EchoPawUITests */,
+				A00000000000000000000005 /* Products */,
+			);
 			sourceTree = "<group>";
 		};
 		A00000000000000000000005 /* Products */ = {
 			isa = PBXGroup;
-			children = (A00000000000000000000008, A00000000000000000000009, A00000000000000000000040);
+			children = (
+				A00000000000000000000008 /* EchoPaw.app */,
+				A00000000000000000000009 /* EchoPawTests.xctest */,
+				A00000000000000000000040 /* EchoPawUITests.xctest */,
+			);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -50,40 +92,65 @@
 /* Begin PBXNativeTarget section */
 		A00000000000000000000002 /* EchoPaw */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A00000000000000000000021;
-			buildPhases = (A0000000000000000000000A, A0000000000000000000000B, A0000000000000000000000C);
-			buildRules = ();
-			dependencies = ();
-			fileSystemSynchronizedGroups = (A00000000000000000000006);
+			buildConfigurationList = A00000000000000000000021 /* Build configuration list for PBXNativeTarget "EchoPaw" */;
+			buildPhases = (
+				A0000000000000000000000A /* Sources */,
+				A0000000000000000000000B /* Frameworks */,
+				A0000000000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000006 /* EchoPaw */,
+			);
 			name = EchoPaw;
 			productName = EchoPaw;
-			productReference = A00000000000000000000008;
+			productReference = A00000000000000000000008 /* EchoPaw.app */;
 			productType = "com.apple.product-type.application";
 		};
 		A00000000000000000000003 /* EchoPawTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A00000000000000000000022;
-			buildPhases = (A0000000000000000000000D, A0000000000000000000000E);
-			buildRules = ();
-			dependencies = (A00000000000000000000010);
-			fileSystemSynchronizedGroups = (A00000000000000000000007);
+			buildConfigurationList = A00000000000000000000022 /* Build configuration list for PBXNativeTarget "EchoPawTests" */;
+			buildPhases = (
+				A0000000000000000000000D /* Sources */,
+				A0000000000000000000000E /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000010 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000007 /* EchoPawTests */,
+			);
 			name = EchoPawTests;
 			productName = EchoPawTests;
-			productReference = A00000000000000000000009;
+			productReference = A00000000000000000000009 /* EchoPawTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		A00000000000000000000045 /* EchoPawUITests */ = {
-            isa = PBXNativeTarget;
-            buildConfigurationList = A00000000000000000000046;
-            buildPhases = (A00000000000000000000042, A00000000000000000000043, A00000000000000000000044);
-            buildRules = ();
-            dependencies = (A00000000000000000000049);
-            fileSystemSynchronizedGroups = (A00000000000000000000041);
-            name = EchoPawUITests;
-            productName = EchoPawUITests;
-            productReference = A00000000000000000000040;
-            productType = "com.apple.product-type.bundle.ui-testing";
-        };
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000046 /* Build configuration list for PBXNativeTarget "EchoPawUITests" */;
+			buildPhases = (
+				A00000000000000000000042 /* Sources */,
+				A00000000000000000000043 /* Frameworks */,
+				A00000000000000000000044 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000049 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000041 /* EchoPawUITests */,
+			);
+			name = EchoPawUITests;
+			productName = EchoPawUITests;
+			productReference = A00000000000000000000040 /* EchoPawUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -93,45 +160,88 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
-					A00000000000000000000003 = { TestTargetID = A00000000000000000000002; };
+					A00000000000000000000003 = {
+						TestTargetID = A00000000000000000000002;
+					};
 				};
 			};
-			buildConfigurationList = A00000000000000000000020;
+			buildConfigurationList = A00000000000000000000020 /* Build configuration list for PBXProject "EchoPaw" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
-			knownRegions = (en, Base);
+			knownRegions = (
+				en,
+				Base,
+			);
 			mainGroup = A00000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = A00000000000000000000005;
+			productRefGroup = A00000000000000000000005 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (A00000000000000000000002, A00000000000000000000003, A00000000000000000000045);
+			targets = (
+				A00000000000000000000002 /* EchoPaw */,
+				A00000000000000000000003 /* EchoPawTests */,
+				A00000000000000000000045 /* EchoPawUITests */,
+			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		A0000000000000000000000C = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A00000000000000000000044 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000044 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A0000000000000000000000A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A0000000000000000000000D = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A00000000000000000000042 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0000000000000000000000D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000042 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		A00000000000000000000010 = {
+		A00000000000000000000010 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A00000000000000000000002;
-			targetProxy = A0000000000000000000000F;
+			target = A00000000000000000000002 /* EchoPaw */;
+			targetProxy = A0000000000000000000000F /* PBXContainerItemProxy */;
 		};
-		A00000000000000000000049 = {isa = PBXTargetDependency; target = A00000000000000000000002; targetProxy = A0000000000000000000000F; };
+		A00000000000000000000049 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000002 /* EchoPaw */;
+			targetProxy = A0000000000000000000000F /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		A00000000000000000000030 /* Project Debug */ = {
+		A00000000000000000000030 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = arm64;
@@ -149,7 +259,7 @@
 			};
 			name = Debug;
 		};
-		A00000000000000000000031 /* Project Release */ = {
+		A00000000000000000000031 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = arm64;
@@ -164,43 +274,46 @@
 			};
 			name = Release;
 		};
-		A00000000000000000000032 /* App Debug */ = {
+		A00000000000000000000032 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A00000000000000000000050 /* Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_DEBUG_DYLIB = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "EchoPaw Dev";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local mascot reactions when you start listening.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Listen for your wake phrase on this Mac when you enable it.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 MrDemonWolf, Inc.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local mascot reactions and Talk rehearsal when you start listening.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Recognize speech on this Mac during Talk rehearsal or wake phrase listening.";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
 		};
-		A00000000000000000000033 /* App Release */ = {
+		A00000000000000000000033 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_HARDENED_RUNTIME = YES;
 				CODE_SIGN_ENTITLEMENTS = EchoPaw.entitlements;
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EchoPaw;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local mascot reactions when you start listening.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Listen for your wake phrase on this Mac when you enable it.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 MrDemonWolf, Inc.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local mascot reactions and Talk rehearsal when you start listening.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Recognize speech on this Mac during Talk rehearsal or wake phrase listening.";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
 		};
-		A00000000000000000000034 /* Tests Debug */ = {
+		A00000000000000000000034 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -211,7 +324,7 @@
 			};
 			name = Debug;
 		};
-		A00000000000000000000035 /* Tests Release */ = {
+		A00000000000000000000035 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -222,35 +335,66 @@
 			};
 			name = Release;
 		};
-		A00000000000000000000047 /* UI Tests Debug */ = {
-            isa = XCBuildConfiguration;
-            buildSettings = {
-                GENERATE_INFOPLIST_FILE = YES;
-                PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw.uitests;
-                PRODUCT_NAME = "$(TARGET_NAME)";
-                TEST_TARGET_NAME = EchoPaw;
-            };
-            name = Debug;
-        };
-		A00000000000000000000048 /* UI Tests Release */ = {
-            isa = XCBuildConfiguration;
-            buildSettings = {
-                GENERATE_INFOPLIST_FILE = YES;
-                PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw.uitests;
-                PRODUCT_NAME = "$(TARGET_NAME)";
-                TEST_TARGET_NAME = EchoPaw;
-            };
-            name = Release;
-        };
+		A00000000000000000000047 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = EchoPaw;
+			};
+			name = Debug;
+		};
+		A00000000000000000000048 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = EchoPaw;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A00000000000000000000020 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000030, A00000000000000000000031); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		A00000000000000000000021 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000032, A00000000000000000000033); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		A00000000000000000000022 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000034, A00000000000000000000035); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
-		A00000000000000000000046 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000047, A00000000000000000000048); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		A00000000000000000000020 /* Build configuration list for PBXProject "EchoPaw" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000030 /* Debug */,
+				A00000000000000000000031 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000021 /* Build configuration list for PBXNativeTarget "EchoPaw" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000032 /* Debug */,
+				A00000000000000000000033 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000022 /* Build configuration list for PBXNativeTarget "EchoPawTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000034 /* Debug */,
+				A00000000000000000000035 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A00000000000000000000046 /* Build configuration list for PBXNativeTarget "EchoPawUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000047 /* Debug */,
+				A00000000000000000000048 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
-
 	};
-	rootObject = A00000000000000000000001;
+	rootObject = A00000000000000000000001 /* Project object */;
 }

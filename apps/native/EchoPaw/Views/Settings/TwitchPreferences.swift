@@ -17,40 +17,46 @@ struct TwitchPreferences: View {
     @Environment(TwitchConnections.self) private var twitch
     @State private var clientID = ""
     @State private var error: String?
+    @State private var showsApplication = false
 
     var body: some View {
         Form {
             Section {
-                HStack {
-                    TextField("Public client ID", text: $clientID, prompt: Text("Paste client ID"))
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityLabel("Public client ID")
-                        .autocorrectionDisabled()
-                        .disabled(!twitch.canEditClientID)
-                    Button("Save") {
-                        do {
-                            try twitch.saveClientID(clientID)
-                            clientID = twitch.clientID
-                            error = nil
-                        } catch { self.error = error.localizedDescription }
+                DisclosureGroup("Twitch application", isExpanded: $showsApplication) {
+                    HStack {
+                        TextField("Public client ID", text: $clientID, prompt: Text("Paste client ID"))
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("Public client ID")
+                            .autocorrectionDisabled()
+                            .disabled(!twitch.canEditClientID)
+                        Button("Save client ID") {
+                            do {
+                                try twitch.saveClientID(clientID)
+                                clientID = twitch.clientID
+                                error = nil
+                            } catch { self.error = error.localizedDescription }
+                        }
+                        .disabled(clientID == twitch.clientID || !twitch.canEditClientID)
+                        .accessibilityLabel("Save Twitch client ID")
                     }
-                    .disabled(clientID == twitch.clientID || !twitch.canEditClientID)
-                    .accessibilityLabel("Save Twitch client ID")
+                    if let error { Label(error, systemImage: "exclamationmark.triangle") }
+                    Link("Twitch developer console", destination: URL(string: "https://dev.twitch.tv/console/apps")!)
+                    Text(twitch.canEditClientID
+                         ? "Both accounts use the client ID from the same public Twitch app."
+                         : "Cancel sign-in and disconnect saved accounts before changing the client ID.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
-                if let error { Label(error, systemImage: "exclamationmark.triangle") }
-                Link("Twitch developer console", destination: URL(string: "https://dev.twitch.tv/console/apps")!)
-            } header: {
-                Text("Twitch application")
-            } footer: {
-                Text(twitch.canEditClientID
-                     ? "Use the client ID from a Twitch application registered as Public. Both accounts use the same ID."
-                     : "Cancel sign-in and disconnect saved accounts before changing the client ID.")
+                .accessibilityIdentifier("twitch.application")
             }
             ForEach(TwitchRole.allCases, id: \.self) { role in
                 TwitchAccountSection(role: role, twitch: twitch, hasUnsavedID: clientID != twitch.clientID)
             }
         }
-        .onAppear { clientID = twitch.clientID }
+        .onAppear {
+            clientID = twitch.clientID
+            showsApplication = clientID.isEmpty
+        }
     }
 }
 
@@ -63,7 +69,7 @@ private struct TwitchAccountSection: View {
     var body: some View {
         let state = twitch.state(for: role)
         Section {
-            LabeledContent(role.rawValue.capitalized, value: state.summary)
+            Text(state.summary)
             switch state {
             case .waiting(let code, let url, let expiry):
                 HStack {
@@ -72,9 +78,8 @@ private struct TwitchAccountSection: View {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(code, forType: .string)
                     }
-                    Spacer()
-                    Link("Open Twitch", destination: url)
                 }
+                Link("Open Twitch to approve", destination: url)
                 Text("Approve in your browser by \(expiry.formatted(date: .omitted, time: .shortened)). Check which Twitch account is signed in.")
                     .font(.callout)
                 cancel
@@ -95,6 +100,8 @@ private struct TwitchAccountSection: View {
             case .disconnected:
                 connect
             }
+        } header: {
+            Text(role == .broadcaster ? "Broadcaster account" : "Bot account")
         } footer: {
             Text(role == .broadcaster
                  ? "Sign in as the channel owner to identify your channel."

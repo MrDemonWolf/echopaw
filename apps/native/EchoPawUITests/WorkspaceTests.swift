@@ -1,11 +1,48 @@
+import AppKit
 import XCTest
 
 @MainActor
 final class WorkspaceTests: XCTestCase {
+    func testWorkspaceResizeLimitsAndFullScreenShortcut() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchArguments = ["-onboardingCompleted", "YES", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let window = app.windows["dashboard"]
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        let titleBar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: 22))
+        let screen = try XCTUnwrap(NSScreen.main).visibleFrame
+        let topLeft = window.coordinate(withNormalizedOffset: .zero)
+        titleBar.click(forDuration: 0.1, thenDragTo: topLeft.withOffset(
+            CGVector(dx: 330 - window.frame.minX, dy: 60 - window.frame.minY)
+        ))
+
+        func dragCorner(by offset: CGVector) {
+            let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+                .withOffset(CGVector(dx: -3, dy: -3))
+            corner.click(forDuration: 0.1, thenDragTo: corner.withOffset(offset))
+        }
+
+        dragCorner(by: CGVector(dx: -500, dy: -400))
+        XCTAssertEqual(window.frame.width, 864, accuracy: 4)
+        let chrome = window.frame.height - 544
+        XCTAssertTrue((0...64).contains(chrome))
+        let corner = CGPoint(x: window.frame.maxX, y: window.frame.maxY)
+        dragCorner(by: CGVector(dx: screen.width - corner.x - 12,
+                                dy: screen.height - corner.y - 12))
+        XCTAssertLessThanOrEqual(window.frame.width, 1441)
+        XCTAssertLessThanOrEqual(window.frame.height, 897 + chrome)
+        if screen.width > 1550 { XCTAssertEqual(window.frame.width, 1440, accuracy: 4) }
+        let beforeShortcut = window.frame
+        app.typeKey("f", modifierFlags: [.command, .control])
+        XCTAssertTrue(window.buttons["Emergency stop"].isHittable)
+        XCTAssertEqual(window.frame, beforeShortcut)
+    }
+
     func testOfflinePreviewAndDeliberateResume() throws {
         let app = XCUIApplication()
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
-        app.launchArguments = ["-useSampleCharacter", "YES", "-blinkAutomatically", "NO", "-ApplePersistenceIgnoreState", "YES", "-setupGuideOffered", "YES"]
+        app.launchArguments = ["-useSampleCharacter", "YES", "-blinkAutomatically", "NO", "-ApplePersistenceIgnoreState", "YES", "-onboardingCompleted", "YES"]
         app.launch()
         let window = app.windows["dashboard"]
         let sidebar = window.outlines.firstMatch
@@ -24,12 +61,17 @@ final class WorkspaceTests: XCTestCase {
         app.menuBars.menuBarItems["Session"].click()
         XCTAssertTrue(app.menuItems["Emergency stop"].exists)
         app.typeKey(.escape, modifierFlags: [])
-        let preview = app.buttons["Preview talking"]
+        let preview = app.buttons["Play sample line"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Offline rehearsal"].exists)
         XCTAssertFalse(app.buttons["Resume AI"].exists)
-        XCTAssertFalse(app.staticTexts["Connections"].exists)
+        XCTAssertTrue(sidebar.staticTexts["Connections"].exists)
+        XCTAssertEqual(window.staticTexts.matching(identifier: "Connections").count, 1)
+        XCTAssertFalse(app.buttons["Recent activity"].exists)
         app.buttons["Mute speech"].click()
+        app.buttons["Recent activity"].click()
+        XCTAssertTrue(app.staticTexts["Muted speech"].waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
         XCTAssertFalse(preview.isEnabled)
         app.buttons["Emergency stop"].click()
         XCTAssertFalse(app.buttons["Unmute speech"].isEnabled)
@@ -42,18 +84,75 @@ final class WorkspaceTests: XCTestCase {
         if !app.buttons["Choose idle image"].exists {
             app.buttons["Character inspector"].click()
         }
-        for label in ["Choose idle image", "Choose speaking image", "Preview talking", "Preview blink"] {
+        for label in ["Choose idle image", "Choose speaking image", "Play sample line", "Preview blink"] {
             XCTAssertTrue(app.buttons[label].isHittable, "\(label) should be reachable with the inspector open")
         }
         blink.click()
         XCTAssertFalse(app.buttons["Outfit"].exists)
         XCTAssertFalse(app.buttons["Props"].exists)
-        XCTAssertTrue(app.buttons["Preview talking"].exists)
+        XCTAssertTrue(app.buttons["Play sample line"].exists)
+    }
+
+    func testDashboardOpensTalkRehearsalWithMicrophoneOff() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
+        app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES"]
+        app.launch()
+        openSidebarPage("Dashboard", in: app)
+        let window = app.windows["dashboard"]
+        XCTAssertTrue(window.buttons["Play sample line"].exists)
+        keepScreenshot("Dashboard rehearsal", of: window)
+        window.buttons["Try Talk…"].click()
+        XCTAssertTrue(window.buttons["Start listening"].waitForExistence(timeout: 5))
+        XCTAssertEqual(window.title, "Microphone")
+        XCTAssertTrue(window.buttons["Start Talk"].exists || window.buttons["Allow microphone and speech access…"].exists)
+        XCTAssertFalse(window.buttons["End Talk"].exists)
+    }
+
+    func testBrainProviderPersistsWithoutEnablingVoiceOrGeneration() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchArguments = ["-onboardingCompleted", "YES"]
+        app.launch()
+        openSidebarPage("API Keys", in: app)
+        let soul = app.buttons["Preview starter personality"]
+        soul.click()
+        XCTAssertTrue(app.staticTexts["Example greeting: Hey! Saved you a spot by the mic."].waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+        app.popUpButtons["brain.provider"].click()
+        app.menuItems["Gemini"].click()
+        XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add ElevenLabs key"].exists)
+        XCTAssertFalse(app.buttons["Try a sample reply…"].isEnabled)
+        app.terminate()
+        app.launch()
+        openSidebarPage("API Keys", in: app)
+        XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Try a sample reply…"].isEnabled)
+        app.buttons["Add Google Gemini key"].click()
+        let field = app.secureTextFields["Paste API key"]
+        field.click()
+        field.typeText("ep-ui-test-google")
+        app.buttons["Check and save"].click()
+        let remove = app.buttons["Remove Google Gemini key"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        keepScreenshot("Gemini Brain and ElevenLabs Voice", of: app.windows["dashboard"])
+        app.buttons["Try a sample reply…"].click()
+        app.buttons["Cancel"].click()
+        app.buttons["Try a sample reply…"].click()
+        app.buttons["Send sample"].click()
+        let failure = app.descendants(matching: .any).matching(identifier: "brain.rehearsal.error").firstMatch
+        XCTAssertTrue(failure.waitForExistence(timeout: 5))
+        remove.click()
+        app.buttons["Remove key"].click()
+        XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
     }
 
     func testAccountPreferencesAndLocalKeyLifecycle() {
         let app = XCUIApplication()
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES"]
         app.launch()
         openSidebarPage("API Keys", in: app)
         let add = app.buttons["Add OpenAI key"]
@@ -96,32 +195,76 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(app.textFields["Public client ID"].exists)
     }
 
-    func testSetupGuideRehearsalAndResume() {
+    func testOnboardingRehearsalAndResume() {
         let app = XCUIApplication()
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         app.launchArguments = ["-useSampleCharacter", "YES"]
         app.launch()
-        let openGuide = app.buttons["Setup Guide"]
-        XCTAssertTrue(openGuide.waitForExistence(timeout: 5))
-        openGuide.click()
-        let guide = app.windows["Setup Guide"]
-        XCTAssertTrue(guide.waitForExistence(timeout: 5))
-        let back = guide.buttons["Back"]
-        if back.exists { back.click() }
-        if back.exists { back.click() }
+        let guide = app.windows["Onboarding"]
+        XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
+        let progress = guide.descendants(matching: .any).matching(identifier: "onboarding.progress").firstMatch
+        XCTAssertEqual(progress.label, "Setup progress. Step 1 of 3: Welcome")
+        XCTAssertFalse(guide.buttons["Back"].exists)
+        guide.buttons["Get started"].click()
+        XCTAssertEqual(progress.label, "Setup progress. Step 2 of 3: Hear the wolf")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
+        guide.buttons["Get started"].click()
         guide.buttons["Play sample line"].click()
         XCTAssertTrue(guide.buttons["Stop test"].exists)
         guide.buttons["Continue"].click()
         XCTAssertTrue(guide.staticTexts["Check your OBS output"].exists)
-        guide.buttons["Set up later"].click()
-        openGuide.click()
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        app.terminate()
+        app.launch()
         XCTAssertTrue(guide.staticTexts["Check your OBS output"].waitForExistence(timeout: 5))
         guide.buttons["Skip OBS"].click()
-        XCTAssertTrue(guide.buttons["Open API Keys settings"].exists)
-        XCTAssertFalse(guide.buttons["Open Twitch settings"].exists)
-        guide.buttons["Open API Keys settings"].click()
-        XCTAssertTrue(app.windows["dashboard"].buttons["Add OpenAI key"].waitForExistence(timeout: 5))
-        guide.buttons["Done"].click()
+        XCTAssertTrue(guide.staticTexts["Ready to rehearse"].exists)
+        XCTAssertTrue(guide.staticTexts["Wolf played"].exists)
+        XCTAssertTrue(guide.staticTexts["OBS picture and sound check skipped"].exists)
+        XCTAssertFalse(guide.waitForNonExistence(timeout: 2))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.windows["dashboard"].title, "Dashboard")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.windows["dashboard"].buttons["Play sample line"].waitForExistence(timeout: 5))
+        XCTAssertFalse(guide.exists)
+    }
+
+    func testSkippedOnboardingCanBeReopened() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
+        app.launchArguments = ["-useSampleCharacter", "YES"]
+        app.launch()
+        let guide = app.windows["Onboarding"]
+        XCTAssertTrue(guide.buttons["Skip setup"].waitForExistence(timeout: 5))
+        guide.buttons["Skip setup"].click()
+        XCTAssertTrue(guide.staticTexts["Setup skipped"].exists)
+        XCTAssertTrue(guide.staticTexts["Wolf sample skipped"].exists)
+        guide.buttons["Open Dashboard"].click()
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.windows["dashboard"].buttons["Play sample line"].waitForExistence(timeout: 5))
+        XCTAssertFalse(guide.exists)
+        let help = app.menuBars.menuBarItems["Help"]
+        help.click()
+        help.menuItems["Onboarding"].click()
+        XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
+        guide.buttons["Get started"].click()
+        guide.buttons["Continue"].click()
+        app.typeKey(.return, modifierFlags: [])
+        let confirmOBS = guide.buttons["I saw and heard the mascot"]
+        XCTAssertTrue(confirmOBS.exists)
+        confirmOBS.click()
+        XCTAssertTrue(guide.staticTexts["You confirmed picture and sound in OBS"].exists)
+        guide.buttons["Open Dashboard"].click()
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.windows["dashboard"].title, "Dashboard")
     }
 
     func testCompactCharacterWorkspace() throws {
@@ -138,7 +281,7 @@ final class WorkspaceTests: XCTestCase {
             let app = XCUIApplication()
             app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
             app.launchArguments = [
-                "-ApplePersistenceIgnoreState", "YES", "-setupGuideOffered", "YES",
+                "-ApplePersistenceIgnoreState", "YES", "-onboardingCompleted", "YES",
                 "-useSampleCharacter", "YES", "-windowAppearance", appearance
             ]
             app.launch()
@@ -158,12 +301,14 @@ final class WorkspaceTests: XCTestCase {
             let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
                 .withOffset(CGVector(dx: -3, dy: -3))
             corner.click(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: -350, dy: -400)))
-            XCTAssertEqual(window.frame.width, 760, accuracy: 4)
-            XCTAssertGreaterThanOrEqual(window.frame.height, 480)
-            XCTAssertLessThan(window.frame.height, 545)
+            XCTAssertEqual(window.frame.width, 864, accuracy: 4)
+            XCTAssertGreaterThanOrEqual(window.frame.height, 544)
+            XCTAssertLessThan(window.frame.height, 609)
 
-            for title in ["Choose idle image", "Choose speaking image", "Preview talking", "Preview blink"] {
-                XCTAssertTrue(window.buttons[title].isHittable, "\(title) at minimum size in \(appearance) appearance")
+            for title in ["Choose idle image", "Choose speaking image", "Play sample line", "Preview blink"] {
+                let control = window.buttons[title]
+                XCTAssertTrue(control.isHittable, "\(title) at minimum size in \(appearance) appearance")
+                XCTAssertTrue(window.frame.contains(control.frame), "\(title) should fit inside the window")
             }
             app.typeKey("i", modifierFlags: [.command, .control])
             XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
@@ -180,8 +325,111 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertTrue(open.waitForNonExistence(timeout: 5))
             XCTAssertEqual(idlePicker.value as? String, filename)
             XCTAssertTrue(window.buttons["Choose speaking image"].isHittable)
-            XCTAssertFalse(window.buttons["Use these images"].isEnabled)
+            XCTAssertFalse(window.buttons["Apply images"].isEnabled)
+            window.buttons["Cancel"].click()
+            XCTAssertFalse(window.buttons["Apply images"].exists)
+            XCTAssertNotEqual(idlePicker.value as? String, filename)
+            keepScreenshot("Character inspector " + appearance, of: window)
+
+            window.outlines.firstMatch.staticTexts["Dashboard"].click()
+            for title in ["Play sample line", "Mute speech", "Show mascot window", "Emergency stop"] {
+                let control = window.buttons[title]
+                XCTAssertTrue(control.isHittable, "\(title) at minimum size in \(appearance) appearance")
+                XCTAssertTrue(window.frame.contains(control.frame), "\(title) should fit inside the window")
+            }
+
+            keepScreenshot("Dashboard " + appearance, of: window)
+            openSidebarPage("Twitch", in: app)
+            XCTAssertTrue(window.textFields["Public client ID"].isHittable)
+            XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
         }
+    }
+
+    func testSidebarTogglePreservesSelectionAndControls() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let window = app.windows["dashboard"]
+        let toggle = window.buttons["workspace.sidebarToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        openSidebarPage("Character", in: app)
+        let row = window.outlines.firstMatch.staticTexts["Character"]
+        let preview = window.buttons["Play sample line"]
+        let inspector = window.buttons["Character inspector"]
+        let idlePicker = window.buttons["Choose idle image"]
+        if !idlePicker.exists { inspector.click() }
+        XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+            .withOffset(CGVector(dx: -3, dy: -3))
+        corner.click(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: -350, dy: -400)))
+        XCTAssertEqual(window.frame.width, 864, accuracy: 4)
+        keepScreenshot("Character with sidebar and inspector", of: window)
+
+        for _ in 0..<3 {
+            toggle.click()
+            XCTAssertFalse(row.isHittable)
+            XCTAssertEqual(window.title, "Character")
+            XCTAssertTrue(toggle.isHittable)
+            XCTAssertTrue(preview.isHittable)
+            XCTAssertTrue(inspector.isHittable)
+            XCTAssertTrue(idlePicker.isHittable)
+            toggle.click()
+            XCTAssertTrue(row.isHittable)
+            XCTAssertEqual(window.title, "Character")
+            XCTAssertEqual(window.frame.width, 864, accuracy: 4)
+        }
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertFalse(row.isHittable)
+        app.typeKey("i", modifierFlags: [.command, .control])
+        XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(window.frame.width, 864, accuracy: 4)
+        keepScreenshot("Character with both sidebars hidden", of: window)
+        app.typeKey("i", modifierFlags: [.command, .control])
+        XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(row.isHittable)
+        openSidebarPage("Twitch", in: app)
+        XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
+    }
+
+    private func keepScreenshot(_ name: String, of window: XCUIElement) {
+        let attachment = XCTAttachment(screenshot: window.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testResetClearsPreferencesAndReopensOnboarding() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchArguments = ["-useSampleCharacter", "YES"]
+        app.launch()
+        let guide = app.windows["Onboarding"]
+        XCTAssertTrue(guide.buttons["Skip setup"].waitForExistence(timeout: 5))
+        guide.buttons["Skip setup"].click()
+        guide.buttons["Open Dashboard"].click()
+        openSidebarPage("API Keys", in: app)
+        app.buttons["Add OpenAI key"].click()
+        app.secureTextFields["Paste API key"].typeText("ep-test-reset-fixture")
+        app.buttons["Check and save"].click()
+        XCTAssertTrue(app.buttons["Replace OpenAI key"].waitForExistence(timeout: 5))
+
+        openSidebarPage("General", in: app)
+        app.buttons["Reset EchoPaw…"].click()
+        let confirm = app.buttons["Reset and quit"]
+        XCTAssertFalse(confirm.isEnabled)
+        app.textFields["reset.confirmation"].typeText("RESET")
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+
+        app.launch()
+        XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
+        guide.buttons["Skip setup"].click()
+        guide.buttons["Open Dashboard"].click()
+        openSidebarPage("API Keys", in: app)
+        XCTAssertTrue(app.buttons["Add OpenAI key"].waitForExistence(timeout: 5))
     }
 
     private func openSidebarPage(_ title: String, in app: XCUIApplication) {

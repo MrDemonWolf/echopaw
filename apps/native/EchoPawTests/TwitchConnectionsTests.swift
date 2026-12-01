@@ -16,7 +16,7 @@ private final class TwitchTestServer {
     var pauses = [Double]()
     var time = Date.now
     var waitForRequest: CheckedContinuation<Void, Never>?
-    var suspendNext = false
+    var suspendedEndpoint: String?
 
     let challenge = #"{"device_code":"fixture-device","user_code":"FROST","verification_uri":"https://www.twitch.tv/activate?device-code=FROST","interval":5,"expires_in":60}"#
     let tokens = #"{"access_token":"access-fixture","refresh_token":"refresh+fixture"}"#
@@ -31,8 +31,8 @@ private final class TwitchTestServer {
             #expect(request.url?.host == "id.twitch.tv")
             guard !self.replies.isEmpty else { throw URLError(.badServerResponse) }
             let (status, json) = self.replies.removeFirst()
-            if self.suspendNext {
-                self.suspendNext = false
+            if let endpoint = self.suspendedEndpoint, request.url?.lastPathComponent == endpoint {
+                self.suspendedEndpoint = nil
                 await withCheckedContinuation { self.waitForRequest = $0 }
             }
             return (Data(json.utf8), HTTPURLResponse(url: try #require(request.url), statusCode: status,
@@ -134,7 +134,7 @@ struct TwitchConnectionsTests {
         model.restore()
         try await waitUntil { model.canEditClientID }
         try model.saveClientID("fixtureClient")
-        server.suspendNext = true
+        server.suspendedEndpoint = "device"
         server.replies = [(200, server.challenge)]
         model.connect(.bot)
         try await waitUntil { server.waitForRequest != nil }
@@ -151,6 +151,34 @@ struct TwitchConnectionsTests {
         model.connect(.bot)
         try await waitUntil { model.state(for: .bot) == .problem(TwitchAuthError.invalidGrant.rawValue) }
         #expect(await store.read(TwitchRole.bot.account) == nil)
+    }
+
+    @Test func resetDrainsARefreshWithoutDiscardingItsReturnedToken() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("fixtureClient", forKey: "twitchPublicClientID")
+        let store = TwitchTestStore()
+        let server = TwitchTestServer()
+        let storedAccount = #"{"clientID":"fixtureClient","userID":"202","tokens":\#(server.tokens)}"#
+        await store.write(Data(storedAccount.utf8), account: TwitchRole.bot.account)
+        let model = server.model(store, defaults: defaults)
+        server.replies = [(401, "{}"), (200, #"{"access_token":"rotated-access","refresh_token":"rotated-refresh"}"#)]
+        server.suspendedEndpoint = "token"
+        defer { server.waitForRequest?.resume() }
+        model.restore()
+        try await waitUntil { server.waitForRequest != nil && model.canConnect(.broadcaster) }
+
+        let reset = Task { await model.prepareForReset() }
+        try await waitUntil { !model.canConnect(.broadcaster) }
+        let pending = server.waitForRequest
+        server.waitForRequest = nil
+        pending?.resume()
+        await reset.value
+
+        let saved = try #require(await store.read(TwitchRole.bot.account))
+        #expect(String(decoding: saved, as: UTF8.self).contains("rotated-refresh"))
+        #expect(server.requests.map { $0.url?.lastPathComponent } == ["validate", "token"])
     }
 
     @Test func deniedAndExpiredCodesCanRetryAndRevokedRefreshEndsSession() async throws {
