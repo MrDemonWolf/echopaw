@@ -4,16 +4,17 @@ title: Security and privacy
 
 The current offline app uses local character files and test audio. Optional microphone activity and supported keyword detection run on this Mac. Listening stops on emergency stop. Recent activity is limited to five action labels in memory.
 
-EchoPaw keeps saved OpenAI and ElevenLabs keys and each Twitch account’s OAuth tokens in macOS Keychain. **Check and save** sends the candidate key to its provider’s HTTPS API for a read-only authentication check before storing it. No chat, prompts or audio are part of that request. The public Twitch client ID is an app preference. Twitch sign-in, token checks, refresh and revocation contact Twitch. The offline mascot needs no accounts.
+EchoPaw keeps saved OpenAI, Google Gemini and ElevenLabs keys and each Twitch account’s OAuth tokens in macOS Keychain. **Check and save** sends the candidate key to its provider’s HTTPS API for a read-only authentication check before storing it. No chat, prompts or audio are part of that request. The public Twitch client ID is an app preference. Twitch sign-in, token checks, refresh and revocation contact Twitch. The offline mascot needs no accounts.
 
 | Feature | Data path |
 | --- | --- |
 | Offline preview | Local images and a local test sound. |
 | Twitch connection | Twitch verifies the selected role and returns its user ID and login. Live event delivery is pending. |
-| Cloud dialogue and moderation (planned) | Minimum approved text goes to OpenAI. |
+| Private Brain rehearsal (developer build) | **Send sample** sends a fixed made-up scene to the selected provider. EchoPaw checks a reaction code and displays a built-in line. [Google data use](https://aistudio.google.com/docs/terms) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) |
+| Cloud dialogue and moderation (planned) | Eligible, approved text goes to the chosen Brain after the required moderation checks. |
 | Cloud speech (planned) | Only the approved voice line and synthesis settings go to ElevenLabs. |
 | Activity reactions | Audio stays on your Mac and is discarded. |
-| Keyword recognition | Local where supported. An explicitly initiated voice question may send recognized text to OpenAI after consent and required checks. Any future cloud audio transcription mode requires separate consent. |
+| Keyword recognition | Local where supported. Current Talk rehearsal keeps the transcript on this Mac. Any future cloud voice question requires consent and must identify the destination. |
 | Viewer memory | Off by default. Optional short local summaries require opt-in and deletion controls. |
 
 To revoke access, disconnect the service in EchoPaw and revoke its credential with the provider as appropriate. See the [privacy draft](https://github.com/MrDemonWolf/echopaw/blob/main/docs/legal/privacy.md) and [security policy](https://github.com/MrDemonWolf/echopaw/blob/main/SECURITY.md).

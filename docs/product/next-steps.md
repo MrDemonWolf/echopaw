@@ -8,7 +8,8 @@ Reviewed November 20, 2026. The first onboarding win is to hear the wolf and che
 
 - [x] Rehearse offline with the starter wolf, sample speech and separate mascot window.
 - [x] Validate a real OpenAI key with the read-only model list endpoint. Model-specific generation remains a separate check.
-- [x] Check Character at its minimum window size in light and dark appearance. On macOS 27.0.1, the UI test kept the preview buttons and image pickers reachable, selected a long filename, and toggled the inspector using Control-Command-I.
+- [x] Check the minimum window size in light and dark appearance. On macOS 27.0.1, the UI test kept the Dashboard actions and Character controls inside the window, selected a long filename, toggled the inspector with Control-Command-I, and reached the broadcaster setup.
+- [ ] Later, verify provider access with owner-entered temporary test keys and a capped budget. Keep key values in Keychain and remove them after testing.
 - [ ] Check full keyboard traversal, VoiceOver and the macOS 15 runtime.
 - [ ] Record on the Mac mini. Confirm one copy of mascot speech, a separate game audio track and capture recovery after emergency stop.
 - [ ] Deliver one host conversation with the dedicated mic, short replies, PackGuard and immediate cancellation.
@@ -19,11 +20,11 @@ Reviewed November 20, 2026. The first onboarding win is to hear the wolf and che
 
 I reviewed WolfWave at commit `2a9629d4`. The wizard keeps the progress header and footer in place, scrolls the step content, and gives each step one brief purpose. Explicit **Skip setup** leads to a shorter completion screen. A shared Twitch editor keeps the account state consistent between Settings and onboarding. When the code is visible, the user sees the sign-in task and its recovery actions. Leaving a presentation cancels that presentation’s sign-in. [Wizard source](https://github.com/MrDemonWolf/wolfwave/blob/2a9629d497b12b14ee4a357b6b4519749f95143d/apps/native/WolfWave/Views/Onboarding/OnboardingView.swift) · [Step scaffold](https://github.com/MrDemonWolf/wolfwave/blob/2a9629d497b12b14ee4a357b6b4519749f95143d/design-system/components/onboarding-step-scaffold.md) · [Device code view](https://github.com/MrDemonWolf/wolfwave/blob/2a9629d497b12b14ee4a357b6b4519749f95143d/apps/native/WolfWave/Views/Twitch/DeviceCodeView.swift)
 
-EchoPaw has a starter wolf, two-PNG import, a local audio test, a dedicated OBS capture window and separate account screens. The first Setup Guide plays a bundled spoken line so the streamer can hear the wolf and see its mouth move. [Native app](../../apps/native/README.md) · [Onboarding spec](../onboarding/setup.md)
+EchoPaw has a starter wolf, two-PNG import, a local audio test, a dedicated OBS capture window and separate account screens. Onboarding starts with a welcome and plays a bundled spoken line so the streamer can hear the wolf and see its mouth move. [Native app](../../apps/native/README.md) · [Onboarding spec](../onboarding/setup.md)
 
 ## First-run flow
 
-Use the [five-minute setup](../../apps/docs/src/content/docs/start/five-minute-setup.mdx) for the current steps and the [onboarding specification](../onboarding/setup.md) for future recovery and accessibility requirements. Keep the progress and footer stable, let **Help > Setup Guide** resume an unfinished guide, and scope cancellation to the presentation that started the work.
+Use the [five-minute setup](../../apps/docs/src/content/docs/start/five-minute-setup.mdx) for the current steps and the [onboarding specification](../onboarding/setup.md) for future recovery and accessibility requirements. Keep the progress and footer stable. **Help > Onboarding** opens the wizard, and closing it early saves the current step.
 
 ## Optional setup checklist
 
@@ -50,16 +51,16 @@ Both setup and Settings should share the existing account models and editors. Ea
 ### P0 · First usable rehearsal
 
 - [x] Check before saving and exercise successful and rejected replacements, cancellation before a write, and relaunch with synthetic keys.
-- [x] Build the three-step Setup Guide. Exercise sample playback, skipping OBS, and reopening at the saved step in the native UI.
+- [x] Build three-step onboarding with a welcome, sample playback, optional OBS and a finish screen.
 - [ ] Verify the first-launch offer on a clean install and exercise keyboard and VoiceOver navigation.
 - [x] Bundle one short spoken line for offline setup. Include playback and the output picker in the guide.
-- [ ] Group playback, audio destination and **Show mascot window** under the wolf in the Dashboard. Surface mute and Emergency stop near the controls. Show live-only controls when they can act.
-- [ ] Make OBS verification explicit and document expected permissions, exact source names and the single intended audio route. Check separate game, mic and mascot audio in a recording. Run Stop and Resume three times and record whether the OBS source needs reselection. [OBS audio guide](https://obsproject.com/kb/macos-desktop-audio-capture-guide) · [Existing capture evidence](../research/native-preview-validation.md)
+- [x] Put playback, mute, audio destination and **Show mascot window** below the wolf. Keep **Emergency stop** in the toolbar.
+- [ ] Make OBS verification explicit and document expected permissions, exact source names and the single intended audio route. Check separate game, mic and mascot audio in a recording. Run Stop and Resume three times and record whether the OBS source needs reselection. [OBS audio guide](https://obsproject.com/kb/macos-desktop-audio-capture-guide) · [EchoPaw OBS setup](../../apps/docs/src/content/docs/stream/obs.md)
 - [ ] Validate clean install, skip, resume, and reopening setup. Check keyboard-only and VoiceOver navigation, narrow windows, reduced motion, light and dark mode, and the macOS 15 floor. Try the flow with three to five streamers. Target hearing the wolf in one minute and recording a check in OBS in five.
 
 ### P1 · Connections and stream readiness
 
-- [ ] Add the optional setup checklist using the same connection screens and audio settings. Show exactly what each currently available capability can do.
+- [x] Put the optional setup checklist and shortcuts in the [website guide](../../apps/docs/src/content/docs/start/advanced-setup.md). Keep connection and audio controls in their own settings pages.
 - [ ] Verify the public-client Twitch flow with both real roles. Add reconnect, recovery and scoped EventSub in small batches, beginning with one local mention or redeem. Keep consent and live arming separate.
 - [ ] Route synthetic events through the bounded scheduler. Show one concise outcome and reason, including cooldown, canceled or stopped. Use an immediately reachable Emergency stop, a separate resume, and tests for duplicate or delayed events.
 - [ ] Verify PackGuard’s full input and output checks, fail-closed behavior, rate limits and budget reservations before enabling cloud or chat output. Confirm Twitch data-sharing permission, public desktop OpenAI key policy, and ElevenLabs voice and commercial rights for the enabled paths. [Feasibility gates](../research/feasibility.md) · [Scheduler](../architecture/reaction-scheduler.md) · [PackGuard](../architecture/packguard.md)
@@ -71,13 +72,13 @@ On November 20, 2026, a standalone Swift check built with a macOS 15 deployment 
 - [ ] Prototype an opt-in **Apple Intelligence** reply provider with the on-device `SystemLanguageModel` on macOS 26+. Check runtime availability and keep the existing macOS 15 minimum. Test short structured replies, model refusal, burst load and Stop. Keep PackGuard in the path and keep the provider selection visible. [Apple model availability](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) · [Apple acceptable use](https://developer.apple.com/support/terms/acceptable-use-requirements-for-the-foundation-models-framework/)
 - [ ] Evaluate an offline speech engine and a specific voice with documented permission for public and commercial streams. Send its audio through EchoPaw’s existing route and Stop handling. Apple’s `AVSpeechSynthesizer` is technically capable of local speech, but the macOS System Voices license restricts public sharing and commercial use. Keep those voices out of the stream fallback. [Speech buffer API](https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer/write(_:tobuffercallback:)) · [macOS Tahoe license, section 2.F](https://www.apple.com/legal/sla/docs/macOSTahoe.pdf)
 
-### P1 · Logo in parallel
+### P1 · App icon and logo
 
-The chosen direction is **wolf ears in a speech bubble**. Use two broad ear shapes to read at a glance, with the bubble tail carrying the speech cue. Use the navy-to-blue brand palette for the app icon and simple one-color geometry for smaller surfaces. The prior bubble, paw and waveform concept showed the thin waveform fading at 32 px. Reserve full character art for the app’s stage. [Icon assets and proof sheet](../../assets/icons/README.md)
+The November 30 artwork shows a howling wolf inside a blue speech bubble. The raised muzzle, ears and mane sit inside the rim. The idle menu bar item uses a one-color cutout at 18 points. The stage shows the selected character pack. [Icon assets and size previews](../../assets/icons/README.md)
 
-- [x] Replace the app icon and docs identity with the approved wolf-ear speech bubble. Compare 16, 32, 64 and 128 px exports on light and dark surfaces.
-- [ ] Check a monochrome version and ask viewers what they see at Dock size before showing the wordmark.
-- [ ] Take the strongest mark through Finder, Dock, menu bar, installer and website checks. Export a vector master, a monochrome menu bar template and layered Xcode artwork. Validate the actual rendering on macOS 15 and the current release.
+- [x] Export the layered native icon, flat web logos and monochrome menu bar template. Review the web artwork at 16, 32, 64 and 128 px.
+- [ ] Ask viewers what they see at Dock size before showing the wordmark.
+- [ ] Check the icon in Finder, the Dock and the menu bar on macOS 15 and the current release. Check the mounted installer and deployed docs when those artifacts are available.
 - [ ] Resolve the working-name clearance and durable distribution identifiers before public brand launch. [Naming review](../research/naming.md) · [Apple Icon Composer](https://developer.apple.com/icon-composer/)
 
 ### P2 · Public release and later additions

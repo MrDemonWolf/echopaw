@@ -1,18 +1,34 @@
 ---
-title: Advanced Setup
+title: Setup guides and shortcuts
 description: Add only the connections and controls your stream needs.
 ---
 
-Begin with a working [offline preview](/start/five-minute-setup/). Each listed step is a separate setup task you can resume after a failed test or skip when you do not need the feature.
+After [first-run onboarding](/start/five-minute-setup/), use the guides below for the parts of EchoPaw you need. Select the matching page in the app sidebar when a guide asks you to change a setting.
 
 | Step | Why it matters | Test |
 | --- | --- | --- |
-| [Twitch broadcaster](/connect/twitch-broadcaster/) and [bot](/connect/twitch-bot/) | Receive channel events and optionally use a separate chat identity. | Verify both displayed accounts. Simulate an event before enabling live replies. |
-| [OpenAI](/connect/openai/) | Generate and check short replies. | Run a private sample and confirm the chosen model and cap. |
-| [ElevenLabs](/connect/elevenlabs/) | Generate the voice your character speaks. | Confirm commercial rights if applicable and preview one line in headphones. |
-| [Character states](/character/expressions/) and [outfits](/character/props-outfits/) | Add optional visuals. | Switch states and confirm the image stays aligned. |
-| [Microphone](/stream/microphone/) and [keyword](/stream/keyword/) | Add optional reactions and hands-free interactions. | Confirm each mode and its listening indicator independently. |
-| [OBS](/stream/obs/) and [audio output](/stream/audio/) | Show the character and route its voice. | Make a local recording. |
-| [Stream Deck](/stream/stream-deck/) | Add optional hardware controls. | Confirm stop, disconnect and status behavior. |
+| [Character images](/character/import/) | Use a matching idle and speaking PNG. | Play the sample and check that both poses align. |
+| [Audio](/stream/audio/) and [mascot window](/stream/obs/) | Choose where the wolf speaks and show it in OBS. | Make a local recording and listen for one copy of the sample. |
+| [Microphone](/stream/microphone/) | Move the wolf’s mouth from your voice. | Choose **Start listening**, speak and pause, then choose **Stop listening**. |
+| API keys | Choose [OpenAI](/connect/openai/) or [Gemini](/connect/gemini/) for the Brain. Set up [ElevenLabs](/connect/elevenlabs/) separately for Voice. | Look for **Key saved** after the provider accepts the read-only check. |
+| [Twitch accounts](/connect/twitch-broadcaster/) | Sign in separately as broadcaster and [bot](/connect/twitch-bot/). Chat features are coming. | Check the login displayed for each role. |
 
-Before enabling live output, rehearse with a simulated mention and mute during playback. Review [PackGuard](/reference/packguard/) and set a [provider budget](/reference/cost/).
+## Controls and shortcuts
+
+| Action | Control | Shortcut |
+| --- | --- | --- |
+| Show or hide navigation | Sidebar button in the window toolbar | Control–Command–S |
+| Show or hide character settings | **Character inspector** in the Character toolbar | Control–Command–I |
+| Open or hide the OBS mascot window | **Window > Show mascot window** or **Hide mascot window** | Shift–Command–O |
+| Play or stop the local sample | **Character > Play sample line** or **Stop test** | Shift–Command–T |
+| Blink on demand | **Character > Preview blink** when the pack has closed-eye art | Shift–Command–B |
+| Toggle speech mute | **Session > Mute speech** or **Unmute speech** | Shift–Command–M |
+| Stop and latch the session | **Session > Emergency stop** | Shift–Command–K |
+
+Drag the mascot window by its image to reposition it on the Mac. Use the OBS scene controls to position it in your stream. Use **Session > Resume preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
+
+## Reset EchoPaw
+
+Go to **General → Reset EchoPaw…** and type `RESET` to confirm. EchoPaw stops the session, clears preferences and removes local copies of provider keys and Twitch tokens, then quits. Imported character files stay on the Mac. Reopen EchoPaw to run onboarding again.
+
+Manage online access separately in [Twitch Connections](https://www.twitch.tv/settings/connections) and in the API key settings for OpenAI and ElevenLabs.

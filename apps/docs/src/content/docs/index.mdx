@@ -1,10 +1,13 @@
 ---
 title: EchoPaw
-description: An open-source macOS streaming mascot for Twitch and OBS.
+description: Set up a PNGTuber on a Mac with Apple silicon. Try the blinking starter wolf offline, import two PNGs and capture your mascot in OBS.
 template: splash
 hero:
-  title: A little co-host for your Mac
-  tagline: Bring two PNGs. Give your stream a voice. Stay in control of when it speaks.
+  title: A talking wolf for your stream
+  tagline: Hear your wolf, see its mouth move, then bring it into OBS. Start offline on your Mac with the included art or two PNGs of your own.
+  image:
+    file: ../../../../../assets/icons/echopaw-mark.svg
+    alt: EchoPaw’s howling wolf inside a blue speech bubble
   actions:
     - text: See the five-minute setup
       link: /start/five-minute-setup/
@@ -17,17 +20,17 @@ hero:
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
 
-EchoPaw is a free, open-source macOS utility in development. The native source preview pairs a two-image PNG character with local test audio. Twitch events, OpenAI dialogue and ElevenLabs speech are planned. You can try the browser prototype today. Native downloads are pending.
+EchoPaw is a free, open-source macOS utility from [MrDemonWolf, Inc.](https://www.mrdemonwolf.com). [Build the native preview](/develop/installation/) to rehearse offline, or try the browser demo above. Live conversation, Twitch reactions and synthesized speech are planned.
 
 <CardGrid>
   <Card title="Bring a character" icon="puzzle">
     Start with [two transparent PNGs](/character/images/) and preview an idle and talking pose.
   </Card>
   <Card title="Set up OBS" icon="seti:video">
-    Plan [separate mascot audio](/stream/obs/) and practice with a local recording.
+    Set up [separate mascot audio](/stream/obs/) and practice with a local recording.
   </Card>
   <Card title="Choose when it speaks" icon="shield">
-    Learn how [PackGuard](/reference/packguard/) and a bounded reaction queue protect live output.
+    See which [PackGuard checks](/reference/packguard/) are required before live reactions can ship.
   </Card>
   <Card title="Estimate provider costs" icon="setting">
     Use the [cost calculator](/reference/cost/) before connecting paid services.

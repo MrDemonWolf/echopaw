@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">EchoPaw, a howling wolf in a speech bubble</title>
+  <defs>
+    <linearGradient id="navy" x2="0.6" y2="1">
+      <stop stop-color="#0d2a56"/>
+      <stop offset="1" stop-color="#0a1633"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#navy)"/>
+  <path fill="#1795D2" d="M38 123c0-43 26-72 71-75 18-2 37-2 55 1 36 5 56 34 56 73 0 45-32 71-76 73l-16 1-42 23c-4 2-8 0-7-5l3-23c-27-11-44-34-44-68Z"/>
+  <g transform="translate(15 27) scale(.84)">
+    <path fill="#DCE9F7" fill-rule="evenodd" d="M69 147c9-14 16-32 17-54l-7-25c-1-3 1-6 5-4l15 9-1-31c0-4 4-6 7-3l26 29c13 0 25 4 34 12l29-16c4-3 8-1 9 4l1 7c1 7-3 15-9 20l-22 20-15 5c5 3 12 2 18 0l11-5c4-1 6 1 4 5-5 13-17 25-33 32l-9 4c-14 7-22 16-30 30-2 4-6 4-7 0l-4-13-15 10c-4 3-7 1-6-3l3-16-16 6c-4 1-7-1-5-5l10-18-5 2c-5 2-7 0-5-3ZM105 55l16 16-15 9Zm34 37c5-6 12-9 19-8-2 6-7 10-15 12-4 1-6-1-4-4Z"/>
+    <path fill="#3AAEE3" d="M78 147c18-6 31-17 43-33-2 13-12 25-23 33l9-1c-5 7-11 13-17 18l-16 6c-4 1-7-1-5-5Z"/>
+    <path fill="#0D2A56" d="M191 66l6-3c3-2 6 0 6 3l1 7-7 7-6-6c-3-3-2-6 0-8Z"/>
+  </g>
+</svg>

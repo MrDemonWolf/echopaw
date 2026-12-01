@@ -1,0 +1,13 @@
+---
+import Head from "@astrojs/starlight/components/Head.astro";
+import icon from "../../../../assets/icons/echopaw-macos.png";
+
+const imageURL = new URL(icon.src, Astro.site ?? Astro.url);
+const description = "EchoPaw’s howling wolf in a blue speech bubble";
+---
+
+<Head />
+<meta property="og:image" content={imageURL.href} />
+<meta property="og:image:alt" content={description} />
+<meta name="twitter:image" content={imageURL.href} />
+<meta name="twitter:image:alt" content={description} />

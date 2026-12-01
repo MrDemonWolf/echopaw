@@ -1,25 +1,45 @@
-# EchoPaw - A Streaming Mascot for Mac
+# EchoPaw
 
-EchoPaw is an open-source macOS utility for streamers building a speaking
-PNG mascot. The current build lets you rehearse offline, try your character
-art and check the dedicated mascot window in OBS.
+![EchoPaw wolf in a speech bubble](assets/icons/echopaw-readme.svg)
+
+EchoPaw is a native PNGTuber app for Macs with Apple silicon. Start with
+a blinking blue wolf, play a line through your chosen audio output, and
+capture the mascot in OBS. The first rehearsal runs offline without keys.
+
+![EchoPaw dashboard showing the starter wolf and its playback controls](docs/onboarding/screenshots/rehearsal-dashboard.png)
 
 ## Features
 
-- **Character preview** with a blinking starter wolf and two-PNG import.
-- **Audio rehearsal** with a bundled spoken line and output device selection.
-- **Mascot window** for OBS with speech mute and emergency stop in EchoPaw.
-- **Connection settings** for checking provider keys and authorizing separate
-  Twitch broadcaster and bot accounts.
-
-Live conversation, viewer reactions and Stream Deck controls are on the
-[pilot checklist](docs/product/next-steps.md).
+- **Bring two PNGs.** Choose idle and speaking poses. Add closed-eye art
+  for blinking during speech, or use the included wolf.
+- **Rehearse privately.** Test playback, mute speech, and check the
+  mascot-only window before streaming.
+- **Connect optional services.** Check provider access
+  and connect separate Twitch broadcaster and bot accounts. Live chat,
+  cloud speech and Stream Deck controls are on the [pilot checklist](docs/product/next-steps.md).
 
 ## Getting started
 
-1. [Build and run the native preview](apps/native/README.md) on an Apple Silicon Mac.
-2. Read the [planning index](docs/README.md) for architecture and open gates.
-3. Run the docs site to try the browser prototype and cost calculator.
+On a Mac with Apple silicon, macOS 15 or later, and full Xcode selected,
+run these commands from Terminal:
+
+```bash
+git clone https://github.com/MrDemonWolf/echopaw.git
+cd echopaw
+./scripts/run-native.sh
+```
+
+## Usage
+
+1. In onboarding, choose **Play sample line**. Watch the wolf blink while
+   the spoken line drives its mouth.
+2. On the dashboard, choose **Show mascot window**. In OBS, select
+   **EchoPaw Mascot** and make a short test recording.
+3. In **Character**, replace the idle and speaking PNGs when you’re ready.
+
+For optional setup, see the [audio routing guide](apps/docs/src/content/docs/stream/audio.md),
+[character import guide](apps/docs/src/content/docs/character/import.md)
+and [starter personality](apps/docs/src/content/docs/character/personality.md).
 
 ## Tech stack
 
@@ -49,7 +69,7 @@ calculator examples. See [contributing](CONTRIBUTING.md) for the workflow.
 apps/native/      Xcode project, Swift app and tests
 apps/docs/        Static website and browser prototype
 apps/streamdeck/  Optional plugin plan
-assets/           Brand assets, icon source and previews
+assets/           Brand assets, icon exports and previews
 design-system/    Shared design tokens and visual conventions
 docs/             Research, design, architecture and legal drafts
 ```

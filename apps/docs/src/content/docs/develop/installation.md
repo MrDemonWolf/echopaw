@@ -4,7 +4,7 @@ title: Developer installation
 
 ## Native app
 
-Use an Apple Silicon Mac with full Xcode selected. From the repository root:
+Use a Mac with Apple silicon, macOS 15 or later and full Xcode selected. From the repository root:
 
 ```bash
 ./scripts/run-native.sh

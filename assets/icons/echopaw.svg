@@ -1,17 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
-  <title id="title">EchoPaw wolf ears inside a speech bubble</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">EchoPaw, a howling wolf in a speech bubble</title>
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0D2A56"/>
-      <stop offset="0.72" stop-color="#0A1633"/>
-    </linearGradient>
-    <linearGradient id="bubble-color" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3AAEE3"/>
-      <stop offset="1" stop-color="#1795D2"/>
+    <linearGradient id="navy" x2="0.6" y2="1">
+      <stop stop-color="#0d2a56"/>
+      <stop offset="1" stop-color="#0a1633"/>
     </linearGradient>
   </defs>
-  <rect x="40" y="40" width="944" height="944" rx="220" fill="url(#tile)" stroke="#0D4D8C" stroke-width="6"/>
-  <path id="speech-bubble" fill="url(#bubble-color)" d="M348 238h328a152 152 0 0 1 152 152v179a152 152 0 0 1-152 152h-55l-119 89c-13 10-31 0-29-16l8-73H348a152 152 0 0 1-152-152V390a152 152 0 0 1 152-152Z"/>
-  <path id="wolf-ears" fill="#0A1633" d="M303 551c22-28 43-49 68-62l-34-125c-5-18 15-33 30-22l111 84c24-6 44-6 68 0l111-84c15-11 35 4 30 22l-34 125c25 13 46 34 68 62 10 13 0 32-16 31l-74-5c-21 14-61 31-119 31s-98-17-119-31l-74 5c-16 1-26-18-16-31Z"/>
-  <path id="inner-ears" fill="#1178B8" d="m386 393 56 44-40 20Zm252 0-56 44 40 20Z"/>
+  <rect width="256" height="256" rx="56" fill="url(#navy)"/>
+  <path fill="#1795D2" d="M38 123c0-43 26-72 71-75 18-2 37-2 55 1 36 5 56 34 56 73 0 45-32 71-76 73l-16 1-42 23c-4 2-8 0-7-5l3-23c-27-11-44-34-44-68Z"/>
+  <g transform="translate(15 27) scale(.84)">
+    <path fill="#DCE9F7" fill-rule="evenodd" d="M69 147c9-14 16-32 17-54l-7-25c-1-3 1-6 5-4l15 9-1-31c0-4 4-6 7-3l26 29c13 0 25 4 34 12l29-16c4-3 8-1 9 4l1 7c1 7-3 15-9 20l-22 20-15 5c5 3 12 2 18 0l11-5c4-1 6 1 4 5-5 13-17 25-33 32l-9 4c-14 7-22 16-30 30-2 4-6 4-7 0l-4-13-15 10c-4 3-7 1-6-3l3-16-16 6c-4 1-7-1-5-5l10-18-5 2c-5 2-7 0-5-3ZM105 55l16 16-15 9Zm34 37c5-6 12-9 19-8-2 6-7 10-15 12-4 1-6-1-4-4Z"/>
+    <path fill="#3AAEE3" d="M78 147c18-6 31-17 43-33-2 13-12 25-23 33l9-1c-5 7-11 13-17 18l-16 6c-4 1-7-1-5-5Z"/>
+    <path fill="#0D2A56" d="M191 66l6-3c3-2 6 0 6 3l1 7-7 7-6-6c-3-3-2-6 0-8Z"/>
+  </g>
 </svg>

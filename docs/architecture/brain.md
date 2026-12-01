@@ -1,8 +1,18 @@
 # The Brain
 
-**Status** Product contract and proposed request design. Official OpenAI documentation checked November 18, 2026. Key permissions, response quality, latency and cost have no live-account verification yet.
+**Status** Private developer rehearsal implemented November 24, 2026. Conversational replies, live-account verification and public distribution approval remain pending.
 
-Use GPT-6 Luna (`gpt-6-luna`) as the default OpenAI dialogue model. OpenAI documents text output, Structured Outputs and the Responses API for Luna. OpenAI is the sole cloud LLM provider. The picker selects a compatible OpenAI model, and the voice provider is configured separately. Cloud AI is optional for preview and requires the user's own provider credentials and the release gates below. [GPT-6 Luna model](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Responses create](https://developers.openai.com/api/reference/resources/responses/methods/create)
+The Brain picker offers OpenAI and Google Gemini independently of Voice. OpenAI starts with GPT-6 Luna, with Terra and Sol available. Gemini uses Gemini 3.5 Flash-Lite. Keep each provider’s model selection on this Mac. A removed model needs a new explicit choice. [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Gemini Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite)
+
+## Implemented private rehearsal
+
+In a Debug build, **API Keys > Try a sample reply…** offers one potentially billable request after confirmation. The public starter personality and a fixed, invented scene go to the selected model through OpenAI Responses or Gemini `generateContent`. Only an exact approved reaction code can select a locally written line for display. The screen never accepts a viewer message, transcript or arbitrary provider text. Stop, navigation and key changes discard pending results. There is no automatic provider fallback. The public Release UI offers read-only key checks and offline playback. [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) · [Gemini text generation](https://aistudio.google.com/docs/text-generation)
+
+## Public conversation and voice gates
+
+Public conversation needs the full PackGuard pipeline for every provider. A Gemini-only configuration needs an approved moderation path before it can handle open-ended input. Confirm direct desktop key use, regional availability, and audience eligibility before enabling viewer interaction. Google limits API clients likely to be accessed by under-18s, and distinguishes paid from unpaid data handling. [Google API key guidance](https://aistudio.google.com/docs/api-key) · [Gemini terms](https://aistudio.google.com/docs/terms)
+
+Implement ElevenLabs first for approved live lines. Gemini Flash-Lite TTS is a viable optional voice for users who already have a Google project. Before offering it, compare a stock voice on identical lines through the same selected output and OBS scene. Measure time to first audible audio, last audio after Stop and billed audio seconds. Test disconnects during playback and verify a single audio track in OBS. Use only synthetic text and a voice licensed for the test. [ElevenLabs streaming](https://elevenlabs.io/docs/api-reference/text-to-speech/stream) · [Google TTS model](https://aistudio.google.com/docs/models/gemini-3.8-flash-lite-tts)
 
 ## What the streamer controls
 
@@ -16,7 +26,7 @@ Use GPT-6 Luna (`gpt-6-luna`) as the default OpenAI dialogue model. OpenAI docum
 | Memory | Creator notes are manually curated. Viewer memory is opt-in and deferred as below. |
 | OpenAI | Model selector, known-model compatible parameters and prices, local usage summaries and conservative budget caps. |
 
-## Request and output boundary
+## Proposed OpenAI conversation pipeline
 
 1. Check trigger, consent, destination, provider readiness, stream session and cost allowance in the [scheduler](reaction-scheduler.md). Apply [PackGuard](packguard.md) input approval before cloud generation. Twitch-derived data requires prior written Twitch permission before either call.
 2. Build one bounded `POST /v1/responses` request. Use a stable developer instruction prefix with response schema. Put character preferences in a separate bounded context field and put approved variable context and the current event last as data. Strip handles/IDs where they are unnecessary, use no tools, conversations or `previous_response_id`, set `store: false` and keep `truncation` disabled. Skip full chat transcripts. Target 900 input tokens and enforce a 1,500-token local ceiling with a conservative preflight estimate. Drop expired/session details first, then optional memory, then shorten eligible input or drop the event. Preserve policy instructions and schema. Never increase prompt length just to obtain a cache hit.

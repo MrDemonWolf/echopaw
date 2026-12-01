@@ -1,6 +1,16 @@
 # First-time setup
 
-Research reviewed 2026-11-18. This is a prototype specification. Offer **Quick Start** and **Advanced Setup**. Both start in Preview. Preview simulations never post to Twitch, synthesize with cloud services, or broadcast. A separate explicit provider test can use a key and incur usage. Starting an EchoPaw session enables the selected integrations, while OBS controls recording and broadcasting.
+## Current macOS onboarding
+
+Quick Start has a welcome, a playable sample and an optional OBS check. Progress and navigation stay in place as the content scrolls. Escape goes back when there is an earlier step. Closing the window saves the step. Skipping or finishing ends automatic prompts. The Help menu and EchoPaw menu bar item reopen onboarding. After reviewing an OBS test recording, the streamer can choose **I saw and heard the mascot**. The finish screen reports whether playback started and whether the streamer confirmed picture and sound, then opens Dashboard on request. [WolfWave onboarding source](https://github.com/MrDemonWolf/wolfwave/blob/2a9629d497b12b14ee4a357b6b4519749f95143d/apps/native/WolfWave/Views/Onboarding/OnboardingView.swift)
+
+Optional setup, window interactions and shortcuts live on the [docs site](../../apps/docs/src/content/docs/start/advanced-setup.md). Use **General → Reset EchoPaw…** to clear the app’s preferences and local copies of credentials. Reopen EchoPaw for a fresh onboarding prompt. Manage online access in each provider account.
+
+Apple recommends interactive practice and deferring optional configuration. Magnific’s web welcome pairs a brief explanation with a primary action and a nearby skip choice. EchoPaw follows that structure with native SwiftUI controls and an offline sample. [Apple onboarding guidance](https://developer.apple.com/design/human-interface-guidelines/onboarding) · [Magnific welcome on Mobbin](https://mobbin.com/screens/6e83526c-808c-467b-b0e9-0e66dde22896)
+
+## Future setup specification
+
+Research reviewed 2026-11-18. Start in Preview. Keep optional setup in the website guides. Preview simulations never post to Twitch, synthesize with cloud services, or broadcast. A separate explicit provider test can use a key and incur usage. Starting an EchoPaw session enables the selected integrations, while OBS controls recording and broadcasting.
 
 ## Quick Start
 
@@ -12,11 +22,11 @@ Five minutes is a usability target from an installed app to a successful local p
 | 2 of 3 · Try a reaction | **Preview reaction** alternates idle and talking art with a fixed on-screen line. **Test output** is a separate local fixed-clip action at a low level. Start on **System Default**. | Show the detected output and let the user retry the local clip or finish with silent preview. |
 | 3 of 3 · Finish | Open Dashboard in Preview with the mascot visible, Balanced selected, and microphone off. Offer a link to set up streaming later. | Recover the last valid character and in-progress setup on restart. |
 
-Use small progress text with the current step title, one primary action, Back and Cancel. Keep untouched services under **Advanced Setup**. Show an accessible explanation that the overlay and local audio are only going to this Mac. When capture verification differs, explicitly state that OBS is a separate app and may already be capturing.
+Use small progress text with the current step title, one primary action, Back and Cancel. Point streamers to the docs for optional services. Show an accessible explanation that the overlay and local audio are only going to this Mac. When capture verification differs, explicitly state that OBS is a separate app and may already be capturing.
 
-## Advanced Setup
+## Optional setup topics
 
-An individually skippable checklist holds progress even if the user closes the window. Select one area at a time. Each section has its own **Try**, **Retry**, and **Done** controls. Statuses use **Ready**, **Skipped**, **Needs attention**, or **Verifying…** with readable text.
+Document one area at a time. Keep the corresponding test and recovery controls on that settings page and show the current status with readable text.
 
 | Area | Default and reason | Error and recovery |
 | --- | --- | --- |
@@ -39,7 +49,7 @@ Example recovery copy:
 ## Acceptance checks
 
 - [ ] Fresh install reaches a sample preview without network access, credentials, microphone permission or a virtual driver.
-- [ ] Keyboard-only users can complete and leave both paths. VoiceOver identifies step, purpose, focused field, result, and next action.
+- [ ] Keyboard-only users can complete onboarding and find the relevant settings. VoiceOver identifies step, purpose, focused field, result, and next action.
 - [ ] Simulate button, local clip test, provider test, and actual send have separate labels and permissions. Simulated tests have no outgoing writes.
 - [ ] Go back from every step without re-prompting for a granted permission or rerunning a paid test.
 - [ ] When focus returns from a browser or System Settings, restore the initiating control and announce a useful status update. Avoid repeated announcements from meters.

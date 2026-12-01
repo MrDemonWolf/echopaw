@@ -8,6 +8,8 @@ Static source review at `2a9629d497b12b14ee4a357b6b4519749f95143d` found a tag-d
 
 ## Release order
 
+Use the [native EchoPaw icon export](../../assets/icons/echopaw-macos.png) for release artwork. When a DMG exists, mount it and check the bundled app icon in the install window.
+
 1. Confirm working-name clearance or rename, a durable bundle ID, macOS deployment target, build numbering, supported release mode and channels. Keep Twitch-to-cloud features gated until relevant Twitch permissions and OpenAI desktop BYOK policy are resolved. Keep monetized speech gated until the specific voice, key and provider account rights are attested.
 2. Pin the Xcode build environment, Sparkle dependency and CI actions. Compile Release for arm64, run tests, inspect entitlements and architecture, and archive from a clean protected commit. Require human control over the first production publish and isolate release credentials from pull request workflows.
 3. Sign nested frameworks and helpers first, then the app, using Developer ID Application, hardened runtime and a secure timestamp. Verify nested signatures, bundle ID and designated requirement. If microphone features ship, verify their entitlements and purpose strings on a clean user account.
@@ -26,6 +28,7 @@ Use one strictly increasing `CFBundleVersion` namespace for stable and nightly, 
 
 | Gate | Test and evidence |
 | --- | --- |
+| Apple silicon only | Run `xcrun lipo -archs EchoPaw.app/Contents/MacOS/EchoPaw` on the final mounted app. Require exactly `arm64`. Check its minimum macOS version with `xcrun vtool -show-build EchoPaw.app/Contents/MacOS/EchoPaw`; require `minos 15.0`. |
 | Fresh install | Download DMG on a clean user account, verify Gatekeeper and ticket, install in Applications, open on macOS 15 plus current macOS, and compare to the published checksum. Record OS and Xcode/Sparkle versions. |
 | Update | Install genuine signed N−1, update to a valid N using the staging feed, relaunch and check Keychain, preferences, characters and schema migration. Test permission prompts, automatic-check preference and manual check. |
 | Feed and artifact integrity | Alter a staging DMG, appcast and notes separately. Test expired feed results, minimum-OS exclusion, same/lower build, offline, invalid URL, short download and interrupted update. Observe previous app/data still usable. |
@@ -34,3 +37,11 @@ Use one strictly increasing `CFBundleVersion` namespace for stable and nightly, 
 | Workflow integrity | Review minimal permissions, protected environment, pinned actions, temporary signing keychain cleanup, no secrets in logs, and publish only from trusted build inputs. |
 
 Code signing, notarization, live appcast, update installation and key rotation have no EchoPaw evidence yet. The WolfWave review establishes the reference shape.
+
+## Mac App Store follow-up
+
+Approved November 22, 2026. Pursue a free Mac App Store edition after the first signed, notarized DMG.
+
+1. Confirm that the applicable Store distribution terms preserve GPL-3.0 user rights and that MrDemonWolf, Inc. has distribution rights for all shipped code and assets. Verify access to corresponding source. Clear this gate before uploading a build. [Apple Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) · [GPLv3 sections 6, 10 and 12](https://www.gnu.org/licenses/gpl-3.0.html)
+2. Build a separate signed App Sandbox configuration from the same Swift source, with Store-managed updates. Verify folder import, mic permission, selected audio output, mascot-only OBS capture and any shipped Stream Deck controls on macOS 15 and current macOS. [App Review Guidelines section 2.4.5](https://developer.apple.com/app-store/review/guidelines/#hardware-compatibility) · [App Sandbox](https://developer.apple.com/documentation/security/app-sandbox)
+3. Resolve optional provider API key review, data disclosures and reviewer access for the features that ship. Keep the bundled local rehearsal available on first launch. [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [App privacy details](https://developer.apple.com/app-store/app-privacy-details/)

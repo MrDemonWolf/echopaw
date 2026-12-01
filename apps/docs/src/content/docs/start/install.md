@@ -3,7 +3,9 @@ title: Install on macOS
 description: Check compatibility and install the signed DMG when available.
 ---
 
-EchoPaw targets Apple Silicon and macOS 15 or later. The offline preview is available to build from source. A public native installer is pending.
+EchoPaw requires **a Mac with Apple silicon running macOS 15 or later**. In the Apple menu, open **About This Mac**. Check that **Chip** lists an Apple chip and check the macOS version. Macs with an Intel processor cannot run EchoPaw. [Apple’s guide to identifying your Mac’s chip](https://support.apple.com/en-us/116943)
+
+You can [build the offline preview from source](/develop/installation/) today. A public installer is pending.
 
 When a release is available:
 
@@ -16,4 +18,4 @@ Read [releases and updates](/develop/releases/) for the stable and nightly polic
 
 ## Uninstall and remove data
 
-Disconnect and revoke provider connections before removing the app from Applications. If you want to remove local packs and settings as well, export art you own first and use the app's planned data removal controls. Follow the release-specific privacy guide for the precise local data paths and Keychain entries.
+To clear preferences and locally saved credentials, choose **General** in the sidebar, click **Reset EchoPaw** and follow the confirmation prompt. Reset keeps your imported character files. Revoke online access in your provider accounts, then remove the app from Applications.

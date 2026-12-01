@@ -2,8 +2,34 @@
 title: Props and outfits
 ---
 
-Props and outfits are optional extras. Keep the base idle and talking images complete.
+An **outfit** swaps the character’s pose images. An **accessory** is a separate transparent layer, such as a headset, that can stay on across outfits and poses.
 
-When the layer editor is available, add a transparent prop, set its anchor and use the on-screen numeric controls or drag to position, scale and rotate it. Preview both base poses and test at your actual OBS size. Outfits that replace the base should include an aligned pair.
+1. Keep `idle.png` and `talking.png` at the pack root. Export outfit poses at the same dimensions and line up their registration points.
+2. Export the accessory PNG on a transparent background. Trim it to the accessory, with the placement point at its center. Put the alternate images in `art/` and add `manifest.json` at the root.
+3. In **Character**, choose **Change character → Import folder…**. In the inspector under **Appearance**, pick an outfit and turn on the accessory. Switch outfits and use **Play sample line** and **Preview blink** to check alignment. **Mirror horizontally** flips the entire look.
 
-If an optional asset is missing, select the base outfit or hide that prop before troubleshooting. Export only art you own or have permission to redistribute.
+## Example manifest
+
+```json
+{
+  "version": 1,
+  "anchors": { "head": { "x": 0.48, "y": 0.26 } },
+  "outfits": {
+    "raincoat": {
+      "name": "Raincoat",
+      "idle": "art/raincoat-idle.png",
+      "talking": "art/raincoat-talking.png",
+      "blinking": "art/raincoat-blinking.png",
+      "talkingBlinking": "art/raincoat-talking-blinking.png",
+      "anchors": { "head": { "x": 0.50, "y": 0.24 } }
+    }
+  },
+  "props": {
+    "headset": { "name": "Headset", "image": "art/headset.png", "anchor": "head" }
+  }
+}
+```
+
+Anchors use `0` to `1` from the top-left corner. The raincoat changes the headset position by overriding `head`. Use an anchor name already declared at the top of the manifest, or omit the override to reuse its position. An accessory without an `anchor` centers on the canvas. Optional `scale` defaults to `1` and `rotationDegrees` defaults to `0`. Omit optional blink references when you have no closed-eye art. If a listed file is missing, correct the manifest or add the file and import again.
+
+The existing **EchoPaw Mascot** window shows the same look as the Character preview. Test at your actual OBS size. Share only art you own or have permission to redistribute.

@@ -7,8 +7,10 @@ export default defineConfig({
     starlight({
       title: "EchoPaw",
       logo: { src: "../../assets/icons/echopaw.svg" },
+      components: { Head: "./src/components/Head.astro" },
+      head: [{ tag: "meta", attrs: { name: "twitter:card", content: "summary" } }],
       disable404Route: true,
-      description: "Setup and troubleshooting for the planned EchoPaw macOS streaming companion.",
+      description: "Rehearse with a talking PNG mascot on your Mac and capture it in OBS. Find EchoPaw setup and troubleshooting guides.",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/MrDemonWolf/echopaw" }],
       customCss: [
         "@fontsource-variable/montserrat/wght.css",
@@ -17,8 +19,8 @@ export default defineConfig({
       ],
       sidebar: [
         { label: "Start here", items: ["start/five-minute-setup", "start/install", "start/advanced-setup", "start/interface-preview"] },
-        { label: "Connect services", items: ["connect/twitch-broadcaster", "connect/twitch-bot", "connect/openai", "connect/elevenlabs"] },
-        { label: "Character", items: ["character/import", "character/images", "character/expressions", "character/props-outfits"] },
+        { label: "Connect services", items: ["connect/twitch-broadcaster", "connect/twitch-bot", "connect/openai", "connect/gemini", "connect/elevenlabs"] },
+        { label: "Character", items: ["character/import", "character/personality", "character/images", "character/expressions", "character/props-outfits"] },
         { label: "Stream setup", items: ["stream/microphone", "stream/keyword", "stream/audio", "stream/obs", "stream/stream-deck"] },
         { label: "Reference", items: ["reference/packguard", "reference/cost", "reference/troubleshooting", "reference/faq", "reference/privacy", "reference/design-system"] },
         { label: "Developers", items: ["develop/installation", "develop/contributing", "develop/releases"] },

@@ -8,7 +8,7 @@ You can use the offline preview without any accounts. Cloud dialogue and voices 
 
 ### Can I use it on Intel, Windows or Linux?
 
-The planned native app targets Apple Silicon with macOS 15 or later.
+EchoPaw runs only on Macs with Apple silicon and macOS 15 or later. You can [check your Mac’s compatibility](/start/install/) before building the preview.
 
 ### Does EchoPaw automatically capture my microphone?
 
@@ -20,7 +20,7 @@ Balanced chooses selected triggers subject to cooldowns, queue capacity and Pack
 
 ### Will EchoPaw ship with the creator's personal character?
 
-Bring your own art or try the separate sample planned for Quick Start.
+Onboarding includes a starter wolf. You can also [import your own character](/character/import/). The wolf in the app icon is the EchoPaw logo.
 
 ### Do I need BlackHole or a Stream Deck?
 
