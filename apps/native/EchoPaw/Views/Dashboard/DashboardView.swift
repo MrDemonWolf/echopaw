@@ -33,52 +33,51 @@ struct DashboardView: View {
     let isResetting: Bool
     let resetApp: () async throws -> Void
     @SceneStorage("characterInspector") private var inspector = true
-    @State private var showsSidebar = true
+    @State private var columns: NavigationSplitViewVisibility = .all
+    private var showsSidebar: Bool { columns != .detailOnly }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
-                    showsSidebar.toggle()
-                }
-                .labelStyle(.iconOnly)
-                .keyboardShortcut("s", modifiers: [.control, .command])
-                .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")
-                .accessibilityIdentifier("workspace.sidebarToggle")
-                Spacer()
-                if mic.state != .off {
-                    Button(mic.state == .starting ? "Cancel listening" : "Stop listening",
-                           systemImage: "mic.fill", action: mic.stop)
+        // Follow WolfWave Settings: keep the toggle in the detail toolbar during sidebar collapse.
+        NavigationSplitView(columnVisibility: $columns) {
+            sidebar
+                .navigationSplitViewColumnWidth(EP.sidebarWidth)
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(destination.rawValue)
+                .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
+                            columns = showsSidebar ? .detailOnly : .all
+                        }
                         .labelStyle(.iconOnly)
-                        .help("Turn off microphone listening")
+                        .keyboardShortcut("s", modifiers: [.control, .command])
+                        .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")
+                        .accessibilityIdentifier("workspace.sidebarToggle")
+                    }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        if mic.state != .off {
+                            Button(mic.state == .starting ? "Cancel listening" : "Stop listening",
+                                   systemImage: "mic.fill", action: mic.stop)
+                                .labelStyle(.iconOnly)
+                                .help("Turn off microphone listening")
+                        }
+                        Button(session.isStopped ? "Resume preview" : "Emergency stop",
+                               systemImage: session.isStopped ? "play.circle" : "stop.circle") {
+                            if session.isStopped { session.resume() } else { session.emergencyStop() }
+                        }
+                        .labelStyle(.titleAndIcon)
+                        .help(session.isStopped ? "Restore controls and keep speech muted" : "Stop the session immediately (⇧⌘K)")
+                        if destination == .character {
+                            Button("Character inspector", systemImage: "sidebar.trailing") { inspector.toggle() }
+                                .labelStyle(.iconOnly)
+                                .keyboardShortcut("i", modifiers: [.control, .command])
+                                .help("Show or hide the character inspector")
+                        }
+                    }
                 }
-                Button(session.isStopped ? "Resume preview" : "Emergency stop",
-                       systemImage: session.isStopped ? "play.circle" : "stop.circle") {
-                    if session.isStopped { session.resume() } else { session.emergencyStop() }
-                }
-                .labelStyle(.titleAndIcon)
-                .help(session.isStopped ? "Restore controls and keep speech muted" : "Stop the session immediately (⇧⌘K)")
-                if destination == .character {
-                    Button("Character inspector", systemImage: "sidebar.trailing") { inspector.toggle() }
-                        .labelStyle(.iconOnly)
-                        .keyboardShortcut("i", modifiers: [.control, .command])
-                        .help("Show or hide the character inspector")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .overlay(alignment: .bottom) { Divider() }
-
-            HStack(spacing: 0) {
-                if showsSidebar {
-                    sidebar
-                    Divider()
-                }
-                detail
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
         }
-        .navigationTitle(destination.rawValue)
         .frame(minWidth: EP.workspaceMinWidth, maxWidth: EP.workspaceMaxWidth,
                minHeight: EP.workspaceMinHeight, maxHeight: EP.workspaceMaxHeight)
         .onAppear { session.setPreviewVisible(true) }
@@ -105,9 +104,6 @@ struct DashboardView: View {
             Section("App") { pageLink(.general) }
         }
         .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .background(.regularMaterial, ignoresSafeAreaEdges: [])
-        .frame(width: EP.sidebarWidth)
     }
 
     private var detail: some View {

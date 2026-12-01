@@ -89,6 +89,7 @@ struct EchoPawApp: App {
                 .disabled(isResetting)
                 .windowFullScreenBehavior(.disabled)
         }
+        .windowToolbarStyle(.unified)
         .windowResizability(.contentSize)
         .defaultSize(width: 940, height: 710)
         .defaultLaunchBehavior(.presented)
