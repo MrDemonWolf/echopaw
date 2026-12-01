@@ -36,17 +36,8 @@ struct DashboardView: View {
     @State private var showsSidebar = true
 
     var body: some View {
-        HStack(spacing: 0) {
-            if showsSidebar {
-                sidebar
-                Divider()
-            }
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .navigationTitle(destination.rawValue)
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
                 Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
                     showsSidebar.toggle()
                 }
@@ -54,8 +45,7 @@ struct DashboardView: View {
                 .keyboardShortcut("s", modifiers: [.control, .command])
                 .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")
                 .accessibilityIdentifier("workspace.sidebarToggle")
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
+                Spacer()
                 if mic.state != .off {
                     Button(mic.state == .starting ? "Cancel listening" : "Stop listening",
                            systemImage: "mic.fill", action: mic.stop)
@@ -68,8 +58,27 @@ struct DashboardView: View {
                 }
                 .labelStyle(.titleAndIcon)
                 .help(session.isStopped ? "Restore controls and keep speech muted" : "Stop the session immediately (⇧⌘K)")
+                if destination == .character {
+                    Button("Character inspector", systemImage: "sidebar.trailing") { inspector.toggle() }
+                        .labelStyle(.iconOnly)
+                        .keyboardShortcut("i", modifiers: [.control, .command])
+                        .help("Show or hide the character inspector")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .overlay(alignment: .bottom) { Divider() }
+
+            HStack(spacing: 0) {
+                if showsSidebar {
+                    sidebar
+                    Divider()
+                }
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .navigationTitle(destination.rawValue)
         .frame(minWidth: EP.workspaceMinWidth, maxWidth: EP.workspaceMaxWidth,
                minHeight: EP.workspaceMinHeight, maxHeight: EP.workspaceMaxHeight)
         .onAppear { session.setPreviewVisible(true) }
@@ -97,7 +106,7 @@ struct DashboardView: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background(.regularMaterial)
+        .background(.regularMaterial, ignoresSafeAreaEdges: [])
         .frame(width: EP.sidebarWidth)
     }
 

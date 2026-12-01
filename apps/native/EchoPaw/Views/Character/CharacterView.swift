@@ -11,6 +11,21 @@ struct CharacterView: View {
     @State private var speakingImage: URL?
 
     var body: some View {
+        HSplitView {
+            preview
+            if inspector {
+                imageSettings
+                    .frame(minWidth: 220, idealWidth: EP.inspectorWidth, maxWidth: EP.inspectorWidth)
+            }
+        }
+        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
+            if case .failure(let error) = result, (error as NSError).code == NSUserCancelledError { return }
+            session.importCharacter(result)
+            clearDraftAfterImport()
+        }
+    }
+
+    private var preview: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: EP.space3) {
                 Text(session.character?.name ?? "Choose a character")
@@ -48,92 +63,82 @@ struct CharacterView: View {
             .fixedSize(horizontal: false, vertical: true)
             .layoutPriority(1)
         }
-        .inspector(isPresented: $inspector) {
-            Form {
-                Section("Character images") {
-                    imagePicker("Idle", title: "Choose idle image", selection: idleImage, pose: session.character?.idle) {
-                        choosingSpeaking = false
-                    }
-                    imagePicker("Speaking", title: "Choose speaking image", selection: speakingImage, pose: session.character?.talking) {
-                        choosingSpeaking = true
-                    }
-                    if idleImage != nil || speakingImage != nil {
-                        HStack {
-                            Button("Apply images") {
-                                guard let idleImage, let speakingImage else { return }
-                                session.importCharacterImages(idle: idleImage, speaking: speakingImage)
-                                clearDraftAfterImport()
-                            }
-                            .disabled(idleImage == nil || speakingImage == nil)
-                            Button("Cancel") {
-                                idleImage = nil
-                                speakingImage = nil
-                            }
-                            .help("Discard the pending PNG selections")
+    }
+
+    private var imageSettings: some View {
+        Form {
+            Section("Character images") {
+                imagePicker("Idle", title: "Choose idle image", selection: idleImage, pose: session.character?.idle) {
+                    choosingSpeaking = false
+                }
+                imagePicker("Speaking", title: "Choose speaking image", selection: speakingImage, pose: session.character?.talking) {
+                    choosingSpeaking = true
+                }
+                if idleImage != nil || speakingImage != nil {
+                    HStack {
+                        Button("Apply images") {
+                            guard let idleImage, let speakingImage else { return }
+                            session.importCharacterImages(idle: idleImage, speaking: speakingImage)
+                            clearDraftAfterImport()
                         }
-                    }
-                    if let error = session.characterError {
-                        Label(error, systemImage: "exclamationmark.triangle")
-                            .fixedSize(horizontal: false, vertical: true)
+                        .disabled(idleImage == nil || speakingImage == nil)
+                        Button("Cancel") {
+                            idleImage = nil
+                            speakingImage = nil
+                        }
+                        .help("Discard the pending PNG selections")
                     }
                 }
-                if let character = session.character {
-                    Section("Appearance") {
-                        if !character.outfits.isEmpty {
-                            Picker("Outfit", selection: Binding(
-                                get: { session.outfitID },
-                                set: { session.selectOutfit($0) }
-                            )) {
-                                Text("Base outfit").tag(nil as String?)
-                                ForEach(character.outfits) { outfit in
-                                    Text(outfit.name).tag(Optional(outfit.id))
-                                }
+                if let error = session.characterError {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let character = session.character {
+                Section("Appearance") {
+                    if !character.outfits.isEmpty {
+                        Picker("Outfit", selection: Binding(
+                            get: { session.outfitID },
+                            set: { session.selectOutfit($0) }
+                        )) {
+                            Text("Base outfit").tag(nil as String?)
+                            ForEach(character.outfits) { outfit in
+                                Text(outfit.name).tag(Optional(outfit.id))
                             }
-                            .accessibilityIdentifier("character.outfit")
                         }
-                        ForEach(character.accessories) { accessory in
-                            Toggle(accessory.name, isOn: Binding(
-                                get: { session.accessoryIDs.contains(accessory.id) },
-                                set: { session.setAccessory(accessory.id, enabled: $0) }
-                            ))
-                            .accessibilityIdentifier("character.accessory.\(accessory.id)")
-                        }
-                        Toggle("Mirror horizontally", isOn: Binding(
-                            get: { session.isMirrored },
-                            set: { session.setMirrored($0) }
+                        .accessibilityIdentifier("character.outfit")
+                    }
+                    ForEach(character.accessories) { accessory in
+                        Toggle(accessory.name, isOn: Binding(
+                            get: { session.accessoryIDs.contains(accessory.id) },
+                            set: { session.setAccessory(accessory.id, enabled: $0) }
                         ))
-                        if session.hasBlinkFrames {
-                            Toggle("Auto-blink", isOn: $session.blinksAutomatically)
-                                .disabled(session.reducesMotion)
-                            if session.reducesMotion { Text("Reduce Motion pauses automatic blinking.").font(.callout) }
-                        } else {
-                            Label("No blink artwork supplied", systemImage: "eye.slash")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
+                        .accessibilityIdentifier("character.accessory.\(accessory.id)")
+                    }
+                    Toggle("Mirror horizontally", isOn: Binding(
+                        get: { session.isMirrored },
+                        set: { session.setMirrored($0) }
+                    ))
+                    if session.hasBlinkFrames {
+                        Toggle("Auto-blink", isOn: $session.blinksAutomatically)
+                            .disabled(session.reducesMotion)
+                        if session.reducesMotion { Text("Reduce Motion pauses automatic blinking.").font(.callout) }
+                    } else {
+                        Label("No blink artwork supplied", systemImage: "eye.slash")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
-            .formStyle(.grouped)
-            .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png]) { result in
-                switch result {
-                case .success(let url):
-                    if choosingSpeaking { speakingImage = url } else { idleImage = url }
-                case .failure(let error):
-                    if (error as NSError).code != NSUserCancelledError { session.importCharacter(.failure(error)) }
-                }
+        }
+        .formStyle(.grouped)
+        .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png]) { result in
+            switch result {
+            case .success(let url):
+                if choosingSpeaking { speakingImage = url } else { idleImage = url }
+            case .failure(let error):
+                if (error as NSError).code != NSUserCancelledError { session.importCharacter(.failure(error)) }
             }
-            .inspectorColumnWidth(min: 220, ideal: EP.inspectorWidth, max: EP.inspectorWidth)
-        }
-        .toolbar {
-            Button("Character inspector", systemImage: "sidebar.trailing") { inspector.toggle() }
-                .keyboardShortcut("i", modifiers: [.control, .command])
-                .help("Show or hide the character inspector (⌃⌘I)")
-        }
-        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-            if case .failure(let error) = result, (error as NSError).code == NSUserCancelledError { return }
-            session.importCharacter(result)
-            clearDraftAfterImport()
         }
     }
 
