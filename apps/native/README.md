@@ -8,7 +8,7 @@ EchoPaw is a Swift 6 and SwiftUI offline mascot preview. It requires a Mac with 
 ./scripts/run-native.sh
 ```
 
-Quit a running older build first. This script builds the shared Xcode scheme and opens the local ad hoc-signed app.
+Quit a running older build first. This script builds the shared Xcode scheme and opens the local app. The default signature is ad hoc. If you use a stable development identity for microphone and Keychain testing, place your Xcode signing overrides in the ignored `apps/native/Config/LocalSigning.xcconfig` file.
 
 ## Try the wolf
 

@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs and design tokens
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: apps/docs/package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run build
+      - run: bun run check:links
+      - name: Deliver static site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: echopaw-docs-${{ github.sha }}
+          path: apps/docs/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  native:
+    name: ${{ matrix.target }}
+    runs-on: xcode-27
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [EchoPawTests, EchoPawUITests]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TEST_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test on Apple silicon
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
+            -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" \
+            "-only-testing:$TEST_TARGET" 'CODE_SIGN_IDENTITY[sdk=macosx*]=-' \
+            'DEVELOPMENT_TEAM[sdk=macosx*]=' test
+      - name: Save failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}-results
+          path: ${{ runner.temp }}/Tests.xcresult
+          retention-days: 3
+
+  build:
+    name: Verify arm64 Release
+    runs-on: xcode-27
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    needs: [native, docs]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and verify the app
+        run: |
+          xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
+            -destination 'generic/platform=macOS' -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/build" build
+          app="$RUNNER_TEMP/build/Build/Products/Release/EchoPaw.app"
+          binary="$app/Contents/MacOS/EchoPaw"
+          test "$(xcrun lipo -archs "$binary")" = arm64
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist")" = 15.0
+          xcrun vtool -show-build "$binary" | grep -Eq 'minos 15\.0$'
+          codesign --verify --strict --deep "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/EchoPaw-arm64-test-build.zip"
+      - name: Deliver ad hoc test build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: echopaw-arm64-test-build-${{ github.sha }}
+          path: ${{ runner.temp }}/EchoPaw-arm64-test-build.zip
+          if-no-files-found: error
+          retention-days: 7
