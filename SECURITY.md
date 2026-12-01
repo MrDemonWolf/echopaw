@@ -4,7 +4,7 @@ EchoPaw has a native macOS rehearsal app and a static documentation site. This p
 
 ## Report privately
 
-Email [security@mrdemonwolf.com](mailto:security@mrdemonwolf.com) using the existing MrDemonWolf security contact. GitHub private vulnerability reporting can be another route once maintainers enable it and verify the **Report a vulnerability** button appears. Keep vulnerability details out of public issues.
+Send a [private vulnerability report on GitHub](https://github.com/MrDemonWolf/echopaw/security/advisories/new) or email [security@mrdemonwolf.com](mailto:security@mrdemonwolf.com). Keep vulnerability details out of public issues.
 
 Include the affected revision or version, observed impact, relevant environment, and sanitized evidence sufficient for maintainers to investigate. Remove live secrets and other people’s data. Maintainers coordinate disclosure and credit preferences in the private thread.
 
