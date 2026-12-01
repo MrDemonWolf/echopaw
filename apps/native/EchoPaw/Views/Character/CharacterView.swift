@@ -11,11 +11,13 @@ struct CharacterView: View {
     @State private var speakingImage: URL?
 
     var body: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             preview
+                .frame(maxWidth: .infinity)
             if inspector {
+                Divider()
                 imageSettings
-                    .frame(minWidth: 220, idealWidth: EP.inspectorWidth, maxWidth: EP.inspectorWidth)
+                    .frame(width: EP.inspectorWidth)
             }
         }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
@@ -158,39 +160,39 @@ struct CharacterView: View {
 
     private func imagePicker(_ role: String, title: String, selection: URL?, pose: NSImage?,
                              prepare: @escaping () -> Void) -> some View {
-        HStack(spacing: EP.space2) {
-            Group {
-                if selection != nil {
-                    Image(systemName: "doc")
-                } else if let pose {
-                    Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
-                } else {
-                    Image(systemName: "photo")
+        VStack(alignment: .leading, spacing: EP.space1) {
+            HStack(spacing: EP.space2) {
+                Group {
+                    if selection != nil {
+                        Image(systemName: "doc")
+                    } else if let pose {
+                        Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
+                    } else {
+                        Image(systemName: "photo")
+                    }
                 }
-            }
-            .frame(width: 32, height: 32)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: EP.space1) {
+                .frame(width: 32, height: 32)
+                .accessibilityHidden(true)
                 Text(role)
-                if let selection {
-                    Text(selection.lastPathComponent)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(selection.lastPathComponent)
-                        .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                Button("Choose…") {
+                    prepare()
+                    choosingImage = true
                 }
+                .fixedSize()
+                .help(title)
+                .accessibilityLabel(title)
+                .accessibilityValue(selection?.lastPathComponent ?? "No replacement selected")
             }
-            Spacer(minLength: 0)
-            Button("Choose…") {
-                prepare()
-                choosingImage = true
+            if let selection {
+                Text(selection.lastPathComponent)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(selection.lastPathComponent)
+                    .accessibilityHidden(true)
             }
-            .fixedSize()
-            .help(title)
-            .accessibilityLabel(title)
-            .accessibilityValue(selection?.lastPathComponent ?? "No replacement selected")
         }
     }
 }
