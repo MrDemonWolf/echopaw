@@ -118,7 +118,7 @@ struct PreviewSessionTests {
         session.audio.volume = 0.7
         session.usesChromaKey = true
 
-        let restored = PreviewSession(preferences: fixture.preferences)
+        let restored = PreviewSession(preferences: fixture.preferences, characterStorage: fixture.characterStorage)
         let audio = restored.audio
         #expect(restored.usesChromaKey)
         #expect(audio.volume == 0.7)
@@ -194,13 +194,15 @@ struct PreviewSessionTests {
     private struct Fixture {
         let suite = UUID().uuidString
         let preferences: UserDefaults
+        let characterStorage = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let clock = BlinkClock()
         let session: PreviewSession
 
         init() throws {
             preferences = try #require(UserDefaults(suiteName: suite))
             preferences.set(true, forKey: "useSampleCharacter")
-            session = PreviewSession(preferences: preferences, schedule: clock.schedule, blinkInterval: { .seconds(4) })
+            session = PreviewSession(preferences: preferences, characterStorage: characterStorage,
+                                     schedule: clock.schedule, blinkInterval: { .seconds(4) })
             session.reducesMotion = false
         }
 

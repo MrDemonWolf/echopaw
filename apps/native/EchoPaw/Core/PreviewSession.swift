@@ -94,7 +94,7 @@ final class PreviewSession {
 
     init(
         preferences: UserDefaults = .standard,
-        characterStorage: URL? = nil,
+        characterStorage: URL?,
         schedule: @escaping BlinkScheduler = { delay, fire in
             Task {
                 do { try await Task.sleep(for: delay) } catch { return }

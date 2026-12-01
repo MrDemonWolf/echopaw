@@ -121,7 +121,8 @@ struct ProviderKeysTests {
         let domain = "EchoPaw.BrainTests." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: domain))
         defer { defaults.removePersistentDomain(forName: domain) }
-        let session = PreviewSession(preferences: defaults)
+        let session = PreviewSession(preferences: defaults,
+                                     characterStorage: FileManager.default.temporaryDirectory.appending(path: domain))
         session.onEmergencyStop = { keys.clearBrainCheck() }
         try await keys.save("google-fixture", for: .gemini)
         let active = try #require(keys.tryBrain(.gemini, model: .flashLite, session: session))
