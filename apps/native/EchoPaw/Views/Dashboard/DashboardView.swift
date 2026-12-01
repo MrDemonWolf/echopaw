@@ -49,7 +49,7 @@ struct DashboardView: View {
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
                         Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
-                            columns = showsSidebar ? .detailOnly : .all
+                            toggleSidebar()
                         }
                         .labelStyle(.iconOnly)
                         .keyboardShortcut("s", modifiers: [.control, .command])
@@ -84,6 +84,24 @@ struct DashboardView: View {
         .onDisappear { session.setPreviewVisible(false) }
         .onChange(of: session.isStopped) { _, stopped in
             if stopped { AccessibilityNotification.Announcement("Stopped. Resume preview when ready.").post() }
+        }
+    }
+
+    private func toggleSidebar() {
+        func splitController(in view: NSView) -> NSSplitViewController? {
+            if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
+               controller.splitViewItems.first?.behavior == .sidebar { return controller }
+            for child in view.subviews {
+                if let controller = splitController(in: child) { return controller }
+            }
+            return nil
+        }
+        if let view = NSApp.windows.first(where: { $0.identifier?.rawValue == Self.windowID })?.contentView,
+           let sidebar = splitController(in: view)?.splitViewItems.first {
+            sidebar.collapseBehavior = .useConstraints
+            sidebar.isCollapsed.toggle()
+        } else {
+            columns = showsSidebar ? .detailOnly : .all
         }
     }
 
