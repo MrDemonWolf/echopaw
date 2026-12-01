@@ -10,6 +10,10 @@ final class WorkspaceTests: XCTestCase {
         app.launch()
         let window = app.windows["dashboard"]
         XCTAssertTrue(window.waitForExistence(timeout: 5))
+        let starter = window.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR title == %@ OR value == %@", "Blue wolf", "Blue wolf", "Blue wolf"))
+            .firstMatch
+        XCTAssertTrue(starter.waitForExistence(timeout: 5))
         let titleBar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: 22))
         let screen = try XCTUnwrap(NSScreen.main).visibleFrame
         let topLeft = window.coordinate(withNormalizedOffset: .zero)

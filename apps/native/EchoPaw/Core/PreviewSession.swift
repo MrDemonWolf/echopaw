@@ -92,6 +92,13 @@ final class PreviewSession {
         return "Idle"
     }
 
+    convenience init(preferences: UserDefaults, testSuite: String?) {
+        let storage = testSuite.map {
+            FileManager.default.temporaryDirectory.appending(path: $0, directoryHint: .isDirectory)
+        }
+        self.init(preferences: preferences, characterStorage: storage)
+    }
+
     init(
         preferences: UserDefaults = .standard,
         characterStorage: URL?,

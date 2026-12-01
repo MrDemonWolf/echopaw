@@ -20,7 +20,6 @@ struct EchoPawApp: App {
         BrandType.registerFonts()
         var domain = Bundle.main.bundleIdentifier ?? "com.mrdemonwolf.echopaw.dev"
         var service: String?
-        var characterStorage: URL?
         var defaults = UserDefaults.standard
         #if DEBUG
         let environment = ProcessInfo.processInfo.environment
@@ -30,13 +29,12 @@ struct EchoPawApp: App {
             let suite = "com.mrdemonwolf.echopaw.tests." + testID.uuidString
             domain = suite
             service = suite
-            characterStorage = FileManager.default.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
             defaults = UserDefaults(suiteName: suite)!
         }
         #endif
         preferences = defaults
         _appearance = AppStorage(wrappedValue: "system", "windowAppearance", store: defaults)
-        let session = PreviewSession(preferences: defaults, characterStorage: characterStorage)
+        let session = PreviewSession(preferences: defaults, testSuite: service)
         let onMicrophoneActivity: (Bool) -> Void = { [weak session] in session?.setMicrophoneActivity($0) }
         #if DEBUG
         let mic = environment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] == "1"

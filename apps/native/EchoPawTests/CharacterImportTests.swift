@@ -6,6 +6,26 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct CharacterImportTests {
+    @Test func testLaunchReadsOnlyItsOwnCharacterStorage() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        let first = "com.mrdemonwolf.echopaw.tests." + UUID().uuidString
+        let second = "com.mrdemonwolf.echopaw.tests." + UUID().uuidString
+        let storage = FileManager.default.temporaryDirectory.appending(path: first)
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let saved = try CharacterPack.importFolder(files.source, storageRoot: storage)
+
+        for (suite, expected) in [(first, saved.name), (second, "Blue wolf")] {
+            let preferences = try #require(UserDefaults(suiteName: suite))
+            defer { preferences.removePersistentDomain(forName: suite) }
+            let session = PreviewSession(preferences: preferences, testSuite: suite)
+            #expect(session.characterError == nil)
+            #expect(session.character?.name == expected)
+        }
+    }
+
     @Test func loadsBundledSample() throws {
         let pack = try CharacterPack.sample()
         #expect(pack.name == "Blue wolf")
