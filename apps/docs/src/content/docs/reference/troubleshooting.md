@@ -10,8 +10,8 @@ title: Troubleshooting
 | A headset disconnects | Confirm the replacement output and rerun [the sound test](/stream/audio/). |
 | The mic never reacts | Confirm the selected input, macOS permission and activity meter. Retry with a physical mic. |
 | Keyword recognition is unreliable | Use headphones, choose a distinct phrase and try [push-to-talk](/stream/keyword/). |
-| Twitch stopped sending events | Check the connection and requested scopes. Reconnect the affected identity. |
-| Speech stopped but the overlay works | Inspect [PackGuard](/reference/packguard/), mute, the queue and provider budgets before reconnecting. |
-| An API test fails | Verify provider status, valid scoped keys, model or voice access and billing. Keep live output paused. |
+| Twitch connects but the wolf ignores chat | The pilot verifies account identity. Live chat reactions are planned. |
+| The sample is silent but the wolf is visible | Check the output device and volume. If the session is stopped, choose **Resume preview**. If muted, choose **Unmute speech**, then **Play sample line**. |
+| An API test fails | Verify provider status, valid scoped keys, model or voice access and billing. The app shows whether the key was saved. |
 
 For help, share app and OS versions, a timestamp and short redacted steps in the [GitHub issue tracker](https://github.com/MrDemonWolf/echopaw/issues). Report security concerns using the [security policy](https://github.com/MrDemonWolf/echopaw/blob/main/SECURITY.md).

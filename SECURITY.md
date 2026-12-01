@@ -1,6 +1,6 @@
 # Security policy
 
-EchoPaw is in planning. This policy covers the planned native app, optional Stream Deck plugin, docs site and release/update infrastructure. No supported production release exists yet.
+EchoPaw has a native macOS rehearsal app and a static documentation site. This policy covers both, their build artifacts and the planned Stream Deck and release integrations. The project has no supported production release yet.
 
 ## Report privately
 

@@ -1,12 +1,17 @@
 ---
-title: How PackGuard works
+title: What PackGuard protects
 ---
 
-PackGuard checks eligible input and complete replies before any voice or chat delivery. It fails closed if a required check fails or times out.
+### What can the wolf say today?
 
-- **SFW**, **PG-13** and **Twitch-safe Mature** tune the channel's style. PG-13 is the starting preset.
-- Mandatory restrictions still apply in every preset. Redeems, Bits, prompts and manual overrides cannot skip them.
-- Custom rules can ignore, block, request a checked rewrite, use a canned response, play a silent animation, hold for review, or notify the streamer.
-- Logs show minimal reason and status information. Use simulated inputs to test rules before going live.
+**Play sample line** plays bundled audio on your Mac. EchoPaw can verify provider keys and link Twitch accounts. Viewer messages cannot trigger speech or chat replies in this pilot.
 
-When speech is blocked, rely on a silent reaction and inspect the status locally. Test **Emergency stop** before enabling live output.
+In a Debug build, **Try a sample reply** asks the selected provider to choose between two built-in greetings. You confirm the request first. EchoPaw displays a greeting only when it recognizes the returned cue. Your microphone audio, transcript and Twitch chat stay out of that request.
+
+### What will change for live reactions?
+
+PackGuard is required before live reactions can ship. The planned checks cover the incoming trigger, the complete reply and the final words destined for speech or Twitch. If a required check fails or times out, EchoPaw must withhold that output. Custom rules and profanity presets must preserve those protections.
+
+### How do I stop a rehearsal?
+
+Choose **Emergency stop** to stop playback and microphone listening and cancel a pending Brain rehearsal. Choose **Resume preview** when you are ready. To stop just the sound, choose **Mute speech**. [Try the offline rehearsal](/start/five-minute-setup/)

@@ -16,7 +16,7 @@ Both mic features start off and require independent opt-in. Use the dashboard or
 
 ### Can it read every chat message aloud?
 
-Balanced chooses selected triggers subject to cooldowns, queue capacity and PackGuard. Twitch-derived cloud responses depend on third-party processing approval.
+The pilot can link Twitch accounts. Live chat reactions are planned. Before they ship, viewer replies must pass [PackGuard](/reference/packguard/) and Twitch data sharing requirements.
 
 ### Will EchoPaw ship with the creator's personal character?
 
