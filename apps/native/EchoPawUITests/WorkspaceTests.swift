@@ -51,13 +51,14 @@ final class WorkspaceTests: XCTestCase {
         let window = app.windows["dashboard"]
         let sidebar = window.outlines.firstMatch
         sidebar.staticTexts["Dashboard"].click()
-        app.buttons["Open audio settings"].click()
-        XCTAssertEqual(window.title, "Audio & capture")
+        window.buttons["Open audio settings"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Audio & capture", timeout: 5))
         app.typeKey(",", modifierFlags: .command)
-        XCTAssertEqual(window.title, "Audio & capture")
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Audio & capture", timeout: 5))
         sidebar.staticTexts["Dashboard"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
         app.typeKey(",", modifierFlags: .command)
-        XCTAssertEqual(window.title, "General")
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "General", timeout: 5))
         sidebar.staticTexts["Dashboard"].click()
         app.menuBars.menuBarItems["Character"].click()
         XCTAssertTrue(app.menuItems["Preview blink"].exists)
