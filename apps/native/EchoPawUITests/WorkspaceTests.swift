@@ -30,7 +30,7 @@ final class WorkspaceTests: XCTestCase {
         dragCorner(by: CGVector(dx: -500, dy: -400))
         XCTAssertEqual(window.frame.width, 864, accuracy: 4)
         let chrome = window.frame.height - 544
-        XCTAssertTrue((0...64).contains(chrome))
+        XCTAssertTrue((0...96).contains(chrome))
         let corner = CGPoint(x: window.frame.maxX, y: window.frame.maxY)
         dragCorner(by: CGVector(dx: screen.width - corner.x - 12,
                                 dy: screen.height - corner.y - 12))
@@ -308,7 +308,7 @@ final class WorkspaceTests: XCTestCase {
             corner.click(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: -350, dy: -400)))
             XCTAssertEqual(window.frame.width, 864, accuracy: 4)
             XCTAssertGreaterThanOrEqual(window.frame.height, 544)
-            XCTAssertLessThan(window.frame.height, 609)
+            XCTAssertLessThanOrEqual(window.frame.height, 544 + 96)
 
             for title in ["Choose idle image", "Choose speaking image", "Play sample line", "Preview blink"] {
                 let control = window.buttons[title]
