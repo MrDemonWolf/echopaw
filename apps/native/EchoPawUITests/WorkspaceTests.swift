@@ -287,7 +287,8 @@ final class WorkspaceTests: XCTestCase {
             app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
             app.launchArguments = [
                 "-ApplePersistenceIgnoreState", "YES", "-onboardingCompleted", "YES",
-                "-useSampleCharacter", "YES", "-windowAppearance", appearance
+                "-useSampleCharacter", "YES", "-windowAppearance", appearance,
+                "-NSNavLastRootDirectory", fixtureFolder.path
             ]
             app.launch()
             defer { app.terminate() }
@@ -323,9 +324,19 @@ final class WorkspaceTests: XCTestCase {
             idlePicker.click()
             let open = app.sheets.buttons["Open"]
             XCTAssertTrue(open.waitForExistence(timeout: 5))
-            app.typeKey("g", modifierFlags: [.command, .shift])
-            app.typeText(fixture.path)
-            app.typeKey(.return, modifierFlags: [])
+            let stem = fixture.deletingPathExtension().lastPathComponent
+            let imageFile = app.sheets.descendants(matching: .any)
+                .matching(NSPredicate(format: "label IN %@ OR value IN %@ OR title IN %@",
+                                      [filename, stem], [filename, stem], [filename, stem]))
+                .firstMatch
+            if !imageFile.waitForExistence(timeout: 1) {
+                // Some macOS versions restore the panel's previous directory.
+                app.typeKey("g", modifierFlags: [.command, .shift])
+                app.typeText(fixtureFolder.path + "/")
+                app.typeKey(.return, modifierFlags: [])
+            }
+            XCTAssertTrue(imageFile.waitForExistence(timeout: 5))
+            imageFile.click()
             open.click()
             XCTAssertTrue(open.waitForNonExistence(timeout: 5))
             XCTAssertEqual(idlePicker.value as? String, filename)
