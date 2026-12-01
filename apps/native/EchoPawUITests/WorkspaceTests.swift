@@ -139,13 +139,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         keepScreenshot("Gemini Brain and ElevenLabs Voice", of: app.windows["dashboard"])
         app.buttons["Try a sample reply…"].click()
-        app.buttons["Cancel"].click()
+        app.windows["dashboard"].buttons["Cancel"].click()
         app.buttons["Try a sample reply…"].click()
-        app.buttons["Send sample"].click()
+        app.windows["dashboard"].buttons["Send sample"].click()
         let failure = app.descendants(matching: .any).matching(identifier: "brain.rehearsal.error").firstMatch
         XCTAssertTrue(failure.waitForExistence(timeout: 5))
         remove.click()
-        app.buttons["Remove key"].click()
+        app.windows["dashboard"].buttons["Remove key"].click()
         XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
     }
 
@@ -172,7 +172,7 @@ final class WorkspaceTests: XCTestCase {
         app.buttons["Check and save"].click()
         let checkError = app.descendants(matching: .any).matching(identifier: "key-check-error").firstMatch
         XCTAssertTrue(checkError.waitForExistence(timeout: 5))
-        app.buttons["Cancel"].click()
+        app.windows["dashboard"].buttons["Cancel"].click()
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
         replace.click()
         XCTAssertFalse(app.buttons["Check and save"].isEnabled)
@@ -182,7 +182,7 @@ final class WorkspaceTests: XCTestCase {
         let remove = app.buttons["Remove OpenAI key"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.click()
-        app.buttons["Remove key"].click()
+        app.windows["dashboard"].buttons["Remove key"].click()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
