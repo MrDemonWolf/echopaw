@@ -25,7 +25,9 @@ final class CharacterStorageIsolationTests: XCTestCase {
         for (id, character) in [(suiteID, "Suite rehearsal wolf"), (UUID().uuidString, "Blue wolf")] {
             app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = id
             app.launch()
-            let heading = app.windows["dashboard"].staticTexts[character]
+            let heading = app.windows["dashboard"].descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@ OR title == %@ OR value == %@", character, character, character))
+                .firstMatch
             XCTAssertTrue(heading.waitForExistence(timeout: 5), "Expected the character from this test suite.")
             app.terminate()
         }
