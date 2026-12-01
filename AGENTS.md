@@ -8,3 +8,4 @@
 - Date findings and cite primary technical sources. Identify measured behavior and outstanding hardware, account and policy gates.
 - Use Bun and TypeScript for docs tooling. Run `bun run check`, `bun run build` and `bun run check:links` from `apps/docs`.
 - Follow MrDemonWolf Brand System v6 with Montserrat, Roboto and rounded controls. Avoid pure white and em dashes in authored copy and code.
+- Follow the WolfWave Swift header convention across the app and both test targets. Use the EchoPaw project name and the ISO date the file first entered Git, following renames. The shared Xcode template supplies the header fields. Run `bun scripts/check-swift-headers.ts` to verify them. Generated Swift retains its generator notice.

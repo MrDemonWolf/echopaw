@@ -1,3 +1,11 @@
+//
+//  LocalMicrophone.swift
+//  EchoPaw
+//
+//  Created by Nathanial Henniges on 2026-11-20.
+//  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
+//
+
 import AVFoundation
 import Observation
 import Speech
