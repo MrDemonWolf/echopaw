@@ -47,14 +47,14 @@ jobs:
 
   native:
     name: ${{ matrix.target }}
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         target: [EchoPawTests, EchoPawUITests]
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       TEST_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,10 +79,10 @@ jobs:
 
   build:
     name: Verify arm64 Release
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 15
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     needs: [native, docs]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

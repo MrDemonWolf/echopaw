@@ -11,7 +11,7 @@ For the documentation site, follow [the site’s local build instructions](apps/
 
 ## Continuous integration and test builds
 
-Pull requests and pushes to `main` run the docs checks, native unit tests and workspace UI tests. GitHub runs the native tests on Apple silicon with Xcode 27.2. Test credentials are synthetic. Failing native jobs retain their XCTest result bundles for three days.
+Pull requests and pushes to `main` run the docs checks, native unit tests and workspace UI tests. GitHub runs the native tests on Apple silicon with Xcode 26.6. Test credentials are synthetic. Failing native jobs retain their XCTest result bundles for three days.
 
 After the checks pass, the Release job verifies the binary architecture, minimum macOS version and bundle signature. Successful main runs offer a seven-day ad hoc test build and a static docs artifact in [Actions](https://github.com/MrDemonWolf/echopaw/actions/workflows/ci.yml). Unzip the native artifact twice to reach the app. Production DMGs, Sparkle feeds and the public docs domain follow the [release gates](docs/architecture/distribution.md).
 
