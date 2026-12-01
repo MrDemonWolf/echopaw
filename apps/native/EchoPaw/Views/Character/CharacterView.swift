@@ -80,7 +80,10 @@ struct CharacterView: View {
                 if let character = session.character {
                     Section("Appearance") {
                         if !character.outfits.isEmpty {
-                            Picker("Outfit", selection: Binding(get: { session.outfitID }, set: session.selectOutfit)) {
+                            Picker("Outfit", selection: Binding(
+                                get: { session.outfitID },
+                                set: { session.selectOutfit($0) }
+                            )) {
                                 Text("Base outfit").tag(nil as String?)
                                 ForEach(character.outfits) { outfit in
                                     Text(outfit.name).tag(Optional(outfit.id))
@@ -95,7 +98,10 @@ struct CharacterView: View {
                             ))
                             .accessibilityIdentifier("character.accessory.\(accessory.id)")
                         }
-                        Toggle("Mirror horizontally", isOn: Binding(get: { session.isMirrored }, set: session.setMirrored))
+                        Toggle("Mirror horizontally", isOn: Binding(
+                            get: { session.isMirrored },
+                            set: { session.setMirrored($0) }
+                        ))
                         if session.hasBlinkFrames {
                             Toggle("Auto-blink", isOn: $session.blinksAutomatically)
                                 .disabled(session.reducesMotion)
