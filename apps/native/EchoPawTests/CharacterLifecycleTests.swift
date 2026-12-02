@@ -49,6 +49,44 @@ struct CharacterLifecycleTests {
         session.emergencyStop()
         #expect(!session.canPreviewBlink)
     }
+
+    @Test("A saved character that fails at launch stays flagged until the streamer picks a character")
+    func launchFailureStaysVisibleUntilResolved() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try FileManager.default.createDirectory(at: workspace.storage, withIntermediateDirectories: true)
+        try Data("not a character".utf8).write(to: workspace.savedFile)
+
+        let session = workspace.session()
+        #expect(session.savedCharacterFailedToLoad)
+        #expect(session.characterError == PackError.savedUnavailable.errorDescription)
+        #expect(session.character?.name == "Blue wolf")
+
+        session.importCharacter(.failure(CocoaError(.fileReadNoPermission)))
+        #expect(session.characterError != nil)
+        #expect(session.savedCharacterFailedToLoad)
+
+        try workspace.writePNG("idle.png", width: 16)
+        try workspace.writePNG("talking.png", width: 16)
+        session.importCharacter(.success(workspace.source))
+        #expect(!session.savedCharacterFailedToLoad)
+        #expect(session.characterError == nil)
+        #expect(session.character?.name == "Pack")
+    }
+
+    @Test("Choosing the starter wolf on purpose is not a load failure")
+    func starterWolfSkipsTheSavedCharacter() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try FileManager.default.createDirectory(at: workspace.storage, withIntermediateDirectories: true)
+        try Data("not a character".utf8).write(to: workspace.savedFile)
+        workspace.preferences.set(true, forKey: "useSampleCharacter")
+
+        let session = workspace.session()
+        #expect(!session.savedCharacterFailedToLoad)
+        #expect(session.characterError == nil)
+        #expect(session.character?.name == "Blue wolf")
+    }
 }
 
 /// A throwaway character folder, storage folder and preferences suite.

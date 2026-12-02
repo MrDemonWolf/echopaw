@@ -38,6 +38,9 @@ final class PreviewSession {
     private var importError: String?
     private var lookError: String?
     var characterError: String? { lookError ?? importError }
+    /// True when the saved imported character could not be opened at launch, so the
+    /// starter wolf is filling in until the streamer picks a character.
+    private(set) var savedCharacterFailedToLoad = false
     private(set) var isStopped = false
     private(set) var isMuted = false
     private var talkOwnsMicrophone = false
@@ -154,15 +157,20 @@ final class PreviewSession {
                 }
             }
 
-        do {
-            if !preferences.bool(forKey: "useSampleCharacter"), let saved = try CharacterPack.saved(storageRoot: characterStorage) {
-                character = saved
-            } else {
-                character = try CharacterPack.sample()
+        if !preferences.bool(forKey: "useSampleCharacter") {
+            do {
+                character = try CharacterPack.saved(storageRoot: characterStorage)
+            } catch {
+                importError = error.localizedDescription
+                savedCharacterFailedToLoad = true
             }
-        } catch {
-            character = try? CharacterPack.sample()
-            importError = error.localizedDescription
+        }
+        if character == nil {
+            do {
+                character = try CharacterPack.sample()
+            } catch {
+                importError = importError ?? error.localizedDescription
+            }
         }
         if let character {
             renderedPoses = character.poses
@@ -205,12 +213,8 @@ final class PreviewSession {
 
     private func importCharacter(_ load: () throws -> CharacterPack) {
         do {
-            character = try load()
-            resetLook()
-            preferences.set(false, forKey: "useSampleCharacter")
-            importError = nil
-            scheduleBlinking()
-            record("Imported character")
+            let pack = try load()
+            show(pack, usesSample: false, event: "Imported character")
         } catch {
             importError = error.localizedDescription
         }
@@ -218,15 +222,21 @@ final class PreviewSession {
 
     func useSample() {
         do {
-            character = try CharacterPack.sample()
-            resetLook()
-            preferences.set(true, forKey: "useSampleCharacter")
-            importError = nil
-            scheduleBlinking()
-            record("Selected starter wolf")
+            let pack = try CharacterPack.sample()
+            show(pack, usesSample: true, event: "Selected starter wolf")
         } catch {
             importError = error.localizedDescription
         }
+    }
+
+    private func show(_ pack: CharacterPack, usesSample: Bool, event: String) {
+        character = pack
+        resetLook()
+        preferences.set(usesSample, forKey: "useSampleCharacter")
+        importError = nil
+        savedCharacterFailedToLoad = false
+        scheduleBlinking()
+        record(event)
     }
 
     func selectOutfit(_ id: String?) {

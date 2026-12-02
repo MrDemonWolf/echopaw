@@ -37,24 +37,9 @@ struct CharacterView: View {
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: EP.space3) {
-                Text(session.character?.name ?? "Choose a character")
-                    .font(BrandType.heading)
-                    .accessibilityAddTraits(.isHeader)
-                    .lineLimit(2)
-                    .help(session.character?.name ?? "Choose a character")
-                Spacer(minLength: 0)
-                Menu("Change character") {
-                    Button("Import folder…", systemImage: "folder") { choosingFolder = true }
-                    Button("Use starter wolf", systemImage: "pawprint") {
-                        session.useSample()
-                        clearDraftAfterImport()
-                    }
-                }
-                .fixedSize()
-            }
-            .padding(.horizontal, EP.space4)
-            .padding(.vertical, EP.space3)
+            header
+                .padding(.horizontal, EP.space4)
+                .padding(.vertical, EP.space3)
             PreviewSurface(session: session)
                 .padding(.horizontal, EP.space4)
                 .frame(maxHeight: .infinity)
@@ -72,6 +57,37 @@ struct CharacterView: View {
             .padding(EP.space3)
             .fixedSize(horizontal: false, vertical: true)
             .layoutPriority(1)
+        }
+    }
+
+    /// Keeps import and load errors beside Change character, so they stay visible with the inspector hidden.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: EP.space2) {
+            HStack(spacing: EP.space3) {
+                Text(session.character?.name ?? "Choose a character")
+                    .font(BrandType.heading)
+                    .accessibilityAddTraits(.isHeader)
+                    .lineLimit(2)
+                    .help(session.character?.name ?? "Choose a character")
+                Spacer(minLength: 0)
+                Menu("Change character") {
+                    Button("Import folder…", systemImage: "folder") { choosingFolder = true }
+                    Button("Use starter wolf", systemImage: "pawprint") {
+                        session.useSample()
+                        clearDraftAfterImport()
+                    }
+                }
+                .fixedSize()
+            }
+            if let error = session.characterError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("character.error")
+            }
+        }
+        .onChange(of: session.characterError) { _, error in
+            if let error { AccessibilityNotification.Announcement(error).post() }
         }
     }
 
@@ -98,10 +114,6 @@ struct CharacterView: View {
                         }
                         .help("Discard the pending PNG selections")
                     }
-                }
-                if let error = session.characterError {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let character = session.character {

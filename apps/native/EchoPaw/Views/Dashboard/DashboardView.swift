@@ -137,7 +137,8 @@ struct DashboardView: View {
             switch destination {
             case .dashboard:
                 SessionDashboard(session: session, chooseOutput: { destination = .audio },
-                                 tryTalk: { destination = .microphone })
+                                 tryTalk: { destination = .microphone },
+                                 openCharacter: { destination = .character })
             case .character: CharacterView(session: session, inspector: $inspector)
             case .audio: AudioPreferences(session: session)
             case .microphone:
@@ -159,6 +160,7 @@ private struct SessionDashboard: View {
     let session: PreviewSession
     let chooseOutput: () -> Void
     let tryTalk: () -> Void
+    let openCharacter: () -> Void
     @State private var showsActivity = false
 
     var body: some View {
@@ -178,6 +180,10 @@ private struct SessionDashboard: View {
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
                     .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
                     .disabled(session.character == nil || session.isStopped)
+            }
+
+            if session.savedCharacterFailedToLoad {
+                savedCharacterNotice
             }
 
             PreviewSurface(session: session)
@@ -213,6 +219,20 @@ private struct SessionDashboard: View {
             }
         }
         .padding(EP.space4)
+    }
+
+    private var savedCharacterNotice: some View {
+        HStack(spacing: EP.space3) {
+            Label("Your saved character could not be opened, so the starter wolf is filling in. Open Character to import it again or remove it.",
+                  systemImage: "exclamationmark.triangle")
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("dashboard.characterError")
+            Spacer(minLength: 0)
+            Button("Open Character", action: openCharacter)
+                .fixedSize()
+                .help("Go to Character to fix the saved character")
+        }
     }
 }
 
