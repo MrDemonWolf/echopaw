@@ -33,15 +33,21 @@ struct CharacterView: View {
             session.importCharacter(result)
             clearDraftAfterImport()
         }
-        .confirmationDialog("Remove art that no longer fits?", isPresented: $session.isConfirmingImageReplacement,
+        .confirmationDialog(session.pendingImageReplacement?.title ?? "",
+                            isPresented: $session.isConfirmingImageReplacement,
                             presenting: session.pendingImageReplacement) { pending in
-            Button("Apply and remove", role: .destructive) {
-                session.importCharacterImages(idle: pending.idle, speaking: pending.speaking, removing: pending.removals)
-                clearDraftAfterImport()
+            switch pending.hiddenCharacter {
+            case .named:
+                Button("Replace art", role: .destructive) { apply(pending) }
+                Button("Start new character", role: .destructive) { startCharacter(from: pending) }
+            case .unreadable:
+                Button("Replace saved character", role: .destructive) { startCharacter(from: pending) }
+            case nil:
+                Button("Apply and remove", role: .destructive) { apply(pending) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
-            Text("The new images do not fit everything in your saved character. EchoPaw will remove \(pending.removals.formatted(.list(type: .and))). Everything else stays.")
+            Text(pending.message)
         }
     }
 
@@ -181,6 +187,16 @@ struct CharacterView: View {
             Button("Preview blink", systemImage: "eye", action: session.previewBlink)
                 .disabled(!session.canPreviewBlink)
         }
+    }
+
+    private func apply(_ pending: PreviewSession.ImageReplacement) {
+        session.applyImageReplacement(pending)
+        clearDraftAfterImport()
+    }
+
+    private func startCharacter(from pending: PreviewSession.ImageReplacement) {
+        session.startCharacter(from: pending)
+        clearDraftAfterImport()
     }
 
     private func clearDraftAfterImport() {

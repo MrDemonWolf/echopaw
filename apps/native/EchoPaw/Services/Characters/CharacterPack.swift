@@ -30,6 +30,7 @@ struct CharacterPack {
     private static let maximumStoredBytes = maximumPackBytes + 2 * maximumManifestBytes
     private static let maximumDimension = 2_048
     private static let fileFlags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC
+    private static let importedFallbackName = "Imported character"
 
     static func sample() throws -> Self {
         func sampleData(_ name: String) throws -> Data? {
@@ -152,25 +153,17 @@ struct CharacterPack {
     /// Replaces only the Idle and Speaking art of the saved imported character. Its name, blink
     /// frames, outfits and accessories stay whenever they still fit the new images. Anything that
     /// no longer fits is removed only when `approved` already names it. Otherwise this throws
-    /// `RemovalNeedsConfirmation` and leaves the saved character untouched.
+    /// `ReplacementNeedsConfirmation` and leaves the saved character untouched. With `askingFirst`,
+    /// nothing is written: this always throws `ReplacementNeedsConfirmation` with what would
+    /// change, so the streamer can agree before a saved character they cannot see changes.
     static func importImages(idle: URL, speaking: URL, storageRoot: URL? = nil,
-                             removing approved: [String] = []) throws -> Self {
-        func source(_ url: URL) throws -> Data {
-            let hasScope = url.startAccessingSecurityScopedResource()
-            defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
-            let file = open(url.path, fileFlags)
-            guard file >= 0 else { throw PackError.sourceUnavailable(url.lastPathComponent) }
-            defer { close(file) }
-            return try read(file, maximumBytes: maximumPNGBytes, name: url.lastPathComponent)
-        }
-
-        var stored = try StoredPack(
-            name: idle.deletingPathExtension().lastPathComponent,
-            idle: source(idle), talking: source(speaking), blinking: nil, talkingBlinking: nil
-        )
+                             removing approved: [String] = [], askingFirst: Bool = false) throws -> Self {
+        var stored = try newStoredPack(idle: idle, speaking: speaking)
         var removals: [String] = []
+        var savedName: String?
         // A saved pack that no longer opens is replaced, just like Import folder replaces it.
         if let saved = try? savedStoredPack(storageRoot: storageRoot) {
+            savedName = displayName(saved.name, fallback: importedFallbackName)
             removals = keepExtras(from: saved, in: &stored)
         }
         let pack: Self
@@ -185,9 +178,34 @@ struct CharacterPack {
             stored.wardrobe = wardrobe.map { .init(outfits: $0.outfits, props: [:], anchors: $0.anchors) }
             pack = try Self(stored)
         }
-        guard Set(removals).isSubset(of: approved) else { throw RemovalNeedsConfirmation(removals: removals) }
+        guard !askingFirst, Set(removals).isSubset(of: approved) else {
+            throw ReplacementNeedsConfirmation(removals: removals, savedName: savedName)
+        }
         try write(stored, storageRoot: storageRoot)
         return pack
+    }
+
+    /// Starts a new character from just these two images. It replaces any saved imported
+    /// character, blink frames, outfits and accessories included, so ask the streamer first.
+    static func startCharacter(idle: URL, speaking: URL, storageRoot: URL? = nil) throws -> Self {
+        try save(newStoredPack(idle: idle, speaking: speaking), storageRoot: storageRoot)
+    }
+
+    /// A pack with only base art, named after the idle file.
+    private static func newStoredPack(idle: URL, speaking: URL) throws -> StoredPack {
+        func source(_ url: URL) throws -> Data {
+            let hasScope = url.startAccessingSecurityScopedResource()
+            defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
+            let file = open(url.path, fileFlags)
+            guard file >= 0 else { throw PackError.sourceUnavailable(url.lastPathComponent) }
+            defer { close(file) }
+            return try read(file, maximumBytes: maximumPNGBytes, name: url.lastPathComponent)
+        }
+
+        return try StoredPack(
+            name: idle.deletingPathExtension().lastPathComponent,
+            idle: source(idle), talking: source(speaking), blinking: nil, talkingBlinking: nil
+        )
     }
 
     /// Moves the saved name, blink frames, outfits and accessories onto new base art, and
@@ -284,7 +302,7 @@ struct CharacterPack {
             blinking: stored.blinking.map { try poseImage($0, named: "blinking.png") },
             talkingBlinking: stored.talkingBlinking.map { try poseImage($0, named: "talking-blinking.png") }
         )
-        name = Self.displayName(stored.name, fallback: "Imported character")
+        name = Self.displayName(stored.name, fallback: Self.importedFallbackName)
         let outfitAssets = stored.wardrobe?.outfits ?? [:]
         let accessoryAssets = stored.wardrobe?.props ?? [:]
         let commonAnchors = stored.wardrobe?.anchors ?? [:]
@@ -396,12 +414,16 @@ struct CharacterPack {
         var wardrobe: CharacterWardrobeAssets? = nil
     }
 
-    /// Apply images would remove these parts of the saved character, so the streamer confirms first.
-    struct RemovalNeedsConfirmation: LocalizedError {
+    /// Apply images would change the saved character in a way the streamer has not agreed to yet.
+    struct ReplacementNeedsConfirmation: LocalizedError {
+        /// Saved art that no longer fits the new images, in plain words.
         let removals: [String]
+        /// The saved character the new images go to, or nil when none could be opened.
+        let savedName: String?
 
         var errorDescription: String? {
-            "Confirm removing \(removals.formatted(.list(type: .and))) before applying these images."
+            guard !removals.isEmpty else { return "Confirm replacing your saved character's art before applying these images." }
+            return "Confirm removing \(removals.formatted(.list(type: .and))) before applying these images."
         }
     }
 }

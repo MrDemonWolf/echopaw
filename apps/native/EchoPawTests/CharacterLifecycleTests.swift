@@ -238,6 +238,7 @@ struct CharacterLifecycleTests {
         session.importCharacterImages(idle: idle, speaking: speaking)
         let pending = try #require(session.pendingImageReplacement)
         #expect(pending.removals == ["the blink frame", "the talking blink frame", "the Cozy outfit"])
+        #expect(pending.hiddenCharacter == nil)
         #expect(session.isConfirmingImageReplacement)
         #expect(session.characterError == nil)
         #expect(session.character?.idle.size == NSSize(width: 16, height: 16))
@@ -247,7 +248,7 @@ struct CharacterLifecycleTests {
         #expect(session.pendingImageReplacement == nil)
         #expect(try Data(contentsOf: workspace.savedFile) == before)
 
-        session.importCharacterImages(idle: pending.idle, speaking: pending.speaking, removing: pending.removals)
+        session.applyImageReplacement(pending)
         #expect(session.pendingImageReplacement == nil)
         let character = try #require(session.character)
         #expect(character.name == "Fixture Fox")
@@ -268,12 +269,126 @@ struct CharacterLifecycleTests {
         let idle = try workspace.writePNG("new/quiet.png", width: 24)
         let speaking = try workspace.writePNG("new/loud.png", width: 24)
 
-        let removal = #expect(throws: CharacterPack.RemovalNeedsConfirmation.self) {
+        let removal = #expect(throws: CharacterPack.ReplacementNeedsConfirmation.self) {
             try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: workspace.storage,
                                            removing: ["the blink frame"])
         }
         #expect(removal?.removals.count == 3)
         #expect(try Data(contentsOf: workspace.savedFile) == before)
+    }
+
+    @Test("Asking first never writes, even when everything would stay")
+    func askingFirstNeverWrites() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        _ = try CharacterPack.importFolder(workspace.source, storageRoot: workspace.storage)
+        let before = try Data(contentsOf: workspace.savedFile)
+        let idle = try workspace.writePNG("new/quiet.png", width: 16)
+        let speaking = try workspace.writePNG("new/loud.png", width: 16)
+
+        let confirmation = #expect(throws: CharacterPack.ReplacementNeedsConfirmation.self) {
+            try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: workspace.storage,
+                                           askingFirst: true)
+        }
+        #expect(confirmation?.savedName == "Fixture Fox")
+        #expect(confirmation?.removals == [])
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+    }
+
+    @Test("Apply images asks before changing a saved character the starter wolf is hiding")
+    func applyImagesAsksWhileTheStarterWolfShows() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        session.useSample()
+        try #require(session.usesStarterWolf && session.hasSavedCharacter)
+        let before = try Data(contentsOf: workspace.savedFile)
+        let red = CGColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1)
+        let idle = try workspace.writePNG("new/quiet.png", width: 16, fill: red)
+        let speaking = try workspace.writePNG("new/loud.png", width: 16, fill: red)
+
+        session.importCharacterImages(idle: idle, speaking: speaking)
+        let pending = try #require(session.pendingImageReplacement)
+        #expect(pending.hiddenCharacter == .named("Fixture Fox"))
+        #expect(pending.removals.isEmpty)
+        #expect(pending.title == "Replace the art of Fixture Fox?")
+        #expect(pending.message.contains("Idle and Speaking art of Fixture Fox"))
+        #expect(pending.message.contains("Its name, blink frames, outfits and accessories stay."))
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+        #expect(session.character?.name == "Blue wolf")
+        #expect(session.usesStarterWolf)
+
+        session.isConfirmingImageReplacement = false
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+
+        session.applyImageReplacement(pending)
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.characterError == nil)
+        #expect(!session.usesStarterWolf)
+        let character = try #require(session.character)
+        #expect(character.name == "Fixture Fox")
+        #expect(character.blinking != nil && character.talkingBlinking != nil)
+        #expect(character.outfits.map(\.id) == ["cozy"])
+        #expect(character.accessories.map(\.id) == ["hat"])
+        #expect(try hasVisiblePixels(character.idle))
+        #expect(!workspace.preferences.bool(forKey: "useSampleCharacter"))
+    }
+
+    @Test("Start new character replaces the hidden saved character with just the two images")
+    func startNewCharacterReplacesTheHiddenPack() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        session.useSample()
+        let before = try Data(contentsOf: workspace.savedFile)
+        let idle = try workspace.writePNG("new/quiet.png", width: 24)
+        let speaking = try workspace.writePNG("new/loud.png", width: 24)
+
+        session.importCharacterImages(idle: idle, speaking: speaking)
+        let pending = try #require(session.pendingImageReplacement)
+        #expect(pending.hiddenCharacter == .named("Fixture Fox"))
+        #expect(pending.removals == ["the blink frame", "the talking blink frame", "the Cozy outfit"])
+        #expect(pending.message.contains("EchoPaw will also remove"))
+        #expect(pending.message.contains("the Cozy outfit"))
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+
+        session.startCharacter(from: pending)
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.characterError == nil)
+        #expect(!session.usesStarterWolf)
+        #expect(session.recentActivity.first == "Started a new character")
+        let saved = try #require(try CharacterPack.saved(storageRoot: workspace.storage))
+        #expect(saved.name == "quiet")
+        #expect(saved.idle.size == NSSize(width: 24, height: 24))
+        #expect(saved.blinking == nil && saved.talkingBlinking == nil)
+        #expect(saved.outfits.isEmpty && saved.accessories.isEmpty)
+    }
+
+    @Test("Apply images asks before replacing a hidden saved character that will not open")
+    func applyImagesAsksBeforeReplacingAnUnreadablePack() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try FileManager.default.createDirectory(at: workspace.storage, withIntermediateDirectories: true)
+        try Data("not a character".utf8).write(to: workspace.savedFile)
+        let session = workspace.session()
+        try #require(session.usesStarterWolf && session.savedCharacterFailedToLoad)
+        let idle = try workspace.writePNG("new/quiet.png", width: 16)
+        let speaking = try workspace.writePNG("new/loud.png", width: 16)
+
+        session.importCharacterImages(idle: idle, speaking: speaking)
+        let pending = try #require(session.pendingImageReplacement)
+        #expect(pending.hiddenCharacter == .unreadable)
+        #expect(try Data(contentsOf: workspace.savedFile) == Data("not a character".utf8))
+
+        session.startCharacter(from: pending)
+        #expect(session.character?.name == "quiet")
+        #expect(!session.savedCharacterFailedToLoad)
+        #expect(session.characterError == nil)
     }
 
     @Test("Larger art that uses up the pixel budget asks before dropping accessories")
@@ -294,7 +409,7 @@ struct CharacterLifecycleTests {
         let idle = try workspace.writePNG("new/quiet.png", width: 2_048)
         let speaking = try workspace.writePNG("new/loud.png", width: 2_048)
 
-        let removal = #expect(throws: CharacterPack.RemovalNeedsConfirmation.self) {
+        let removal = #expect(throws: CharacterPack.ReplacementNeedsConfirmation.self) {
             try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: workspace.storage)
         }
         let removals = try #require(removal?.removals)

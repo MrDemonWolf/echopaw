@@ -15,11 +15,48 @@ import Observation
 final class PreviewSession {
     typealias BlinkScheduler = @MainActor (Duration, @escaping @MainActor () -> Void) -> Task<Void, Never>
 
-    /// New Idle and Speaking art, plus the saved art it would remove, in plain words.
+    /// New Idle and Speaking art waiting for the streamer's answer, and what it changes in plain words.
     struct ImageReplacement {
+        /// A saved character the starter wolf is hiding, so the streamer cannot see what changes.
+        enum HiddenCharacter: Equatable {
+            /// It opens, so its name, blink frames, outfits and accessories can stay.
+            case named(String)
+            /// It no longer opens, so new images can only replace it.
+            case unreadable
+        }
+
         let idle: URL
         let speaking: URL
+        /// Saved art that no longer fits the new images.
         let removals: [String]
+        /// Set while the starter wolf is on screen. Nil when the saved character itself is showing.
+        let hiddenCharacter: HiddenCharacter?
+
+        var title: String {
+            switch hiddenCharacter {
+            case let .named(name): "Replace the art of \(name)?"
+            case .unreadable: "Replace your saved character?"
+            case nil: "Remove art that no longer fits?"
+            }
+        }
+
+        var message: String {
+            let removed = removals.formatted(.list(type: .and))
+            switch hiddenCharacter {
+            case let .named(name):
+                let kept = removals.isEmpty
+                    ? "Its name, blink frames, outfits and accessories stay."
+                    : "Some of its art no longer fits, so EchoPaw will also remove \(removed). Everything else stays."
+                return "The starter wolf is on screen. These images replace the Idle and Speaking art of \(name), "
+                    + "your saved character. \(kept) To start fresh, choose Start new character. "
+                    + "That replaces \(name) with just these two images."
+            case .unreadable:
+                return "Your saved character could not be opened. These images replace it with a new character."
+            case nil:
+                return "The new images do not fit everything in your saved character. "
+                    + "EchoPaw will remove \(removed). Everything else stays."
+            }
+        }
     }
 
     let audio: PreviewAudio
@@ -55,7 +92,8 @@ final class PreviewSession {
     /// Drives the one Remove imported character confirmation that the Change character
     /// menu and the Character menu share.
     var isConfirmingCharacterRemoval = false
-    /// Apply images waiting for the streamer to agree to remove art that no longer fits.
+    /// Apply images waiting for the streamer to agree, either to remove art that no longer fits
+    /// or to change a saved character the starter wolf is hiding.
     private(set) var pendingImageReplacement: ImageReplacement?
     var isConfirmingImageReplacement: Bool {
         get { pendingImageReplacement != nil }
@@ -228,20 +266,54 @@ final class PreviewSession {
     }
 
     func importCharacter(_ result: Result<URL, Error>) {
-        importCharacter { try CharacterPack.importFolder(result.get(), storageRoot: characterStorage) }
+        importCharacter(event: "Imported character") {
+            try CharacterPack.importFolder(result.get(), storageRoot: characterStorage)
+        }
     }
 
-    /// Replaces the Idle and Speaking art of the saved character. When some saved art no longer
-    /// fits, this asks first through `pendingImageReplacement`, and `approved` carries the answer.
-    func importCharacterImages(idle: URL, speaking: URL, removing approved: [String] = []) {
+    /// Replaces the Idle and Speaking art of the saved character. This asks first through
+    /// `pendingImageReplacement` when some saved art no longer fits, and always while the starter
+    /// wolf hides the saved character, since the streamer cannot see what would change.
+    func importCharacterImages(idle: URL, speaking: URL) {
+        replaceImages(idle: idle, speaking: speaking, approved: nil)
+    }
+
+    /// Applies images after the streamer agrees to what `pendingImageReplacement` described.
+    func applyImageReplacement(_ approved: ImageReplacement) {
+        replaceImages(idle: approved.idle, speaking: approved.speaking, approved: approved)
+    }
+
+    /// Starts a new character from just the two images. This replaces the saved character, so
+    /// only the confirmation that says so calls it.
+    func startCharacter(from approved: ImageReplacement) {
         pendingImageReplacement = nil
+        importCharacter(event: "Started a new character") {
+            try CharacterPack.startCharacter(idle: approved.idle, speaking: approved.speaking,
+                                             storageRoot: characterStorage)
+        }
+    }
+
+    private func replaceImages(idle: URL, speaking: URL, approved: ImageReplacement?) {
+        pendingImageReplacement = nil
+        let hidesSavedCharacter = usesStarterWolf && hasSavedCharacter
         let look = (outfit: outfitID, accessories: accessoryIDs, mirrored: isMirrored)
         let pack: CharacterPack
         do {
-            pack = try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: characterStorage,
-                                                  removing: approved)
-        } catch let removal as CharacterPack.RemovalNeedsConfirmation {
-            pendingImageReplacement = ImageReplacement(idle: idle, speaking: speaking, removals: removal.removals)
+            pack = try CharacterPack.importImages(
+                idle: idle, speaking: speaking, storageRoot: characterStorage,
+                removing: approved?.removals ?? [],
+                askingFirst: hidesSavedCharacter && approved?.hiddenCharacter == nil
+            )
+        } catch let confirmation as CharacterPack.ReplacementNeedsConfirmation {
+            let hidden: ImageReplacement.HiddenCharacter? = if !hidesSavedCharacter {
+                nil
+            } else if let name = confirmation.savedName {
+                .named(name)
+            } else {
+                .unreadable
+            }
+            pendingImageReplacement = ImageReplacement(idle: idle, speaking: speaking,
+                                                       removals: confirmation.removals, hiddenCharacter: hidden)
             return
         } catch {
             importError = error.localizedDescription
@@ -254,10 +326,10 @@ final class PreviewSession {
                   mirrored: look.mirrored)
     }
 
-    private func importCharacter(_ load: () throws -> CharacterPack) {
+    private func importCharacter(event: String, _ load: () throws -> CharacterPack) {
         do {
             let pack = try load()
-            show(pack, usesSample: false, event: "Imported character")
+            show(pack, usesSample: false, event: event)
         } catch {
             importError = error.localizedDescription
         }
