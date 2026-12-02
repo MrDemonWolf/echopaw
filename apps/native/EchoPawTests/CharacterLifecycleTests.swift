@@ -87,6 +87,113 @@ struct CharacterLifecycleTests {
         #expect(session.characterError == nil)
         #expect(session.character?.name == "Blue wolf")
     }
+
+    @Test("Remove imported character deletes the stored pack and its empty folder, then shows the starter wolf")
+    func removeDeletesTheStoredPack() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writePNG("idle.png", width: 16)
+        try workspace.writePNG("talking.png", width: 16)
+        let session = workspace.session()
+        #expect(!session.hasSavedCharacter)
+        session.requestImportedCharacterRemoval()
+        #expect(!session.isConfirmingCharacterRemoval)
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Pack")
+        #expect(session.hasSavedCharacter)
+        #expect(!session.usesStarterWolf)
+
+        session.requestImportedCharacterRemoval()
+        #expect(session.isConfirmingCharacterRemoval)
+        #expect(FileManager.default.fileExists(atPath: workspace.savedFile.path))
+        session.removeImportedCharacter()
+        #expect(!session.isConfirmingCharacterRemoval)
+        #expect(!session.hasSavedCharacter)
+        #expect(session.usesStarterWolf)
+        #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
+        #expect(!FileManager.default.fileExists(atPath: workspace.storage.path))
+        #expect(session.character?.name == "Blue wolf")
+        #expect(session.characterError == nil)
+        #expect(session.recentActivity.first == "Removed imported character")
+        #expect(workspace.preferences.bool(forKey: "useSampleCharacter"))
+
+        let relaunched = workspace.session()
+        #expect(relaunched.character?.name == "Blue wolf")
+        #expect(!relaunched.hasSavedCharacter)
+    }
+
+    @Test("Removing a pack the streamer switched away from keeps the starter wolf on screen")
+    func removeWhileTheStarterWolfShows() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writePNG("idle.png", width: 16)
+        try workspace.writePNG("talking.png", width: 16)
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        session.useSample()
+        try #require(session.usesStarterWolf && session.hasSavedCharacter)
+
+        session.removeImportedCharacter()
+        #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
+        #expect(session.character?.name == "Blue wolf")
+        #expect(session.usesStarterWolf)
+        #expect(session.recentActivity.prefix(2) == ["Removed imported character", "Selected starter wolf"])
+    }
+
+    @Test("A saved pack that will not open can be removed, and other files in its folder stay")
+    func removeClearsAnUnreadablePack() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try FileManager.default.createDirectory(at: workspace.storage, withIntermediateDirectories: true)
+        try Data("not a character".utf8).write(to: workspace.savedFile)
+        let neighbor = workspace.storage.appending(path: "notes.txt")
+        try Data("keep me".utf8).write(to: neighbor)
+        let session = workspace.session()
+        try #require(session.savedCharacterFailedToLoad)
+        #expect(session.hasSavedCharacter)
+
+        session.removeImportedCharacter()
+        #expect(!session.savedCharacterFailedToLoad)
+        #expect(!session.hasSavedCharacter)
+        #expect(session.characterError == nil)
+        #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
+        #expect(FileManager.default.fileExists(atPath: neighbor.path))
+    }
+
+    @Test("Reset leaves the starter wolf active and keeps the imported pack on disk")
+    func resetLeavesTheStarterWolfActive() async throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writePNG("idle.png", width: 16)
+        try workspace.writePNG("talking.png", width: 16)
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Pack")
+        // Switching away is the case where clearing preferences used to bring the pack back.
+        session.useSample()
+        try #require(workspace.preferences.bool(forKey: "useSampleCharacter"))
+
+        let store = EmptySecretStore()
+        let keys = ProviderKeys(store: store, verification: ProviderKeyVerification { _ in 200 })
+        let twitch = TwitchConnections(store: store, defaults: workspace.preferences)
+        let reset = EchoPawReset(preferences: workspace.preferences, domain: workspace.suite,
+                                 keys: keys, twitch: twitch) {}
+        try await reset.run(stopping: session.emergencyStop)
+
+        #expect(workspace.preferences.bool(forKey: "useSampleCharacter"))
+        #expect(FileManager.default.fileExists(atPath: workspace.savedFile.path))
+        let relaunched = workspace.session()
+        #expect(relaunched.character?.name == "Blue wolf")
+        #expect(relaunched.hasSavedCharacter)
+        #expect(!relaunched.savedCharacterFailedToLoad)
+    }
+}
+
+/// Holds no credentials, so Reset can run without touching the Keychain.
+private actor EmptySecretStore: ConnectionSecretStore {
+    func read(_ account: String) -> Data? { nil }
+    func write(_ data: Data, account: String) {}
+    func remove(_ account: String) {}
 }
 
 /// A throwaway character folder, storage folder and preferences suite.

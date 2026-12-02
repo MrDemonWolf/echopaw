@@ -41,6 +41,13 @@ final class PreviewSession {
     /// True when the saved imported character could not be opened at launch, so the
     /// starter wolf is filling in until the streamer picks a character.
     private(set) var savedCharacterFailedToLoad = false
+    /// True when an imported character is saved on this Mac, whether or not it is showing.
+    private(set) var hasSavedCharacter = false
+    /// True while the bundled starter wolf is the character on screen.
+    private(set) var usesStarterWolf = false
+    /// Drives the one Remove imported character confirmation that the Change character
+    /// menu and the Character menu share.
+    var isConfirmingCharacterRemoval = false
     private(set) var isStopped = false
     private(set) var isMuted = false
     private var talkOwnsMicrophone = false
@@ -168,10 +175,12 @@ final class PreviewSession {
         if character == nil {
             do {
                 character = try CharacterPack.sample()
+                usesStarterWolf = true
             } catch {
                 importError = importError ?? error.localizedDescription
             }
         }
+        hasSavedCharacter = CharacterPack.hasSaved(storageRoot: characterStorage)
         if let character {
             renderedPoses = character.poses
             let outfit = preferences.string(forKey: "outfitID")
@@ -229,12 +238,50 @@ final class PreviewSession {
         }
     }
 
+    /// Asks for confirmation before Remove imported character deletes anything.
+    func requestImportedCharacterRemoval() {
+        guard hasSavedCharacter else { return }
+        isConfirmingCharacterRemoval = true
+    }
+
+    /// Deletes the saved imported character. When it is on screen, the starter wolf takes its place.
+    func removeImportedCharacter() {
+        isConfirmingCharacterRemoval = false
+        do {
+            try CharacterPack.removeSaved(storageRoot: characterStorage)
+        } catch {
+            importError = error.localizedDescription
+            return
+        }
+        hasSavedCharacter = false
+        savedCharacterFailedToLoad = false
+        preferences.set(true, forKey: "useSampleCharacter")
+        if usesStarterWolf {
+            importError = nil
+        } else {
+            do {
+                show(try CharacterPack.sample(), usesSample: true, event: "Selected starter wolf")
+            } catch {
+                // The starter wolf is missing from this build, so stop showing the deleted art.
+                character = nil
+                usesStarterWolf = false
+                resetLook()
+                if isCaptureVisible { capture.hide() }
+                scheduleBlinking()
+                importError = error.localizedDescription
+            }
+        }
+        record("Removed imported character")
+    }
+
     private func show(_ pack: CharacterPack, usesSample: Bool, event: String) {
         character = pack
+        usesStarterWolf = usesSample
         resetLook()
         preferences.set(usesSample, forKey: "useSampleCharacter")
         importError = nil
         savedCharacterFailedToLoad = false
+        hasSavedCharacter = CharacterPack.hasSaved(storageRoot: characterStorage)
         scheduleBlinking()
         record(event)
     }

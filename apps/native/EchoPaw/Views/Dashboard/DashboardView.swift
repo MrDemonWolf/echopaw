@@ -35,7 +35,7 @@ enum WorkspacePage: String {
 struct DashboardView: View {
     static let windowID = "dashboard"
 
-    let session: PreviewSession
+    @Bindable var session: PreviewSession
     let mic: LocalMicrophone
     @Binding var destination: WorkspacePage
     let isResetting: Bool
@@ -92,6 +92,13 @@ struct DashboardView: View {
         .onDisappear { session.setPreviewVisible(false) }
         .onChange(of: session.isStopped) { _, stopped in
             if stopped { AccessibilityNotification.Announcement("Stopped. Resume preview when ready.").post() }
+        }
+        // One confirmation for both Change character and the Character menu, shown on any page.
+        .confirmationDialog("Remove imported character?", isPresented: $session.isConfirmingCharacterRemoval) {
+            Button("Remove character", role: .destructive, action: session.removeImportedCharacter)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("EchoPaw will delete the imported character and its art from this Mac, and the starter wolf takes its place. Your original files stay where they are.")
         }
     }
 

@@ -68,6 +68,22 @@ struct CharacterPack {
         }
     }
 
+    /// True when an imported character file exists, even one that no longer opens.
+    static func hasSaved(storageRoot: URL? = nil) -> Bool {
+        guard let url = try? storageFile(in: storageRoot) else { return false }
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
+    /// Deletes the saved imported character, then its folder when nothing else is left in it.
+    static func removeSaved(storageRoot: URL? = nil) throws {
+        let url = try storageFile(in: storageRoot)
+        // unlink never follows a link or empties a folder, so only the pack file itself goes.
+        guard unlink(url.path) == 0 || errno == ENOENT else { throw PackError.removeFailed }
+        // rmdir refuses a folder that still has files, so anything else in it stays put.
+        _ = rmdir(url.deletingLastPathComponent().path)
+    }
+
     static func importFolder(_ folder: URL, storageRoot: URL? = nil) throws -> Self {
         let hasScope = folder.startAccessingSecurityScopedResource()
         defer {
@@ -318,13 +334,14 @@ enum PackError: LocalizedError {
     case packTooLarge
     case renderFailed
     case saveFailed
+    case removeFailed
 
     var errorDescription: String? {
         switch self {
         case .sampleUnavailable:
             "The sample character is missing from this build."
         case .savedUnavailable:
-            "The saved character could not be opened. Choose a folder to replace it."
+            "The saved character could not be opened. Import it again, or remove it from Change character."
         case .folderUnavailable:
             "Choose a regular folder containing idle.png and talking.png."
         case let .sourceUnavailable(name):
@@ -349,6 +366,8 @@ enum PackError: LocalizedError {
             "The character layers could not be drawn. Try smaller artwork."
         case .saveFailed:
             "The character could not be saved. Free some space or check folder permissions and try again."
+        case .removeFailed:
+            "The saved character could not be removed. Check folder permissions and try again."
         }
     }
 }

@@ -76,6 +76,8 @@ struct CharacterView: View {
                         session.useSample()
                         clearDraftAfterImport()
                     }
+                    Divider()
+                    ImportedCharacterMenuItems(session: session)
                 }
                 .fixedSize()
             }

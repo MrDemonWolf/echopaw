@@ -123,6 +123,8 @@ struct EchoPawApp: App {
                 Button("Preview blink", action: session.previewBlink)
                     .keyboardShortcut("b", modifiers: [.command, .shift])
                     .disabled(!session.canPreviewBlink)
+                Divider()
+                ImportedCharacterMenuItems(session: session)
             }
             CommandMenu("Session") {
                 Button(session.isMuted ? "Unmute speech" : "Mute speech", action: session.toggleMute)

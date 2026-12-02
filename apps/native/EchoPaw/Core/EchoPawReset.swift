@@ -29,5 +29,8 @@ struct EchoPawReset {
         }
         // Keep account operations paused until the app quits.
         preferences.removePersistentDomain(forName: domain)
+        // Reset keeps imported character files, so start with the starter wolf instead of
+        // bringing back a pack the streamer had switched away from.
+        preferences.set(true, forKey: "useSampleCharacter")
     }
 }

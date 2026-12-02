@@ -54,7 +54,9 @@ struct EchoPawResetTests {
         }
 
         #expect(didStop)
-        #expect(preferences.persistentDomain(forName: domain)?.isEmpty ?? true)
+        // Reset clears everything, then picks the starter wolf so a saved pack does not come back.
+        #expect(preferences.persistentDomain(forName: domain)?.keys.sorted() == ["useSampleCharacter"])
+        #expect(preferences.bool(forKey: "useSampleCharacter"))
         #expect(neighborPreferences.bool(forKey: "onboardingCompleted"))
         for role in TwitchRole.allCases {
             #expect(try await store.read(role.account) == nil)
