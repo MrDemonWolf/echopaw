@@ -728,16 +728,22 @@ struct PackGuardTests {
         #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
     }
 
-    @Test("A saved pack over 80 MiB plus two manifests is never read")
+    @Test("A saved pack can use exactly 80 MiB plus two manifests, and one more byte is never read")
     func savedPackByteCap() throws {
         let files = try Folders()
         defer { files.remove() }
         let pose = try imageData(width: 16)
-        try writeSavedPackXML(to: files.savedFile, pose: pose, nameBytes: 8)
-        #expect(try files.savedPack()?.name == "aaaaaaaa")
+        // An empty name leaves only the XML around it, so the name can fill the file to the cap exactly.
+        try writeSavedPackXML(to: files.savedFile, pose: pose, nameBytes: 0)
+        let overhead = try fileSize(of: files.savedFile)
+
+        try writeSavedPackXML(to: files.savedFile, pose: pose, nameBytes: PackLimit.storedBytes - overhead)
+        try #require(try fileSize(of: files.savedFile) == PackLimit.storedBytes)
+        #expect(try files.savedPack()?.name == String(repeating: "a", count: 80))
 
         // Only the name grows, and long names are trimmed on load, so without the cap this would still load.
-        try writeSavedPackXML(to: files.savedFile, pose: pose, nameBytes: PackLimit.storedBytes)
+        try writeSavedPackXML(to: files.savedFile, pose: pose, nameBytes: PackLimit.storedBytes - overhead + 1)
+        try #require(try fileSize(of: files.savedFile) == PackLimit.storedBytes + 1)
         #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
     }
 
@@ -967,6 +973,10 @@ private func setSize(of url: URL, to size: Int) throws {
     let handle = try FileHandle(forWritingTo: url)
     defer { try? handle.close() }
     try handle.truncate(atOffset: UInt64(size))
+}
+
+private func fileSize(of url: URL) throws -> Int {
+    try #require(FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int)
 }
 
 private func writeSavedPack(_ pack: SavedPackFixture, to url: URL) throws {
