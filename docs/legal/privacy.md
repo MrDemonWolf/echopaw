@@ -1,12 +1,12 @@
 # EchoPaw privacy notice draft
 
-Planning draft, 2026-11-18. The behavior below describes the release design. Verify the shipped app and site before approving a public notice.
+Planning draft, 2026-11-18, updated 2026-12-02. The behavior below describes the release design. Verify the shipped app and site before approving a public notice.
 
 ## On your Mac
 
 EchoPaw runs on your Mac. You can preview sample art and a sample reaction using local files. The proposed distribution has no EchoPaw account and no analytics SDK.
 
-The app uses the macOS Keychain for connected service credentials. Character files, app settings and configured budget counters stay in Application Support. Local diagnostic logs record reason codes, timing and provider status for troubleshooting. Logs and routine export exclude API keys, OAuth tokens, raw chat, microphone audio and rejected content. Clearly label any separate content review that retains text temporarily.
+The app uses the macOS Keychain for connected service credentials. Character files and configured budget counters stay in `~/Library/Application Support/com.mrdemonwolf.echopaw`, or `com.mrdemonwolf.echopaw.dev` for a Debug build. App settings stay in the app’s macOS preferences. Local diagnostic logs record reason codes, timing and provider status for troubleshooting. Logs and routine export exclude API keys, OAuth tokens, raw chat, microphone audio and rejected content. Clearly label any separate content review that retains text temporarily.
 
 Voice activity and wake phrase listening are optional and begin off. Activity detection uses the chosen mic locally and saves no recording. Local keyword tests use a short rolling buffer in memory. If a later release offers cloud transcription, it requires a separate consent choice describing exactly when mic segments leave the Mac, for which provider, and how to turn it off. It never silently substitutes for unavailable local recognition.
 
@@ -23,7 +23,7 @@ Viewer memories begin off, require viewer opt-in, and contain short approved sum
 | OBS and Stream Deck | OBS captures the chosen window and audio route when configured, and controls any broadcast or local recording. The optional Stream Deck connector exchanges narrow local commands and status signals. |
 | GitHub, site hosting and updates | Downloads and update checks make network requests to the applicable host. Network metadata may be processed by those providers. Confirm the final hosts, retention and whether the docs site sets any cookies before publishing this notice. |
 
-Data may remain at a connected provider under its own terms after deletion on your Mac. Disconnect a provider in EchoPaw and revoke access in the provider’s account settings. Clear data from Logs & Privacy or remove the app and its data using the [uninstall guide](../../apps/docs/src/content/docs/start/install.md#uninstall-and-remove-data). Ask the stream operator about data used or exposed on their stream and the provider about copies held by that provider.
+Data may remain at a connected provider under its own terms after deletion on your Mac. Disconnect a provider in EchoPaw and revoke access in the provider’s account settings. To clear data on your Mac, use **General → Reset EchoPaw…** for settings and saved credentials, and **Character > Remove imported character…** for imported art. Reset does not delete an imported character. To remove the app and its data folder, follow the [uninstall guide](../../apps/docs/src/content/docs/start/install.md#uninstall-and-remove-data). Ask the stream operator about data used or exposed on their stream and the provider about copies held by that provider.
 
 [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) · [Twitch Developer Agreement](https://legal.twitch.com/legal/developer-agreement/) · [ElevenLabs Privacy Policy](https://elevenlabs.io/privacy-policy) · [Service disclosures](third-party.md)
 

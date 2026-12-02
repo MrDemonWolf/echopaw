@@ -12,7 +12,7 @@ In **Character**, open the inspector and click **Choose…** beside **Idle** and
 2. Open **Character → Change character → Import folder…** and select that folder.
 3. Choose **Play sample line**. Both poses should keep the feet in place.
 
-EchoPaw saves one validated import in Application Support. Moving the original files is safe. A failed replacement leaves the previous import intact. **Change character → Use starter wolf** switches back to the bundled sample.
+EchoPaw saves one validated import in Application Support. Moving the original files is safe. A failed replacement leaves the previous import intact. **Change character → Use starter wolf** switches back to the bundled sample. **Character > Remove imported character…** deletes the saved import. See [uninstall and remove data](/start/install/#uninstall-and-remove-data) for where it lives.
 
 ## Add blinking
 
