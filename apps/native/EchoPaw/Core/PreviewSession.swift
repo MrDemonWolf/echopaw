@@ -64,9 +64,10 @@ final class PreviewSession {
         renderedPoses?.blinking != nil || renderedPoses?.talkingBlinking != nil
     }
 
+    /// Stays steady while the mascot talks. Without a talking blink frame, the talking
+    /// pose keeps its eyes open, just like auto-blink.
     var canPreviewBlink: Bool {
-        guard !isStopped, previewVisible || isCaptureVisible else { return false }
-        return isTalking ? renderedPoses?.talkingBlinking != nil : renderedPoses?.blinking != nil
+        hasBlinkFrames && !isStopped && (previewVisible || isCaptureVisible)
     }
 
     var usesChromaKey: Bool {
