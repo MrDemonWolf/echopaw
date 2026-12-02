@@ -15,6 +15,13 @@ import Observation
 final class PreviewSession {
     typealias BlinkScheduler = @MainActor (Duration, @escaping @MainActor () -> Void) -> Task<Void, Never>
 
+    /// New Idle and Speaking art, plus the saved art it would remove, in plain words.
+    struct ImageReplacement {
+        let idle: URL
+        let speaking: URL
+        let removals: [String]
+    }
+
     let audio: PreviewAudio
     private let capture = MascotWindow()
     private let preferences: UserDefaults
@@ -48,6 +55,14 @@ final class PreviewSession {
     /// Drives the one Remove imported character confirmation that the Change character
     /// menu and the Character menu share.
     var isConfirmingCharacterRemoval = false
+    /// Apply images waiting for the streamer to agree to remove art that no longer fits.
+    private(set) var pendingImageReplacement: ImageReplacement?
+    var isConfirmingImageReplacement: Bool {
+        get { pendingImageReplacement != nil }
+        set { if !newValue { pendingImageReplacement = nil } }
+    }
+    /// The starter wolf is showing and an imported character is saved to switch back to.
+    var canUseImportedCharacter: Bool { usesStarterWolf && hasSavedCharacter }
     private(set) var isStopped = false
     private(set) var isMuted = false
     private var talkOwnsMicrophone = false
@@ -216,8 +231,27 @@ final class PreviewSession {
         importCharacter { try CharacterPack.importFolder(result.get(), storageRoot: characterStorage) }
     }
 
-    func importCharacterImages(idle: URL, speaking: URL) {
-        importCharacter { try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: characterStorage) }
+    /// Replaces the Idle and Speaking art of the saved character. When some saved art no longer
+    /// fits, this asks first through `pendingImageReplacement`, and `approved` carries the answer.
+    func importCharacterImages(idle: URL, speaking: URL, removing approved: [String] = []) {
+        pendingImageReplacement = nil
+        let look = (outfit: outfitID, accessories: accessoryIDs, mirrored: isMirrored)
+        let pack: CharacterPack
+        do {
+            pack = try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: characterStorage,
+                                                  removing: approved)
+        } catch let removal as CharacterPack.RemovalNeedsConfirmation {
+            pendingImageReplacement = ImageReplacement(idle: idle, speaking: speaking, removals: removal.removals)
+            return
+        } catch {
+            importError = error.localizedDescription
+            return
+        }
+        show(pack, usesSample: false, event: "Applied character images")
+        // Keep the chosen outfit and accessories when they are still part of the character.
+        applyLook(outfit: pack.outfits.first { $0.id == look.outfit }?.id,
+                  accessories: look.accessories.intersection(pack.accessories.map(\.id)),
+                  mirrored: look.mirrored)
     }
 
     private func importCharacter(_ load: () throws -> CharacterPack) {
@@ -236,6 +270,24 @@ final class PreviewSession {
         } catch {
             importError = error.localizedDescription
         }
+    }
+
+    /// Switches from the starter wolf back to the saved imported character.
+    func useImportedCharacter() {
+        let pack: CharacterPack?
+        do {
+            pack = try CharacterPack.saved(storageRoot: characterStorage)
+        } catch {
+            importError = error.localizedDescription
+            savedCharacterFailedToLoad = usesStarterWolf
+            return
+        }
+        guard let pack else {
+            hasSavedCharacter = false
+            importError = "Your imported character is no longer on this Mac. Import it again from Change character."
+            return
+        }
+        show(pack, usesSample: false, event: "Selected imported character")
     }
 
     /// Asks for confirmation before Remove imported character deletes anything.

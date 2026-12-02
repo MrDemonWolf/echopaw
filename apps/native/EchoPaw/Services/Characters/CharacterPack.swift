@@ -53,6 +53,15 @@ struct CharacterPack {
     }
 
     static func saved(storageRoot: URL? = nil) throws -> Self? {
+        guard let stored = try savedStoredPack(storageRoot: storageRoot) else { return nil }
+        do {
+            return try Self(stored)
+        } catch {
+            throw PackError.savedUnavailable
+        }
+    }
+
+    private static func savedStoredPack(storageRoot: URL?) throws -> StoredPack? {
         let url = try storageFile(in: storageRoot)
         let file = open(url.path, fileFlags)
         if file < 0, errno == ENOENT { return nil }
@@ -61,8 +70,7 @@ struct CharacterPack {
 
         do {
             let data = try read(file, maximumBytes: maximumStoredBytes, name: url.lastPathComponent)
-            let stored = try PropertyListDecoder().decode(StoredPack.self, from: data)
-            return try Self(stored)
+            return try PropertyListDecoder().decode(StoredPack.self, from: data)
         } catch {
             throw PackError.savedUnavailable
         }
@@ -141,7 +149,12 @@ struct CharacterPack {
         return try save(stored, storageRoot: storageRoot)
     }
 
-    static func importImages(idle: URL, speaking: URL, storageRoot: URL? = nil) throws -> Self {
+    /// Replaces only the Idle and Speaking art of the saved imported character. Its name, blink
+    /// frames, outfits and accessories stay whenever they still fit the new images. Anything that
+    /// no longer fits is removed only when `approved` already names it. Otherwise this throws
+    /// `RemovalNeedsConfirmation` and leaves the saved character untouched.
+    static func importImages(idle: URL, speaking: URL, storageRoot: URL? = nil,
+                             removing approved: [String] = []) throws -> Self {
         func source(_ url: URL) throws -> Data {
             let hasScope = url.startAccessingSecurityScopedResource()
             defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
@@ -151,15 +164,82 @@ struct CharacterPack {
             return try read(file, maximumBytes: maximumPNGBytes, name: url.lastPathComponent)
         }
 
-        let stored = try StoredPack(
+        var stored = try StoredPack(
             name: idle.deletingPathExtension().lastPathComponent,
             idle: source(idle), talking: source(speaking), blinking: nil, talkingBlinking: nil
         )
-        return try save(stored, storageRoot: storageRoot)
+        var removals: [String] = []
+        // A saved pack that no longer opens is replaced, just like Import folder replaces it.
+        if let saved = try? savedStoredPack(storageRoot: storageRoot) {
+            removals = keepExtras(from: saved, in: &stored)
+        }
+        let pack: Self
+        do {
+            pack = try Self(stored)
+        } catch PackError.packTooLarge where stored.wardrobe?.props.isEmpty == false {
+            // Larger base art can use up the pixel budget, so the accessories have to go too.
+            let wardrobe = stored.wardrobe
+            removals += (wardrobe?.props ?? [:]).sorted { $0.key < $1.key }.map { id, prop in
+                "the \(displayName(prop.name, fallback: id)) accessory"
+            }
+            stored.wardrobe = wardrobe.map { .init(outfits: $0.outfits, props: [:], anchors: $0.anchors) }
+            pack = try Self(stored)
+        }
+        guard Set(removals).isSubset(of: approved) else { throw RemovalNeedsConfirmation(removals: removals) }
+        try write(stored, storageRoot: storageRoot)
+        return pack
+    }
+
+    /// Moves the saved name, blink frames, outfits and accessories onto new base art, and
+    /// returns what does not fit the new canvas in plain words.
+    private static func keepExtras(from saved: StoredPack, in stored: inout StoredPack) -> [String] {
+        guard let canvas = canvasSize(of: stored.idle) else { return [] }
+        func fits(_ data: Data) -> Bool { canvasSize(of: data) == canvas }
+
+        var removals: [String] = []
+        stored.name = saved.name
+        if let blinking = saved.blinking {
+            if fits(blinking) { stored.blinking = blinking } else { removals.append("the blink frame") }
+        }
+        if let talkingBlinking = saved.talkingBlinking {
+            if fits(talkingBlinking) {
+                stored.talkingBlinking = talkingBlinking
+            } else {
+                removals.append("the talking blink frame")
+            }
+        }
+        guard let wardrobe = saved.wardrobe else { return removals }
+        var outfits: [String: CharacterWardrobeAssets.Outfit] = [:]
+        for (id, outfit) in wardrobe.outfits.sorted(by: { $0.key < $1.key }) {
+            let poses = outfit.poses
+            let frames = [poses.idle, poses.talking] + [poses.blinking, poses.talkingBlinking].compactMap { $0 }
+            if frames.allSatisfy(fits) {
+                outfits[id] = outfit
+            } else {
+                removals.append("the \(displayName(outfit.name, fallback: id)) outfit")
+            }
+        }
+        // Accessories and anchors are placed relative to the canvas, so they fit any size.
+        stored.wardrobe = CharacterWardrobeAssets(outfits: outfits, props: wardrobe.props, anchors: wardrobe.anchors)
+        return removals
+    }
+
+    private static func canvasSize(of data: Data) -> CGSize? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        return CGSize(width: width, height: height)
     }
 
     private static func save(_ stored: StoredPack, storageRoot: URL?) throws -> Self {
         let pack = try Self(stored)
+        try write(stored, storageRoot: storageRoot)
+        return pack
+    }
+
+    private static func write(_ stored: StoredPack, storageRoot: URL?) throws {
         let url = try storageFile(in: storageRoot)
 
         do {
@@ -174,8 +254,6 @@ struct CharacterPack {
         } catch {
             throw PackError.saveFailed
         }
-
-        return pack
     }
 
     func image(isTalking: Bool, isBlinking: Bool) -> NSImage {
@@ -313,9 +391,18 @@ struct CharacterPack {
         var name: String
         let idle: Data
         let talking: Data
-        let blinking: Data?
-        let talkingBlinking: Data?
+        var blinking: Data?
+        var talkingBlinking: Data?
         var wardrobe: CharacterWardrobeAssets? = nil
+    }
+
+    /// Apply images would remove these parts of the saved character, so the streamer confirms first.
+    struct RemovalNeedsConfirmation: LocalizedError {
+        let removals: [String]
+
+        var errorDescription: String? {
+            "Confirm removing \(removals.formatted(.list(type: .and))) before applying these images."
+        }
     }
 }
 

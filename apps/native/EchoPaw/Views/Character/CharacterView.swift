@@ -33,6 +33,16 @@ struct CharacterView: View {
             session.importCharacter(result)
             clearDraftAfterImport()
         }
+        .confirmationDialog("Remove art that no longer fits?", isPresented: $session.isConfirmingImageReplacement,
+                            presenting: session.pendingImageReplacement) { pending in
+            Button("Apply and remove", role: .destructive) {
+                session.importCharacterImages(idle: pending.idle, speaking: pending.speaking, removing: pending.removals)
+                clearDraftAfterImport()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text("The new images do not fit everything in your saved character. EchoPaw will remove \(pending.removals.formatted(.list(type: .and))). Everything else stays.")
+        }
     }
 
     private var preview: some View {
@@ -76,7 +86,6 @@ struct CharacterView: View {
                         session.useSample()
                         clearDraftAfterImport()
                     }
-                    Divider()
                     ImportedCharacterMenuItems(session: session)
                 }
                 .fixedSize()
@@ -175,7 +184,8 @@ struct CharacterView: View {
     }
 
     private func clearDraftAfterImport() {
-        guard session.characterError == nil else { return }
+        // Keep the picks while an error shows or Apply images still needs an answer.
+        guard session.characterError == nil, session.pendingImageReplacement == nil else { return }
         idleImage = nil
         speakingImage = nil
     }

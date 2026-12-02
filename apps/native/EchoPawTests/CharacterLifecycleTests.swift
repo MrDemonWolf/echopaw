@@ -187,6 +187,161 @@ struct CharacterLifecycleTests {
         #expect(relaunched.hasSavedCharacter)
         #expect(!relaunched.savedCharacterFailedToLoad)
     }
+
+    @Test("Apply images keeps the name, blink frames, outfits and accessories that fit the canvas")
+    func applyImagesKeepsWhatFits() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Fixture Fox")
+        session.selectOutfit("cozy")
+        session.setAccessory("hat", enabled: true)
+        let red = CGColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1)
+        let idle = try workspace.writePNG("new/quiet.png", width: 16, fill: red)
+        let speaking = try workspace.writePNG("new/loud.png", width: 16, fill: red)
+
+        session.importCharacterImages(idle: idle, speaking: speaking)
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.characterError == nil)
+        let character = try #require(session.character)
+        #expect(character.name == "Fixture Fox")
+        #expect(character.blinking != nil)
+        #expect(character.talkingBlinking != nil)
+        #expect(character.outfits.map(\.id) == ["cozy"])
+        #expect(character.accessories.map(\.id) == ["hat"])
+        #expect(try hasVisiblePixels(character.idle))
+        #expect(session.outfitID == "cozy")
+        #expect(session.accessoryIDs == ["hat"])
+
+        let saved = try #require(try CharacterPack.saved(storageRoot: workspace.storage))
+        #expect(saved.name == "Fixture Fox")
+        #expect(saved.blinking != nil && saved.talkingBlinking != nil)
+        #expect(saved.outfits.map(\.name) == ["Cozy"])
+        #expect(saved.accessories.map(\.name) == ["Party hat"])
+        #expect(try hasVisiblePixels(saved.talking))
+    }
+
+    @Test("Apply images asks before removing art that no longer fits, and names each part")
+    func applyImagesConfirmsBeforeRemoving() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Fixture Fox")
+        let before = try Data(contentsOf: workspace.savedFile)
+        let idle = try workspace.writePNG("new/quiet.png", width: 24)
+        let speaking = try workspace.writePNG("new/loud.png", width: 24)
+
+        session.importCharacterImages(idle: idle, speaking: speaking)
+        let pending = try #require(session.pendingImageReplacement)
+        #expect(pending.removals == ["the blink frame", "the talking blink frame", "the Cozy outfit"])
+        #expect(session.isConfirmingImageReplacement)
+        #expect(session.characterError == nil)
+        #expect(session.character?.idle.size == NSSize(width: 16, height: 16))
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+
+        session.isConfirmingImageReplacement = false
+        #expect(session.pendingImageReplacement == nil)
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+
+        session.importCharacterImages(idle: pending.idle, speaking: pending.speaking, removing: pending.removals)
+        #expect(session.pendingImageReplacement == nil)
+        let character = try #require(session.character)
+        #expect(character.name == "Fixture Fox")
+        #expect(character.idle.size == NSSize(width: 24, height: 24))
+        #expect(character.blinking == nil && character.talkingBlinking == nil)
+        #expect(character.outfits.isEmpty)
+        #expect(character.accessories.map(\.id) == ["hat"])
+        #expect(session.recentActivity.first == "Applied character images")
+    }
+
+    @Test("Replacing images without an answer never touches the saved character")
+    func replacingImagesFailsClosed() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        _ = try CharacterPack.importFolder(workspace.source, storageRoot: workspace.storage)
+        let before = try Data(contentsOf: workspace.savedFile)
+        let idle = try workspace.writePNG("new/quiet.png", width: 24)
+        let speaking = try workspace.writePNG("new/loud.png", width: 24)
+
+        let removal = #expect(throws: CharacterPack.RemovalNeedsConfirmation.self) {
+            try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: workspace.storage,
+                                           removing: ["the blink frame"])
+        }
+        #expect(removal?.removals.count == 3)
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+    }
+
+    @Test("Larger art that uses up the pixel budget asks before dropping accessories")
+    func pixelBudgetAsksBeforeDroppingAccessories() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writePNG("idle.png", width: 16)
+        try workspace.writePNG("talking.png", width: 16)
+        for name in ["one", "two", "three"] {
+            try workspace.writePNG("art/\(name).png", width: 2_048)
+        }
+        try workspace.writeManifest("""
+        {"version": 1, "props": {
+          "one": {"image": "art/one.png"}, "two": {"image": "art/two.png"}, "three": {"image": "art/three.png"}
+        }}
+        """)
+        _ = try CharacterPack.importFolder(workspace.source, storageRoot: workspace.storage)
+        let idle = try workspace.writePNG("new/quiet.png", width: 2_048)
+        let speaking = try workspace.writePNG("new/loud.png", width: 2_048)
+
+        let removal = #expect(throws: CharacterPack.RemovalNeedsConfirmation.self) {
+            try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: workspace.storage)
+        }
+        let removals = try #require(removal?.removals)
+        #expect(removals == ["the one accessory", "the three accessory", "the two accessory"])
+        let pack = try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: workspace.storage,
+                                                  removing: removals)
+        #expect(pack.accessories.isEmpty)
+        #expect(pack.idle.size == NSSize(width: 2_048, height: 2_048))
+    }
+
+    @Test("Use imported character switches back from the starter wolf")
+    func useImportedCharacterSwitchesBack() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        #expect(session.usesStarterWolf)
+        #expect(!session.canUseImportedCharacter)
+        session.importCharacter(.success(workspace.source))
+        #expect(!session.canUseImportedCharacter)
+        session.useSample()
+        #expect(session.canUseImportedCharacter)
+
+        session.useImportedCharacter()
+        #expect(session.character?.name == "Fixture Fox")
+        #expect(session.character?.outfits.map(\.id) == ["cozy"])
+        #expect(!session.usesStarterWolf)
+        #expect(!session.canUseImportedCharacter)
+        #expect(!workspace.preferences.bool(forKey: "useSampleCharacter"))
+        #expect(session.recentActivity.first == "Selected imported character")
+    }
+
+    @Test("Use imported character reports a saved pack that will not open")
+    func useImportedCharacterReportsAFailure() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try FileManager.default.createDirectory(at: workspace.storage, withIntermediateDirectories: true)
+        try Data("not a character".utf8).write(to: workspace.savedFile)
+        workspace.preferences.set(true, forKey: "useSampleCharacter")
+        let session = workspace.session()
+        try #require(session.canUseImportedCharacter && !session.savedCharacterFailedToLoad)
+
+        session.useImportedCharacter()
+        #expect(session.character?.name == "Blue wolf")
+        #expect(session.savedCharacterFailedToLoad)
+        #expect(session.characterError == PackError.savedUnavailable.errorDescription)
+    }
 }
 
 /// Holds no credentials, so Reset can run without touching the Keychain.
@@ -240,10 +395,40 @@ private struct Workspace {
         return url
     }
 
+    func writeManifest(_ json: String) throws {
+        try Data(json.utf8).write(to: source.appending(path: "manifest.json"))
+    }
+
+    /// Writes a 16 px pack with both blink frames, a Cozy outfit and a Party hat accessory.
+    func writeFoxPack() throws {
+        for name in ["idle", "talking", "blinking", "talking-blinking", "art/cozy-idle", "art/cozy-talking"] {
+            try writePNG(name + ".png", width: 16)
+        }
+        try writePNG("art/hat.png", width: 4)
+        try writeManifest("""
+        {"version": 1, "name": "Fixture Fox", "anchors": {"head": {"x": 0.5, "y": 0.2}},
+         "outfits": {"cozy": {"name": "Cozy", "idle": "art/cozy-idle.png", "talking": "art/cozy-talking.png"}},
+         "props": {"hat": {"name": "Party hat", "image": "art/hat.png", "anchor": "head"}}}
+        """)
+    }
+
     func remove() {
         try? FileManager.default.removeItem(at: root)
         preferences.removePersistentDomain(forName: suite)
     }
+}
+
+/// True when any pixel is not fully transparent, so a test can tell filled art from blank art.
+@MainActor
+private func hasVisiblePixels(_ image: NSImage) throws -> Bool {
+    let art = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+    let context = try #require(CGContext(
+        data: nil, width: art.width, height: art.height, bitsPerComponent: 8, bytesPerRow: art.width * 4,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    context.draw(art, in: CGRect(x: 0, y: 0, width: art.width, height: art.height))
+    let pixels = try #require(context.data).bindMemory(to: UInt8.self, capacity: art.width * art.height * 4)
+    return stride(from: 3, to: art.width * art.height * 4, by: 4).contains { pixels[$0] > 0 }
 }
 
 /// Records blink alarms so a test decides when each one fires.

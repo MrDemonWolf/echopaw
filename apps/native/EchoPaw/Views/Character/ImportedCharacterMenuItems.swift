@@ -14,6 +14,9 @@ struct ImportedCharacterMenuItems: View {
     let session: PreviewSession
 
     var body: some View {
+        Button("Use imported character", systemImage: "photo.artframe", action: session.useImportedCharacter)
+            .disabled(!session.canUseImportedCharacter)
+        Divider()
         Button("Remove imported character…", systemImage: "trash", role: .destructive) {
             session.requestImportedCharacterRemoval()
             // The confirmation lives in the main window, so bring it forward when the menu bar asks.
