@@ -428,7 +428,7 @@ struct CharacterPack {
     }
 }
 
-enum PackError: LocalizedError {
+enum PackError: LocalizedError, Equatable {
     case sampleUnavailable
     case savedUnavailable
     case folderUnavailable

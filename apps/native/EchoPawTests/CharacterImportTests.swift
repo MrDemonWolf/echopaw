@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import Darwin
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
@@ -72,7 +73,7 @@ struct CharacterImportTests {
         _ = try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
 
         try makePNG(width: 24, at: speaking)
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.canvasMismatch("talking.png")) {
             try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
         }
         try FileManager.default.removeItem(at: files.source)
@@ -91,7 +92,7 @@ struct CharacterImportTests {
         _ = try CharacterPack.importFolder(files.source, storageRoot: files.storage)
 
         try makePNG(width: 24, at: blink)
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.canvasMismatch("blinking.png")) {
             try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         }
         let saved = try #require(try CharacterPack.saved(storageRoot: files.storage))
@@ -108,16 +109,16 @@ struct CharacterImportTests {
         _ = try CharacterPack.importFolder(files.source, storageRoot: files.storage)
 
         try makePNG(width: 24, at: files.talking)
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.canvasMismatch("talking.png")) {
             try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         }
         try Data("Malformed content".utf8).write(to: files.talking)
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.invalidPNG("talking.png")) {
             try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         }
         let validBytes = try Data(contentsOf: files.idle)
         try validBytes.prefix(validBytes.count / 2).write(to: files.talking)
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.invalidPNG("talking.png")) {
             try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         }
 
@@ -133,12 +134,14 @@ struct CharacterImportTests {
         try makePNG(width: 16, at: outside)
         try FileManager.default.createSymbolicLink(at: files.talking, withDestinationURL: outside)
 
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.sourceUnavailable("talking.png")) {
             try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         }
+        // Both poses share one oversized canvas, so the 2048 px limit is the only reason to reject them.
         try FileManager.default.removeItem(at: files.talking)
+        try makePNG(width: 2_049, at: files.idle)
         try makePNG(width: 2_049, at: files.talking)
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.canvasTooLarge("idle.png")) {
             try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         }
         #expect(try CharacterPack.saved(storageRoot: files.storage) == nil)
@@ -152,7 +155,7 @@ struct CharacterImportTests {
         let animated = try #require(CGImageSourceCreateWithURL(files.talking as CFURL, nil))
         try #require(CGImageSourceGetCount(animated) == 2)
 
-        #expect(throws: (any Error).self) {
+        #expect(throws: PackError.invalidPNG("talking.png")) {
             try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         }
     }
@@ -235,18 +238,22 @@ struct CharacterImportTests {
         _ = try CharacterPack.importFolder(files.source, storageRoot: files.storage)
         let outside = files.root.appending(path: "overlay.png")
         try makePNG(width: 4, height: 4, at: outside)
+        // A reader that skipped the path check would open art/overlay.png, so a valid decoy waits there.
+        let art = files.source.appending(path: "art")
+        try FileManager.default.createDirectory(at: art, withIntermediateDirectories: false)
+        try makePNG(width: 4, height: 4, at: art.appending(path: "overlay.png"))
         try FileManager.default.createSymbolicLink(at: files.source.appending(path: "linked.png"), withDestinationURL: outside)
         let manifest = files.source.appending(path: "manifest.json")
-        for path in ["../overlay.png", "linked.png"] {
+        for (path, error) in [("../overlay.png", PackError.invalidPath), ("linked.png", .sourceUnavailable("linked.png"))] {
             try Data(#"{"version":1,"props":{"headset":{"image":"\#(path)"}}}"#.utf8).write(to: manifest)
-            #expect(throws: PackError.self) { try CharacterPack.importFolder(files.source, storageRoot: files.storage) }
+            #expect(throws: error) { try CharacterPack.importFolder(files.source, storageRoot: files.storage) }
         }
         try Data(#"""
         {"version":1,"anchors":{"head":{"x":0.5,"y":0.5}},"outfits":{"coat":{
           "idle":"idle.png","talking":"talking.png","anchors":{"haed":{"x":0.6,"y":0.5}}
         }}}
         """#.utf8).write(to: manifest)
-        #expect(throws: PackError.self) { try CharacterPack.importFolder(files.source, storageRoot: files.storage) }
+        #expect(throws: PackError.invalidWardrobe) { try CharacterPack.importFolder(files.source, storageRoot: files.storage) }
         let saved = try #require(try CharacterPack.saved(storageRoot: files.storage))
         #expect(saved.accessories.isEmpty)
     }
@@ -272,44 +279,719 @@ struct CharacterImportTests {
         let image = try #require(session.image?.cgImage(forProposedRect: nil, context: nil, hints: nil))
         return try #require(NSBitmapImageRep(cgImage: image).colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
     }
+}
 
-    private func makePNG(width: Int, height: Int = 16, at url: URL, frameCount: Int = 1, fill: CGColor? = nil) throws {
-        let context = try #require(CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        if let fill {
-            context.setFillColor(fill)
-            context.fill(CGRect(x: 1, y: 1, width: 2, height: 2))
-        }
-        let image = try #require(context.makeImage())
-        let output = try #require(CGImageDestinationCreateWithURL(
-            url as CFURL, UTType.png.identifier as CFString, frameCount, nil
-        ))
-        for _ in 0..<frameCount {
-            CGImageDestinationAddImage(output, image, nil)
-        }
-        try #require(CGImageDestinationFinalize(output))
+/// PackGuard checks every limit on its boundary with generated packs, and each hostile fixture
+/// is built so the guard under test is the only thing that can reject it.
+@MainActor
+@Suite("PackGuard limits and hostile packs", .timeLimit(.minutes(1)))
+struct PackGuardTests {
+    // MARK: Byte caps
+
+    @Test("Each source file can use exactly 16 MiB, and one more byte is rejected",
+          arguments: ["idle.png", "talking.png", "blinking.png", "talking-blinking.png", "art/glasses.png"])
+    func perFileByteCap(path: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        let file = files.file(path)
+
+        // Zeros after IEND still decode, so the padded PNG is valid and only the cap is under test.
+        try setSize(of: file, to: PackLimit.fileBytes)
+        #expect(try files.importPack().accessories.map(\.id) == ["glasses"])
+        try setSize(of: file, to: PackLimit.fileBytes + 1)
+        #expect(throws: PackError.fileTooLarge(path)) { try files.importPack() }
     }
 
-    private struct Folders {
-        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        var source: URL { root.appending(path: "Character") }
-        var storage: URL { root.appending(path: "Storage") }
-        var idle: URL { source.appending(path: "idle.png") }
-        var talking: URL { source.appending(path: "talking.png") }
+    @Test("Single image import uses the same 16 MiB cap")
+    func singleImageByteCap() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let idle = files.file("quiet-wolf.png")
+        let speaking = files.file("speaking-wolf.png")
+        try makePNG(width: 16, at: idle)
+        try makePNG(width: 16, at: speaking)
 
-        init() throws {
-            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
-        }
-
-        func remove() {
-            try? FileManager.default.removeItem(at: root)
+        try setSize(of: speaking, to: PackLimit.fileBytes)
+        _ = try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
+        try setSize(of: speaking, to: PackLimit.fileBytes + 1)
+        #expect(throws: PackError.fileTooLarge("speaking-wolf.png")) {
+            try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
         }
     }
+
+    @Test("The manifest can use exactly 64 KiB, and one more byte is rejected")
+    func manifestByteCap() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        let json = Data(#"{"version":1,"name":"Padded wolf"}"#.utf8)
+
+        // Trailing spaces keep the JSON valid while it grows to the cap.
+        try (json + Data(repeating: 0x20, count: PackLimit.manifestBytes - json.count)).write(to: files.manifest)
+        #expect(try files.importPack().name == "Padded wolf")
+        try (json + Data(repeating: 0x20, count: PackLimit.manifestBytes + 1 - json.count)).write(to: files.manifest)
+        #expect(throws: PackError.fileTooLarge("manifest.json")) { try files.importPack() }
+    }
+
+    @Test("A pack can read exactly 80 MiB of source files, and one more byte is rejected")
+    func packByteBudget() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        // Sparse placeholders cost almost nothing on disk. The budget is spent while reading, before decoding.
+        for name in ["idle.png", "talking.png", "blinking.png", "talking-blinking.png"] {
+            try setSize(of: files.file(name), to: PackLimit.fileBytes)
+        }
+        try FileManager.default.createDirectory(at: files.file("art"), withIntermediateDirectories: false)
+        try files.writeManifest(["version": 1, "outfits": ["wide": ["idle": "art/wide-idle.png", "talking": "art/wide-talking.png"]]])
+        let manifestBytes = try Data(contentsOf: files.manifest).count
+        let left = PackLimit.packBytes - 4 * PackLimit.fileBytes - manifestBytes
+        try setSize(of: files.file("art/wide-idle.png"), to: left - 1)
+        try setSize(of: files.file("art/wide-talking.png"), to: 1)
+
+        // At exactly 80 MiB the budget holds, so decoding the placeholder idle.png is the first failure.
+        #expect(throws: PackError.invalidPNG("idle.png")) { try files.importPack() }
+        try setSize(of: files.file("art/wide-talking.png"), to: 2)
+        #expect(throws: PackError.packTooLarge) { try files.importPack() }
+    }
+
+    @Test("Repeated references spend the byte budget every time they are read")
+    func repeatedReferencesSpendTheByteBudget() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try setSize(of: files.idle, to: PackLimit.fileBytes)
+        try setSize(of: files.talking, to: PackLimit.fileBytes)
+        let reuse = ["idle": "idle.png", "talking": "talking.png"]
+        try files.writeManifest(["version": 1, "outfits": ["one": reuse, "two": reuse]])
+
+        // Only 32 MiB sits on disk, but the outfits read it again and push the total past 80 MiB.
+        // Counting each file once would pass the budget and fail on the placeholder idle.png instead.
+        #expect(throws: PackError.packTooLarge) { try files.importPack() }
+    }
+
+    // MARK: Pixel limits
+
+    @Test("A pack can decode exactly 16 Mi pixels, repeats included, and one more pixel is rejected")
+    func pixelBudget() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: PackLimit.side, height: PackLimit.side, at: files.idle)
+        try FileManager.default.copyItem(at: files.idle, to: files.talking)
+        try FileManager.default.createDirectory(at: files.file("art"), withIntermediateDirectories: false)
+        try makePNG(width: 1, height: 1, at: files.file("art/dot.png"))
+
+        // The base poses plus one outfit that reuses them: four 2048 px decodes, 16 Mi pixels in all.
+        let twin = ["twin": ["idle": "idle.png", "talking": "talking.png"]]
+        try files.writeManifest(["version": 1, "outfits": twin])
+        #expect(try files.importPack().outfits.map(\.id) == ["twin"])
+        try files.writeManifest(["version": 1, "outfits": twin, "props": ["dot": ["image": "art/dot.png"]]])
+        #expect(throws: PackError.packTooLarge) { try files.importPack() }
+    }
+
+    @Test("Poses over 2048 px on either side are rejected", arguments: [(2_049, 16), (16, 2_049)])
+    func oversizedPoses(width: Int, height: Int) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        // Idle and talking share one canvas, so the 2048 px limit is the only reason to reject them.
+        try makePNG(width: width, height: height, at: files.idle)
+        try FileManager.default.copyItem(at: files.idle, to: files.talking)
+        #expect(throws: PackError.canvasTooLarge("idle.png")) { try files.importPack() }
+    }
+
+    @Test("Poses at exactly 2048 px import", arguments: [(2_048, 16), (16, 2_048)])
+    func posesAtTheSideLimit(width: Int, height: Int) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: width, height: height, at: files.idle)
+        try FileManager.default.copyItem(at: files.idle, to: files.talking)
+        #expect(try files.importPack().idle.size == NSSize(width: width, height: height))
+    }
+
+    @Test("Props have the same 2048 px limit, even though they skip the canvas check")
+    func propSideLimit() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        let glasses = files.file("art/glasses.png")
+
+        try makePNG(width: PackLimit.side, height: 1, at: glasses)
+        #expect(try files.importPack().accessories.first?.image.width == PackLimit.side)
+        try makePNG(width: PackLimit.side + 1, height: 1, at: glasses)
+        #expect(throws: PackError.canvasTooLarge("Glasses")) { try files.importPack() }
+    }
+
+    // MARK: Manifest
+
+    @Test("Manifest versions other than 1 are rejected", arguments: [0, 2, -1, Int.max])
+    func unsupportedVersions(version: Int) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try files.writeManifest(["version": version])
+        #expect(throws: PackError.unsupportedManifest) { try files.importPack() }
+    }
+
+    @Test("Manifests that do not decode are rejected", arguments: [
+        "not json", "[]", "{}", #"{"version":"1"}"#, #"{"version":1.5}"#, #"{"version":null}"#,
+        #"{"version":1,"outfits":[]}"#, #"{"version":1,"props":{"glasses":{"image":4}}}"#,
+        #"{"version":1,"anchors":{"eyes":{"x":"left","y":0.5}}}"#,
+    ])
+    func undecodableManifests(json: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try Data(json.utf8).write(to: files.manifest)
+        #expect(throws: PackError.invalidWardrobe) { try files.importPack() }
+    }
+
+    @Test("Unknown manifest fields are inert")
+    func unknownManifestFieldsAreInert() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        var manifest = glassesManifest()
+        manifest["canvas"] = ["width": 16, "height": 16]
+        manifest["attribution"] = "Artwork by Example Artist"
+        manifest["expressions"] = ["attentive": ["idle": "art/attentive.png"]]
+        try files.writeManifest(manifest)
+        #expect(try files.importPack().accessories.map(\.id) == ["glasses"])
+    }
+
+    @Test("Outfit, prop and anchor lists accept their limit and reject one more before reading art",
+          arguments: WardrobeList.allCases)
+    func wardrobeListLimits(list: WardrobeList) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+
+        try files.writeManifest(list.manifest(ids: list.ids(count: list.limit)))
+        let pack = try files.importPack()
+        switch list {
+        case .outfits: #expect(pack.outfits.count == list.limit)
+        case .props: #expect(pack.accessories.count == list.limit)
+        case .anchors: break // Anchors stay private to the pack, so a clean import is the check.
+        }
+        try files.writeManifest(list.manifest(ids: list.ids(count: list.limit + 1), readable: false))
+        #expect(throws: PackError.invalidWardrobe) { try files.importPack() }
+    }
+
+    @Test("Outfit, prop and anchor IDs must be short lowercase slugs",
+          arguments: WardrobeList.allCases, malformedIDs)
+    func malformedWardrobeIDs(list: WardrobeList, id: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try files.writeManifest(list.manifest(ids: [id], readable: false))
+        #expect(throws: PackError.invalidWardrobe) { try files.importPack() }
+    }
+
+    @Test("IDs of up to 48 lowercase letters, digits, dashes and underscores import",
+          arguments: WardrobeList.allCases, [String(repeating: "a", count: 48), "night-coat_2"])
+    func wellFormedWardrobeIDs(list: WardrobeList, id: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try files.writeManifest(list.manifest(ids: [id]))
+        _ = try files.importPack()
+    }
+
+    @Test("Anchors outside 0 to 1 are rejected before reading art",
+          arguments: [(-0.01, 0.5), (1.01, 0.5), (0.5, -0.01), (0.5, 1.01)])
+    func anchorsOffTheCanvas(x: Double, y: Double) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try files.writeManifest([
+            "version": 1,
+            "anchors": ["eyes": ["x": x, "y": y]],
+            "props": ["probe": ["image": "art/missing.png"]],
+        ])
+        #expect(throws: PackError.invalidWardrobe) { try files.importPack() }
+    }
+
+    @Test("Anchors on the canvas edges import", arguments: [(0.0, 0.0), (1.0, 1.0)])
+    func anchorsOnTheEdges(x: Double, y: Double) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try files.writeManifest(glassesManifest(["anchor": "eyes"], anchors: ["eyes": ["x": x, "y": y]]))
+        #expect(try files.importPack().accessories.first?.anchor == "eyes")
+    }
+
+    @Test("Prop scale outside 0.05 to 4 or rotation outside ±360° is rejected before reading art",
+          arguments: [(0.04, 0.0), (4.01, 0.0), (0.0, 0.0), (-1.0, 0.0), (1.0, -360.01), (1.0, 360.01), (1.0, 720.0)])
+    func propTransformsOutOfRange(scale: Double, rotation: Double) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try files.writeManifest(glassesManifest(["image": "art/missing.png", "scale": scale, "rotationDegrees": rotation]))
+        #expect(throws: PackError.invalidWardrobe) { try files.importPack() }
+    }
+
+    @Test("Prop scale and rotation at the range edges import", arguments: [(0.05, -360.0), (4.0, 360.0)])
+    func propTransformsOnTheEdges(scale: Double, rotation: Double) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try files.writeManifest(glassesManifest(["scale": scale, "rotationDegrees": rotation]))
+        let glasses = try #require(try files.importPack().accessories.first)
+        #expect(glasses.scale == scale)
+        #expect(glasses.rotationDegrees == rotation)
+    }
+
+    @Test("Props and outfits cannot use anchors the manifest never declared", arguments: [
+        #"{"version":1,"props":{"glasses":{"image":"art/missing.png","anchor":"nose"}}}"#,
+        #"{"version":1,"anchors":{"eyes":{"x":0.5,"y":0.5}},"outfits":{"coat":{"idle":"art/missing.png","talking":"art/missing.png","anchors":{"nose":{"x":0.5,"y":0.5}}}}}"#,
+    ])
+    func undeclaredAnchors(json: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try Data(json.utf8).write(to: files.manifest)
+        #expect(throws: PackError.invalidWardrobe) { try files.importPack() }
+    }
+
+    @Test("Pack names drop control characters and stop at 80 characters", arguments: [
+        ("\u{7}Wolf\n" + String(repeating: "a", count: 100), "Wolf" + String(repeating: "a", count: 76)),
+        ("\u{1}\u{2}", "Imported character"),
+        ("   ", "Imported character"),
+    ])
+    func packNames(name: String, expected: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        try files.writeManifest(["version": 1, "name": name])
+        #expect(try files.importPack().name == expected)
+    }
+
+    // MARK: Paths and file types
+
+    @Test("Unsafe art paths are rejected, even with a decoy where a careless reader would look",
+          arguments: unsafeArtPaths)
+    func unsafeArtPathsAreRejected(path: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        let name = try #require(parts.last.map(String.init))
+        try makePNG(width: 4, height: 4, at: (parts.count == 1 ? files.source : files.file("art")).appending(path: name))
+        try makePNG(width: 4, height: 4, at: files.root.appending(path: "overlay.png"))
+        try files.writeManifest(["version": 1, "props": ["overlay": ["image": path]]])
+        #expect(throws: PackError.invalidPath) { try files.importPack() }
+    }
+
+    @Test("Plain PNG names at the pack root or directly in art import", arguments: safeArtPaths)
+    func safeArtPathsImport(path: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try makePNG(width: 4, height: 4, at: files.file(path))
+        try files.writeManifest(["version": 1, "props": ["overlay": ["image": path]]])
+        #expect(try files.importPack().accessories.map(\.id) == ["overlay"])
+    }
+
+    @Test("Symlinks, FIFOs, folders and empty files are never read as pack files",
+          arguments: HostileEntry.allCases, ["talking.png", "manifest.json", "art/glasses.png"])
+    func nonRegularPackEntries(entry: HostileEntry, path: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try entry.replace(files.file(path), outside: files.root.appending(path: "outside"))
+        #expect(throws: PackError.sourceUnavailable(path)) { try files.importPack() }
+        #expect(try files.savedPack() == nil)
+    }
+
+    @Test("An art folder that is a symlink, FIFO or file is never opened",
+          arguments: [HostileEntry.symlink, .fifo, .emptyFile])
+    func hostileArtFolder(entry: HostileEntry) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        // The symlink points at the real art folder, moved outside the pack, so only no-follow stops it.
+        try entry.replace(files.file("art"), outside: files.root.appending(path: "outside-art"))
+        #expect(throws: PackError.sourceUnavailable("art/glasses.png")) { try files.importPack() }
+    }
+
+    @Test("Single image import never reads symlinks, FIFOs, folders or empty files", arguments: HostileEntry.allCases)
+    func nonRegularSingleImages(entry: HostileEntry) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let idle = files.file("quiet-wolf.png")
+        let speaking = files.file("speaking-wolf.png")
+        try makePNG(width: 16, at: idle)
+        try makePNG(width: 16, at: speaking)
+        try entry.replace(speaking, outside: files.root.appending(path: "outside.png"))
+        #expect(throws: PackError.sourceUnavailable("speaking-wolf.png")) {
+            try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
+        }
+    }
+
+    @Test("The chosen pack must be a real folder", arguments: FolderEntry.allCases)
+    func chosenFolderMustBeReal(entry: FolderEntry) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        let chosen = files.root.appending(path: "Chosen")
+        switch entry {
+        case .symlink: try FileManager.default.createSymbolicLink(at: chosen, withDestinationURL: files.source)
+        case .file: try Data("not a folder".utf8).write(to: chosen)
+        case .missing: break
+        }
+        #expect(throws: PackError.folderUnavailable) {
+            try CharacterPack.importFolder(chosen, storageRoot: files.storage)
+        }
+    }
+
+    @Test("Missing required or referenced art names the file", arguments: ["idle.png", "talking.png", "art/glasses.png"])
+    func missingArt(path: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try FileManager.default.removeItem(at: files.file(path))
+        #expect(throws: PackError.sourceUnavailable(path)) { try files.importPack() }
+    }
+
+    @Test("Other image formats are rejected, even with a .png name",
+          arguments: ["public.jpeg", "com.compuserve.gif", "public.tiff", "com.microsoft.bmp"])
+    func otherImageFormats(type: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try imageData(width: 16, type: type).write(to: files.talking)
+        #expect(throws: PackError.invalidPNG("talking.png")) { try files.importPack() }
+    }
+
+    @Test("Every pose must match the idle canvas height as well as its width",
+          arguments: ["talking.png", "blinking.png", "talking-blinking.png"])
+    func posesOneRowTaller(path: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try makePNG(width: 16, height: 17, at: files.file(path))
+        #expect(throws: PackError.canvasMismatch(path)) { try files.importPack() }
+    }
+
+    @Test("Outfit poses must match the base canvas")
+    func outfitCanvasMismatch() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try files.writeCompletePack()
+        try makePNG(width: 16, at: files.file("art/coat-idle.png"))
+        try makePNG(width: 16, height: 17, at: files.file("art/coat-talk.png"))
+        try files.writeManifest(["version": 1, "outfits": ["coat": [
+            "name": "Coat", "idle": "art/coat-idle.png", "talking": "art/coat-talk.png",
+        ]]])
+        #expect(throws: PackError.canvasMismatch("Coat talking")) { try files.importPack() }
+    }
+
+    // MARK: Saved pack
+
+    @Test("A save that cannot finish keeps the previous pack and leaves no partial file")
+    func failedSaveKeepsThePreviousPack() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        _ = try files.importPack()
+        try files.writeManifest(["version": 1, "name": "Replacement"])
+        let fileManager = FileManager.default
+        try fileManager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: files.storage.path)
+        defer { try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: files.storage.path) }
+
+        #expect(throws: PackError.saveFailed) { try files.importPack() }
+        #expect(try fileManager.contentsOfDirectory(atPath: files.storage.path) == ["character.plist"])
+        #expect(try files.savedPack()?.name == "Character")
+    }
+
+    @Test("A saved pack cut off halfway, or replaced with junk, fails closed", arguments: [true, false])
+    func damagedSavedPack(truncated: Bool) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        _ = try files.importPack()
+        let data = try Data(contentsOf: files.savedFile)
+        try (truncated ? data.prefix(data.count / 2) : Data("invalid pack".utf8)).write(to: files.savedFile)
+        #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
+    }
+
+    @Test("A saved pack that is a symlink, FIFO, folder or empty file fails closed", arguments: HostileEntry.allCases)
+    func nonRegularSavedPack(entry: HostileEntry) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        _ = try files.importPack()
+        try entry.replace(files.savedFile, outside: files.root.appending(path: "outside.plist"))
+        #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
+    }
+
+    @Test("A saved pack over 80 MiB plus two manifests is never read")
+    func savedPackByteCap() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let pose = try imageData(width: 16)
+        try writeSavedPackXML(to: files.savedFile, pose: pose, nameBytes: 8)
+        #expect(try files.savedPack()?.name == "aaaaaaaa")
+
+        // Only the name grows, and long names are trimmed on load, so without the cap this would still load.
+        try writeSavedPackXML(to: files.savedFile, pose: pose, nameBytes: PackLimit.storedBytes)
+        #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
+    }
+
+    @Test("An untampered saved wardrobe loads")
+    func untamperedSavedWardrobe() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try writeSavedPack(savedWardrobe(nil), to: files.savedFile)
+        let pack = try #require(try files.savedPack())
+        #expect(pack.outfits.map(\.id) == ["coat"])
+        #expect(pack.accessories.map(\.id) == ["glasses"])
+    }
+
+    @Test("A tampered saved wardrobe is checked again and fails closed", arguments: SavedWardrobeTamper.allCases)
+    func tamperedSavedWardrobe(tamper: SavedWardrobeTamper) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try writeSavedPack(savedWardrobe(tamper), to: files.savedFile)
+        #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
+    }
+
+    private func glassesManifest(_ prop: [String: Any] = [:], anchors: [String: Any] = [:]) -> [String: Any] {
+        let glasses: [String: Any] = ["name": "Glasses", "image": "art/glasses.png"]
+        return ["version": 1, "anchors": anchors, "props": ["glasses": glasses.merging(prop) { $1 }]]
+    }
+
+    /// A saved pack with one outfit, one prop and one anchor, with at most one field made hostile.
+    private func savedWardrobe(_ tamper: SavedWardrobeTamper?) throws -> SavedPackFixture {
+        typealias Outfit = CharacterWardrobeAssets.Outfit
+        typealias Accessory = CharacterWardrobeAssets.Accessory
+        let pose = try imageData(width: 16)
+        let poses = CharacterPoseAssets(idle: pose, talking: pose, blinking: nil, talkingBlinking: nil)
+        let lens = try imageData(width: 4, height: 4)
+        func glasses(image: Data? = nil, anchor: String = "eyes", scale: Double = 1, rotation: Double = 0) -> Accessory {
+            Accessory(name: "Glasses", image: image ?? lens, anchor: anchor, scale: scale, rotationDegrees: rotation)
+        }
+        var outfits = ["coat": Outfit(name: "Coat", poses: poses, anchors: ["eyes": CharacterAnchor(x: 0.6, y: 0.4)])]
+        var props = ["glasses": glasses()]
+        var anchors = ["eyes": CharacterAnchor(x: 0.5, y: 0.4)]
+
+        switch tamper {
+        case nil: break
+        case .nineOutfits: for index in 1...8 { outfits["coat\(index)"] = outfits["coat"] }
+        case .nineProps: for index in 1...8 { props["glasses\(index)"] = glasses() }
+        case .seventeenAnchors: for index in 1...16 { anchors["eyes\(index)"] = .center }
+        case .outfitIDNotASlug: outfits["Coat"] = outfits.removeValue(forKey: "coat")
+        case .propIDNotASlug: props["Glasses"] = props.removeValue(forKey: "glasses")
+        case .anchorOffCanvas: anchors["eyes"] = CharacterAnchor(x: 1.5, y: 0.4)
+        case .anchorNaN: anchors["eyes"] = CharacterAnchor(x: .nan, y: 0.4)
+        case .undeclaredOutfitAnchor: outfits["coat"] = Outfit(name: "Coat", poses: poses, anchors: ["nose": .center])
+        case .undeclaredPropAnchor: props["glasses"] = glasses(anchor: "nose")
+        case .scaleTooSmall: props["glasses"] = glasses(scale: 0.01)
+        case .scaleNaN: props["glasses"] = glasses(scale: .nan)
+        case .rotationTooFar: props["glasses"] = glasses(rotation: 400)
+        case .rotationInfinite: props["glasses"] = glasses(rotation: .infinity)
+        case .outfitCanvasMismatch:
+            let wide = CharacterPoseAssets(idle: try imageData(width: 24), talking: pose, blinking: nil, talkingBlinking: nil)
+            outfits["coat"] = Outfit(name: "Coat", poses: wide, anchors: [:])
+        case .oversizedProp: props["glasses"] = glasses(image: try imageData(width: PackLimit.side + 1, height: 1))
+        }
+        return SavedPackFixture(idle: pose, talking: pose, wardrobe: CharacterWardrobeAssets(outfits: outfits, props: props, anchors: anchors))
+    }
+}
+
+// MARK: - Fixtures
+
+private let mebibyte = 1_024 * 1_024
+
+/// PackGuard limits, mirrored from CharacterPack.swift and CharacterWardrobe.swift so each test can sit
+/// exactly on a boundary. Loosening or tightening either copy alone fails a test.
+private enum PackLimit {
+    static let fileBytes = 16 * mebibyte
+    static let packBytes = 80 * mebibyte
+    static let manifestBytes = 64 * 1_024
+    static let storedBytes = packBytes + 2 * manifestBytes
+    static let side = 2_048
+}
+
+private let malformedIDs = ["Coat", "", String(repeating: "a", count: 49), "co at", "coat.png", "\u{E7}oat", "coat/1"]
+
+private let unsafeArtPaths = [
+    "../overlay.png", "/overlay.png", "art/../overlay.png", "./overlay.png", "art/./overlay.png",
+    "art//overlay.png", "art/sub/overlay.png", "ART/overlay.png", "assets/overlay.png", "%2e%2e/overlay.png",
+    ".overlay.png", "art/.overlay.png", "over lay.png", "art\\overlay.png", "C:overlay.png", "ov\u{E9}rlay.png",
+    "over\u{7}lay.png", String(repeating: "a", count: 117) + ".png", "art/overlay.txt", "overlay",
+]
+
+private let safeArtPaths = [
+    "overlay.png", "art/overlay.png", "art/Over_lay-1.2.png", "art/overlay.PNG",
+    "art/" + String(repeating: "a", count: 116) + ".png",
+]
+
+enum WardrobeList: String, CaseIterable, Sendable {
+    case outfits, props, anchors
+
+    var limit: Int { self == .anchors ? 16 : 8 }
+
+    func ids(count: Int) -> [String] { (0..<count).map { "item\($0)" } }
+
+    /// A version 1 manifest with one entry per ID. Unreadable entries point at missing art, so an
+    /// invalidWardrobe error proves the manifest was rejected before any art was read.
+    func manifest(ids: [String], readable: Bool = true) -> [String: Any] {
+        let art = readable ? "art/glasses.png" : "art/missing.png"
+        let entry: [String: Any] = switch self {
+        case .outfits: readable ? ["idle": "idle.png", "talking": "talking.png"] : ["idle": art, "talking": art]
+        case .props: ["image": art]
+        case .anchors: ["x": 0.5, "y": 0.5]
+        }
+        var manifest: [String: Any] = ["version": 1, rawValue: Dictionary(uniqueKeysWithValues: ids.map { ($0, entry) })]
+        if self == .anchors, !readable { manifest["props"] = ["probe": ["image": art]] }
+        return manifest
+    }
+}
+
+/// Entries that are not plain files. The original moves outside the pack first, so a symlink points
+/// at valid content and only the no-follow guard can stop it.
+enum HostileEntry: CaseIterable, Sendable {
+    case symlink, fifo, directory, emptyFile
+
+    func replace(_ url: URL, outside: URL) throws {
+        try FileManager.default.moveItem(at: url, to: outside)
+        switch self {
+        case .symlink: try FileManager.default.createSymbolicLink(at: url, withDestinationURL: outside)
+        case .fifo: try #require(mkfifo(url.path, 0o600) == 0)
+        case .directory: try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        case .emptyFile: try #require(FileManager.default.createFile(atPath: url.path, contents: Data()))
+        }
+    }
+}
+
+enum FolderEntry: CaseIterable, Sendable {
+    case symlink, file, missing
+}
+
+enum SavedWardrobeTamper: CaseIterable, Sendable {
+    case nineOutfits, nineProps, seventeenAnchors, outfitIDNotASlug, propIDNotASlug, anchorOffCanvas, anchorNaN
+    case undeclaredOutfitAnchor, undeclaredPropAnchor, scaleTooSmall, scaleNaN, rotationTooFar, rotationInfinite
+    case outfitCanvasMismatch, oversizedProp
+}
+
+/// Mirrors the private saved pack layout, so a test can write a saved file that import would never produce.
+private struct SavedPackFixture: Encodable {
+    var name = "Saved wolf"
+    let idle: Data
+    let talking: Data
+    let wardrobe: CharacterWardrobeAssets
+}
+
+private struct Folders {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    var source: URL { root.appending(path: "Character") }
+    var storage: URL { root.appending(path: "Storage") }
+    var idle: URL { source.appending(path: "idle.png") }
+    var talking: URL { source.appending(path: "talking.png") }
+    var manifest: URL { source.appending(path: "manifest.json") }
+    var savedFile: URL { storage.appending(path: "character.plist") }
+
+    init() throws {
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+    }
+
+    /// A file inside the pack, such as `art/glasses.png`.
+    func file(_ path: String) -> URL { source.appending(path: path) }
+
+    /// Writes a valid 16 px pack: all four poses, plus a 4 px Glasses prop at art/glasses.png named by the manifest.
+    func writeCompletePack() throws {
+        for name in ["idle.png", "talking.png", "blinking.png", "talking-blinking.png"] {
+            try makePNG(width: 16, at: file(name))
+        }
+        try FileManager.default.createDirectory(at: file("art"), withIntermediateDirectories: false)
+        try makePNG(width: 4, height: 4, at: file("art/glasses.png"))
+        try writeManifest(["version": 1, "props": ["glasses": ["name": "Glasses", "image": "art/glasses.png"]]])
+    }
+
+    func writeManifest(_ manifest: [String: Any]) throws {
+        try JSONSerialization.data(withJSONObject: manifest, options: .sortedKeys).write(to: self.manifest)
+    }
+
+    @MainActor func importPack() throws -> CharacterPack {
+        try CharacterPack.importFolder(source, storageRoot: storage)
+    }
+
+    @MainActor func savedPack() throws -> CharacterPack? {
+        try CharacterPack.saved(storageRoot: storage)
+    }
+
+    func remove() {
+        try? FileManager.default.removeItem(at: root)
+    }
+}
+
+private func imageData(
+    width: Int, height: Int = 16, type: String = UTType.png.identifier, frameCount: Int = 1, fill: CGColor? = nil
+) throws -> Data {
+    let context = try #require(CGContext(
+        data: nil,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    if let fill {
+        context.setFillColor(fill)
+        context.fill(CGRect(x: 1, y: 1, width: 2, height: 2))
+    }
+    let image = try #require(context.makeImage())
+    let data = NSMutableData()
+    let output = try #require(CGImageDestinationCreateWithData(data as CFMutableData, type as CFString, frameCount, nil))
+    for _ in 0..<frameCount {
+        CGImageDestinationAddImage(output, image, nil)
+    }
+    try #require(CGImageDestinationFinalize(output))
+    return data as Data
+}
+
+private func makePNG(width: Int, height: Int = 16, at url: URL, frameCount: Int = 1, fill: CGColor? = nil) throws {
+    try imageData(width: width, height: height, frameCount: frameCount, fill: fill).write(to: url)
+}
+
+/// Grows or shrinks a file in place. New bytes read as zeros and stay sparse on APFS, so a 16 MiB fixture is instant.
+private func setSize(of url: URL, to size: Int) throws {
+    if !FileManager.default.fileExists(atPath: url.path) {
+        try #require(FileManager.default.createFile(atPath: url.path, contents: nil))
+    }
+    let handle = try FileHandle(forWritingTo: url)
+    defer { try? handle.close() }
+    try handle.truncate(atOffset: UInt64(size))
+}
+
+private func writeSavedPack(_ pack: SavedPackFixture, to url: URL) throws {
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let encoder = PropertyListEncoder()
+    encoder.outputFormat = .binary
+    try encoder.encode(pack).write(to: url)
+}
+
+/// Streams an XML property list in the saved pack layout. The name is `nameBytes` copies of "a", written
+/// 1 MiB at a time, so the file can pass the saved size cap while memory use stays flat.
+private func writeSavedPackXML(to url: URL, pose: Data, nameBytes: Int) throws {
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try #require(FileManager.default.createFile(atPath: url.path, contents: nil))
+    let handle = try FileHandle(forWritingTo: url)
+    defer { try? handle.close() }
+    let art = pose.base64EncodedString()
+    let head = #"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>"#
+        + "<key>idle</key><data>\(art)</data><key>talking</key><data>\(art)</data><key>name</key><string>"
+    try handle.write(contentsOf: Data(head.utf8))
+    let chunk = Data(repeating: UInt8(ascii: "a"), count: mebibyte)
+    var remaining = nameBytes
+    while remaining > 0 {
+        try handle.write(contentsOf: chunk.prefix(remaining))
+        remaining -= min(remaining, chunk.count)
+    }
+    try handle.write(contentsOf: Data("</string></dict></plist>".utf8))
 }
