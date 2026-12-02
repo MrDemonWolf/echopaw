@@ -8,7 +8,7 @@ Use Twitch public-client Device Code Grant, direct EventSub WebSockets, and the 
 
 | Feature | Connection and user-token scope | EventSub type or API |
 | --- | --- | --- |
-| Identify broadcaster | Streamer, no additional scope for ID/login returned by validation | OAuth `/validate`. Confirm empty scope device grant with the registered public client before promising identity-only connection. |
+| Identify broadcaster | Streamer, no additional scope for ID/login returned by validation | OAuth `/validate`. Open gate, reviewed December 2, 2026: Twitch lists `scopes` as required on `POST /oauth2/device`, and EchoPaw sends an empty list for the broadcaster. Confirm the empty scope device grant with the registered public client before promising identity-only connection. Until then the user guide says only that no extra permissions are requested. [Device code grant](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow) |
 | Direct mentions and chat keywords | Bot, `user:read:chat` | `channel.chat.message` v1, condition `broadcaster_user_id` = streamer and `user_id` = bot. |
 | Outgoing chat, off by default | Bot, add `user:write:chat` | `POST /helix/chat/messages`, with broadcaster ID and matching bot sender ID. |
 | Selected custom Channel Points rewards | Streamer, `channel:read:redemptions` | `channel.channel_points_custom_reward_redemption.add` v1. Match selected reward ID and eligible status. |
