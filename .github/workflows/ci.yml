@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Stop stale pull request runs. Never stop a main run once it starts.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   docs:
@@ -49,34 +50,46 @@ jobs:
           retention-days: 7
 
   native:
-    name: ${{ matrix.target }}
+    name: Native tests
     runs-on: macos-26
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [EchoPawTests, EchoPawUITests]
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      TEST_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test on Apple silicon
+      - name: Build tests on Apple silicon
+        id: build
         run: |
           test "$(uname -m)" = arm64
           xcodebuild -version
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/build" build-for-testing
+      - name: Run EchoPawTests
+        run: |
+          xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
-            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" \
-            "-only-testing:$TEST_TARGET" test
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawTests.xcresult" \
+            -only-testing:EchoPawTests test-without-building
+      - name: Run EchoPawUITests
+        # Run the UI suite even when unit tests fail, as long as the build worked.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
+            -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawUITests.xcresult" \
+            -only-testing:EchoPawUITests test-without-building
       - name: Save failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.target }}-results
-          path: ${{ runner.temp }}/Tests.xcresult
+          name: native-test-results
+          path: |
+            ${{ runner.temp }}/EchoPawTests.xcresult
+            ${{ runner.temp }}/EchoPawUITests.xcresult
+          if-no-files-found: ignore
           retention-days: 3
 
   build:
