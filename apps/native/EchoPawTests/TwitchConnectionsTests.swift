@@ -217,4 +217,118 @@ struct TwitchConnectionsTests {
         #expect(await store.read(TwitchRole.bot.account) == nil)
         #expect(model.canConnect(.bot))
     }
+
+    @Test func deviceRefusalShowsTwitchReasonAndOnlyInvalidClientAsksForClientID() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TwitchTestStore()
+        let server = TwitchTestServer()
+        let model = server.model(store, defaults: defaults)
+        model.restore()
+        try await waitUntil { model.canEditClientID }
+        try model.saveClientID("fixtureClient")
+        server.replies = [(400, #"{"status":400,"message":"missing scopes"}"#)]
+        model.connect(.broadcaster)
+        try await waitUntil { model.state(for: .broadcaster) == .problem("Twitch rejected the request: “missing scopes”.") }
+        #expect(model.canConnect(.broadcaster))
+
+        server.replies = [(400, #"{"status":400,"message":"invalid client"}"#)]
+        model.connect(.broadcaster)
+        try await waitUntil { model.state(for: .broadcaster) == .problem(TwitchAuthError.clientID.rawValue) }
+        #expect(await store.read(TwitchRole.broadcaster.account) == nil)
+    }
+}
+
+@MainActor
+@Suite("Twitch error mapping")
+struct TwitchOAuthErrorTests {
+    private func api(_ status: Int, _ body: String) -> TwitchOAuth {
+        TwitchOAuth { request in
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
+            return (Data(body.utf8), response)
+        }
+    }
+
+    @Test("Only Twitch's invalid-client reply asks for a new Client ID", arguments: [
+        (400, #"{"status":400,"message":"invalid client"}"#),
+        (403, #"{"status":403,"message":"Invalid Client"}"#),
+    ])
+    func invalidClientAsksForClientID(status: Int, body: String) async {
+        await #expect(throws: TwitchAuthError.clientID) {
+            try await api(status, body).device(clientID: "fixtureClient", role: .broadcaster)
+        }
+        await #expect(throws: TwitchAuthError.clientID) {
+            try await api(status, body).poll(clientID: "fixtureClient", role: .broadcaster, code: "fixture-device")
+        }
+    }
+
+    @Test("Revoke reads Twitch's documented unknown-client reply as a Client ID problem")
+    func revokeUnknownClient() async {
+        await #expect(throws: TwitchAuthError.clientID) {
+            try await api(404, #"{"status":404,"message":"client does not exist"}"#)
+                .revoke(clientID: "fixtureClient", token: "access-fixture")
+        }
+    }
+
+    @Test("Other sign-in refusals keep Twitch's reason instead of blaming the Client ID", arguments: [
+        (400, #"{"status":400,"message":"missing scopes"}"#, TwitchAuthError.rejected(status: 400, reason: "missing scopes")),
+        (403, #"{"error":"Forbidden"}"#, .rejected(status: 403, reason: "Forbidden")),
+        (404, "", .rejected(status: 404, reason: nil)),
+        (400, "not json", .rejected(status: 400, reason: nil)),
+    ])
+    func deviceRefusalKeepsReason(status: Int, body: String, expected: TwitchAuthError) async {
+        await #expect(throws: expected) {
+            try await api(status, body).device(clientID: "fixtureClient", role: .broadcaster)
+        }
+    }
+
+    @Test("Token refusals keep Twitch's reason instead of a connection error")
+    func tokenRefusalKeepsReason() async {
+        await #expect(throws: TwitchAuthError.rejected(status: 400, reason: "invalid scope")) {
+            try await api(400, #"{"status":400,"message":"invalid scope"}"#)
+                .poll(clientID: "fixtureClient", role: .bot, code: "fixture-device")
+        }
+        await #expect(throws: TwitchAuthError.rejected(status: 400, reason: "missing client secret")) {
+            try await api(400, #"{"status":400,"message":"missing client secret"}"#)
+                .refresh(clientID: "fixtureClient", token: "refresh+fixture")
+        }
+    }
+
+    @Test("A reason that echoes the device code or refresh token is never shown")
+    func reasonNeverEchoesSecrets() async {
+        await #expect(throws: TwitchAuthError.rejected(status: 400, reason: nil)) {
+            try await api(400, #"{"message":"code fixture-device was refused"}"#)
+                .poll(clientID: "fixtureClient", role: .bot, code: "fixture-device")
+        }
+        await #expect(throws: TwitchAuthError.rejected(status: 400, reason: nil)) {
+            try await api(400, #"{"message":"refresh+fixture is not valid"}"#)
+                .refresh(clientID: "fixtureClient", token: "refresh+fixture")
+        }
+    }
+
+    @Test("Twitch's reason is cleaned and loses token-shaped words", arguments: [
+        (#"{"message":"bad\nscope‮ list"}"#, "bad scope list"),
+        (#"{"message":"token abcdefghijklmnopqrstuvwxyz0123 and a1b2c3d4e5f6 refused"}"#, "token and refused"),
+    ])
+    func reasonIsSanitized(body: String, expected: String) async {
+        await #expect(throws: TwitchAuthError.rejected(status: 400, reason: expected)) {
+            try await api(400, body).device(clientID: "fixtureClient", role: .broadcaster)
+        }
+    }
+
+    @Test("A long reason is cut to 80 characters")
+    func longReasonIsBounded() async throws {
+        let body = #"{"message":"\#(String(repeating: "scope ", count: 40))"}"#
+        let error = await #expect(throws: TwitchAuthError.self) {
+            try await api(400, body).device(clientID: "fixtureClient", role: .broadcaster)
+        }
+        guard case .rejected(status: 400, reason: let reason?) = try #require(error) else {
+            Issue.record("Expected a rejected error with a reason, got \(String(describing: error))")
+            return
+        }
+        #expect(reason.count == 80)
+        #expect(reason.hasSuffix("…"))
+    }
 }

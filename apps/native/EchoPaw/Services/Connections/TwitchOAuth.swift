@@ -15,20 +15,44 @@ enum TwitchRole: String, CaseIterable {
     var account: String { "twitch.oauth.\(rawValue)" }
 }
 
-enum TwitchAuthError: String, LocalizedError {
-    case clientID = "Enter the Client ID of a public Twitch application."
-    case configurationLocked = "Disconnect both Twitch accounts before changing the Client ID."
-    case pending = "Waiting for Twitch authorization."
-    case slowDown = "Twitch requested a longer polling interval."
-    case expired = "The sign-in code expired. Start a new sign-in."
-    case denied = "Twitch sign-in was declined. You can try again."
-    case unauthorized = "The Twitch access token is no longer valid."
-    case invalidRefresh = "The Twitch session expired or was revoked. Sign in again."
-    case invalidGrant = "Twitch returned a different identity, app, or permission set. Sign in again."
-    case differentApp = "This account belongs to another Twitch client ID. Disconnect it before signing in again."
-    case duplicate = "This account is already linked to the other role. Choose a different Twitch account."
-    case service = "Could not complete the request to Twitch. Check your connection and try again."
-    case storage = "Could not access the Twitch account in Keychain. Check Keychain access and retry."
+enum TwitchAuthError: LocalizedError, Equatable {
+    case clientID
+    case configurationLocked
+    case pending
+    case slowDown
+    case expired
+    case denied
+    case unauthorized
+    case invalidRefresh
+    case invalidGrant
+    case differentApp
+    case duplicate
+    case service
+    case storage
+    /// Twitch refused the request for a reason EchoPaw has no special handling for.
+    /// `reason` is Twitch's own text after `TwitchOAuth` sanitizes it, or nil when none was safe to show.
+    case rejected(status: Int, reason: String?)
+
+    /// The message the Settings screen shows for this error.
+    var rawValue: String {
+        switch self {
+        case .clientID: "Enter the Client ID of a public Twitch application."
+        case .configurationLocked: "Disconnect both Twitch accounts before changing the Client ID."
+        case .pending: "Waiting for Twitch authorization."
+        case .slowDown: "Twitch requested a longer polling interval."
+        case .expired: "The sign-in code expired. Start a new sign-in."
+        case .denied: "Twitch sign-in was declined. You can try again."
+        case .unauthorized: "The Twitch access token is no longer valid."
+        case .invalidRefresh: "The Twitch session expired or was revoked. Sign in again."
+        case .invalidGrant: "Twitch returned a different identity, app, or permission set. Sign in again."
+        case .differentApp: "This account belongs to another Twitch client ID. Disconnect it before signing in again."
+        case .duplicate: "This account is already linked to the other role. Choose a different Twitch account."
+        case .service: "Could not complete the request to Twitch. Check your connection and try again."
+        case .storage: "Could not access the Twitch account in Keychain. Check Keychain access and retry."
+        case .rejected(_, let reason?): "Twitch rejected the request: “\(reason)”."
+        case .rejected(let status, nil): "Twitch rejected the request with status \(status)."
+        }
+    }
 
     var errorDescription: String? { rawValue }
 }
@@ -117,20 +141,44 @@ struct TwitchOAuth {
         if http.statusCode == 200 { return data }
         if http.statusCode == 429 { throw TwitchAuthError.slowDown }
         if http.statusCode == 401 { throw TwitchAuthError.unauthorized }
-        guard http.statusCode == 400 || http.statusCode == 403 else { throw TwitchAuthError.service }
+        guard (400..<500).contains(http.statusCode) else { throw TwitchAuthError.service }
         struct Failure: Decodable {
             let message: String?
             let error: String?
         }
         let failure = try? JSONDecoder().decode(Failure.self, from: data)
-        switch (failure?.message ?? failure?.error)?.lowercased() {
+        let reason = failure?.message ?? failure?.error
+        switch reason?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "authorization_pending": throw TwitchAuthError.pending
         case "slow_down": throw TwitchAuthError.slowDown
         case "expired_token", "invalid device code": throw TwitchAuthError.expired
         case "access_denied", "authorization_declined": throw TwitchAuthError.denied
         case "invalid refresh token", "invalid_grant":
             throw fields["grant_type"] == "refresh_token" ? TwitchAuthError.invalidRefresh : TwitchAuthError.expired
-        default: throw endpoint == "device" ? TwitchAuthError.clientID : TwitchAuthError.service
+        // Twitch's invalid-client replies. /revoke documents 404 "client does not exist".
+        case "invalid client", "client does not exist": throw TwitchAuthError.clientID
+        default:
+            let secrets = Self.secretFields.compactMap { fields[$0] } + [bearer].compactMap { $0 }
+            throw TwitchAuthError.rejected(status: http.statusCode, reason: Self.displayable(reason, hiding: secrets))
         }
+    }
+
+    private static let secretFields = ["device_code", "refresh_token", "token"]
+    private static let reasonLimit = 80
+
+    /// Makes Twitch's reason text safe to show on a screen that may be on stream.
+    /// Keeps printable ASCII, drops token-shaped words and anything that echoes a secret, and caps the length.
+    private static func displayable(_ reason: String?, hiding secrets: [String]) -> String? {
+        guard let reason, !secrets.contains(where: { !$0.isEmpty && reason.contains($0) }) else { return nil }
+        let printable = String(String.UnicodeScalarView(reason.unicodeScalars.map { scalar -> Unicode.Scalar in
+            (0x20...0x7E).contains(scalar.value) ? scalar : " "
+        }))
+        let words: [Substring] = printable.split(separator: " ").filter { word in
+            let tokenShaped = word.contains(where: \.isNumber) && word.contains(where: \.isLetter)
+            return word.count < 24 && !(tokenShaped && word.count >= 12)
+        }
+        let text: String = words.joined(separator: " ")
+        guard text.count > reasonLimit else { return text.isEmpty ? nil : text }
+        return text.prefix(reasonLimit - 1).trimmingCharacters(in: .whitespaces) + "…"
     }
 }
