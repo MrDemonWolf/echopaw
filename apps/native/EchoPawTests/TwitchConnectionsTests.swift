@@ -309,7 +309,7 @@ struct TwitchOAuthErrorTests {
     }
 
     @Test("Twitch's reason is cleaned and loses token-shaped words", arguments: [
-        (#"{"message":"bad\nscope‮ list"}"#, "bad scope list"),
+        (#"{"message":"bad\nscope\u202e list"}"#, "bad scope list"),
         (#"{"message":"token abcdefghijklmnopqrstuvwxyz0123 and a1b2c3d4e5f6 refused"}"#, "token and refused"),
     ])
     func reasonIsSanitized(body: String, expected: String) async {
