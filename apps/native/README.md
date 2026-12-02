@@ -23,9 +23,12 @@ Optional local mic controls live under **Stream → Microphone**. The sample nee
 
 ```sh
 bun design-system/scripts/native-tokens.ts --check
+bun scripts/check-swift-headers.ts
 xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
   -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
   -derivedDataPath apps/native/DerivedData test
 ```
+
+Xcode's file template writes a locale date such as 12/2/26. After you create a Swift file, run `bun scripts/check-swift-headers.ts --fix` from the repository root. It sets the ISO date the file enters Git.
 
 See the [starter wolf art provenance](../../docs/research/starter-wolf-art.md).

@@ -1,18 +1,47 @@
 // EchoPaw follows the Swift file header convention used in MrDemonWolf/WolfWave.
+// Pass --fix to rewrite failing headers with the date each file first entered Git.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const fixing = process.argv.includes("--fix");
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" });
+}
+
+// Xcode fills ___DATE___ with the Mac's short date, such as 12/2/26 on a US Mac.
+function isoDate(text: string | undefined): string | undefined {
+  if (text && /^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const us = text?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+  if (!us || +us[1] < 1 || +us[1] > 12 || +us[2] < 1 || +us[2] > 31) return undefined;
+  return [us[3].length === 2 ? "20" + us[3] : us[3], us[1].padStart(2, "0"), us[2].padStart(2, "0")].join("-");
+}
+
+function today(): string {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+}
+
+// Replace the leading comment block only when it is a file header, so a doc comment on line 1 survives.
+function rewrite(lines: string[], path: string, date: string): string {
+  let end = 0;
+  while (end < lines.length && /^\/\/(?!\/)/.test(lines[end])) end++;
+  const isHeader = lines.slice(0, end).some(line => /^\/\/\s+(Created by |\S+\.swift$)/.test(line));
+  const body = lines.slice(isHeader ? end : 0);
+  while (body.length > 1 && body[0].trim() === "") body.shift();
+  return ["//", "//  " + basename(path), "//  EchoPaw", "//",
+    `//  Created by Nathanial Henniges on ${date}.`,
+    `//  Copyright © ${date.slice(0, 4)} MrDemonWolf, Inc. All rights reserved.`,
+    "//", "", ...body].join("\n");
 }
 
 const files = git("ls-files", "-co", "--exclude-standard", "-z", "--", "apps/native/**/*.swift")
   .split("\0").filter(path => path && !path.endsWith(".generated.swift"));
 const fullHistory = git("rev-parse", "--is-shallow-repository").trim() === "false";
 let failures = 0;
+let fixed = 0;
 for (const path of files) {
   const lines = readFileSync(join(root, path), "utf8").split("\n");
   const date = lines[4]?.match(/^\/\/  Created by Nathanial Henniges on (\d{4}-\d{2}-\d{2})\.$/)?.[1];
@@ -21,9 +50,22 @@ for (const path of files) {
       lines[3] !== "//" || !date || (added && added !== date) ||
       !/^\/\/  Copyright © \d{4} MrDemonWolf, Inc\. All rights reserved\.$/.test(lines[5] ?? "") ||
       lines[6] !== "//") {
+    if (fixing) {
+      // A file with no Git history enters Git with its next commit, so date it today.
+      const written = lines[4]?.match(/^\/\/  Created by .+ on (.+)\.$/)?.[1];
+      const dated = added || (fullHistory ? today() : isoDate(written) ?? today());
+      writeFileSync(join(root, path), rewrite(lines, path, dated));
+      console.log(path + ": rewrote the header dated " + dated);
+      fixed++;
+      continue;
+    }
     console.error(path + ": expected the shared EchoPaw Xcode header" + (added ? " dated " + added : ""));
     failures++;
   }
 }
-if (failures) process.exit(1);
-console.log(`Verified ${files.length} Swift file headers.`);
+if (failures) {
+  console.error('Run "bun scripts/check-swift-headers.ts --fix" from the repository root to rewrite them.');
+  process.exit(1);
+}
+if (fixed) console.log(`Rewrote ${fixed} of ${files.length} Swift file headers.`);
+else console.log(`Verified ${files.length} Swift file headers.`);
