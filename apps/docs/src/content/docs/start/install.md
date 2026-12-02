@@ -18,7 +18,7 @@ Read [releases and updates](/develop/releases/) for the stable and nightly polic
 
 ## Uninstall and remove data
 
-1. To delete your imported character, choose **Character > Remove imported character…**.
+1. To delete your imported character, choose **Character → Change character → Remove imported character…**.
 2. To clear preferences and locally saved credentials, choose **General** in the sidebar, click **Reset EchoPaw…** and follow the confirmation prompt. Reset switches back to the starter wolf, but it does not delete an imported character.
 3. Revoke online access in your provider accounts, such as [Twitch Connections](https://www.twitch.tv/settings/connections).
 4. Reset quits EchoPaw. Move the app from Applications to the Trash.

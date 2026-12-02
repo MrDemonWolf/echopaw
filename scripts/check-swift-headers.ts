@@ -1,7 +1,7 @@
 // EchoPaw follows the Swift file header convention used in MrDemonWolf/WolfWave.
 // Pass --fix to rewrite failing headers with the date each file first entered Git.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,11 @@ function isoDate(text: string | undefined): string | undefined {
   const us = text?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
   if (!us || +us[1] < 1 || +us[1] > 12 || +us[2] < 1 || +us[2] > 31) return undefined;
   return [us[3].length === 2 ? "20" + us[3] : us[3], us[1].padStart(2, "0"), us[2].padStart(2, "0")].join("-");
+}
+
+// The date a path first entered Git, following renames. Empty when it has no history yet.
+function firstAdded(path: string): string {
+  return git("log", "--follow", "--diff-filter=A", "-1", "--format=%as", "--", path).trim();
 }
 
 function today(): string {
@@ -37,23 +42,36 @@ function rewrite(lines: string[], path: string, date: string): string {
     "//", "", ...body].join("\n");
 }
 
+// Skip a tracked file that is already deleted on disk, such as the old name after an Xcode rename.
 const files = git("ls-files", "-co", "--exclude-standard", "-z", "--", "apps/native/**/*.swift")
-  .split("\0").filter(path => path && !path.endsWith(".generated.swift"));
+  .split("\0").filter(path => path && !path.endsWith(".generated.swift") && existsSync(join(root, path)));
 const fullHistory = git("rev-parse", "--is-shallow-repository").trim() === "false";
+
+// A renamed file has no history at its new path until it is committed, but CI follows the rename.
+// git mv stages the rename, so date the new path from the old one.
+const renamedFrom = new Map<string, string>();
+if (fullHistory) {
+  const renames = git("diff", "--cached", "-M", "-z", "--name-status", "--diff-filter=R").split("\0");
+  for (let i = 0; i + 2 < renames.length; i += 3) renamedFrom.set(renames[i + 2], renames[i + 1]);
+}
+
 let failures = 0;
 let fixed = 0;
 for (const path of files) {
   const lines = readFileSync(join(root, path), "utf8").split("\n");
   const date = lines[4]?.match(/^\/\/  Created by Nathanial Henniges on (\d{4}-\d{2}-\d{2})\.$/)?.[1];
-  const added = fullHistory && git("log", "--follow", "--diff-filter=A", "-1", "--format=%as", "--", path).trim();
+  const from = renamedFrom.get(path);
+  const added = fullHistory && (firstAdded(path) || (from ? firstAdded(from) : ""));
   if (lines[0] !== "//" || lines[1] !== "//  " + basename(path) || lines[2] !== "//  EchoPaw" ||
       lines[3] !== "//" || !date || (added && added !== date) ||
       !/^\/\/  Copyright © \d{4} MrDemonWolf, Inc\. All rights reserved\.$/.test(lines[5] ?? "") ||
       lines[6] !== "//") {
     if (fixing) {
-      // A file with no Git history enters Git with its next commit, so date it today.
+      // A file with no Git history keeps a valid ISO date, since an Xcode rename or duplicate
+      // carries its source's date and git log --follow finds that source after the commit.
+      // A new file with a locale date enters Git with its next commit, so date it today.
       const written = lines[4]?.match(/^\/\/  Created by .+ on (.+)\.$/)?.[1];
-      const dated = added || (fullHistory ? today() : isoDate(written) ?? today());
+      const dated = added || date || (fullHistory ? today() : isoDate(written) ?? today());
       writeFileSync(join(root, path), rewrite(lines, path, dated));
       console.log(path + ": rewrote the header dated " + dated);
       fixed++;
