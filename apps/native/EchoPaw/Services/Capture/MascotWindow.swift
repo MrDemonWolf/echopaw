@@ -60,6 +60,8 @@ final class MascotWindow: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.isRestorable = false
         panel.hidesOnDeactivate = false
+        // OBS keeps capturing this panel, so Hide EchoPaw and Hide Others must leave it on screen.
+        panel.canHide = false
         panel.hasShadow = false
         panel.isMovableByWindowBackground = true
         panel.delegate = self
