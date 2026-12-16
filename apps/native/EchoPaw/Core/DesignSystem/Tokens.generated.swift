@@ -14,7 +14,6 @@ enum EP {
     static let info = Color(red: 23/255.0, green: 149/255.0, blue: 210/255.0)
     static let paper = Color(red: 237/255.0, green: 244/255.0, blue: 251/255.0)
     static let ink = Color(red: 220/255.0, green: 233/255.0, blue: 247/255.0)
-    static let bodyFamily = "Roboto"
     static let headingFamily = "Montserrat"
     static let bodySize: CGFloat = 14
     static let headingSize: CGFloat = 23

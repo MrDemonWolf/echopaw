@@ -151,7 +151,6 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: EP.space3) {
             Text("EchoPaw brings a wolf mascot to your stream.")
-                .font(BrandType.body)
             Text("About 2 minutes. Skip any step.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -187,7 +186,6 @@ struct OnboardingView: View {
     private var rehearsal: some View {
         VStack(alignment: .leading, spacing: EP.space4) {
             Text("Choose your audio output, then hear the wolf’s short sample line. Your mascot moves as it speaks. This step works offline.")
-                .font(BrandType.body)
             HStack(spacing: EP.space6) {
                 PreviewSurface(session: session)
                     .frame(width: 132, height: 152)
@@ -210,13 +208,10 @@ struct OnboardingView: View {
     private var obs: some View {
         VStack(alignment: .leading, spacing: EP.space4) {
             Text("Use a local OBS test scene. In macOS Screen Capture, choose Window Capture and select EchoPaw Mascot.")
-                .font(BrandType.body)
             Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
                 .disabled(session.character == nil || session.isStopped)
             Text("Add a macOS Audio Capture source for EchoPaw. Use a single source for the mascot’s audio to avoid doubling it.")
-                .font(BrandType.body)
             Text("Play the sample while recording and watch the mascot’s mixer meter. Play back the recording to check that you see the mascot and hear its line once.")
-                .font(BrandType.body)
             testSoundButton
             playbackHelp
             Link("OBS audio capture guide", destination: URL(string: "https://obsproject.com/kb/macos-desktop-audio-capture-guide")!)
@@ -238,7 +233,6 @@ struct OnboardingView: View {
                 Text(completion.obsChecked ? "You confirmed picture and sound in OBS" : "OBS picture and sound check skipped")
             }
             Text("Play the sample from Dashboard anytime. To run these steps again, choose Onboarding from Help or the EchoPaw menu bar item.")
-                .font(BrandType.body)
         }
     }
 

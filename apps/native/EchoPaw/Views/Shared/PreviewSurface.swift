@@ -9,17 +9,15 @@
 import CoreText
 import SwiftUI
 
+/// Montserrat sets display headings only. Body text, controls and menus use the system font.
 enum BrandType {
     static func registerFonts() {
-        for family in ["montserrat", "roboto"] {
-            if let url = Bundle.main.url(forResource: family, withExtension: "ttf") {
-                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-            }
+        if let url = Bundle.main.url(forResource: "montserrat", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
     }
 
     static let heading = Font.custom(EP.headingFamily, size: EP.headingSize, relativeTo: .title2).weight(.semibold)
-    static let body = Font.custom(EP.bodyFamily, size: EP.bodySize, relativeTo: .body)
 }
 
 struct PreviewSurface: View {
