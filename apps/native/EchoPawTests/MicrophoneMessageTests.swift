@@ -179,6 +179,24 @@ struct MicrophoneMessageTests {
         #expect(mic.missingInputTitle == "Synthetic Desk Mic")
     }
 
+    /// Microphone, the Dashboard, the still-off row and the menus all ask this one rule before Start listening.
+    @Test func startListeningFollowsOneRule() {
+        let allowed = microphone(ScriptedCapture([]), permissions: { .init(microphone: .allowed, speech: .denied) })
+        defer { cleanUp() }
+        allowed.refreshInputs()
+        #expect(allowed.canStartListening(followsVoice: true, isStopped: false))
+        #expect(!allowed.canStartListening(followsVoice: false, isStopped: false), "The mouth switch is off")
+        #expect(!allowed.canStartListening(followsVoice: true, isStopped: true), "Emergency stop holds")
+
+        let unasked = microphone(ScriptedCapture([]))
+        unasked.refreshInputs()
+        #expect(unasked.canStartListening(followsVoice: true, isStopped: false), "Starting asks macOS the first time")
+
+        let denied = microphone(ScriptedCapture([]), permissions: { .init(microphone: .denied, speech: .allowed) })
+        denied.refreshInputs()
+        #expect(!denied.canStartListening(followsVoice: true, isStopped: false), "Only System Settings can fix this")
+    }
+
     @Test func blockedPanesAreNamedTogether() {
         let both = TalkPermissions(microphone: .denied, speech: .denied)
         #expect(both.blockedPanes == [.microphone, .speechRecognition])

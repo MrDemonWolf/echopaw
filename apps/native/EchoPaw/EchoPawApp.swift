@@ -320,7 +320,6 @@ private struct ListeningMenuButton: View {
     let isResetting: Bool
     let startTitle: String
     let stopTitle: String
-    @AppStorage private var input: String
     @AppStorage private var followsVoice: Bool
 
     /// Menus do not inherit the window's preferences store, so read the Microphone page settings from it directly.
@@ -331,13 +330,12 @@ private struct ListeningMenuButton: View {
         self.isResetting = isResetting
         self.startTitle = startTitle
         self.stopTitle = stopTitle
-        _input = AppStorage(wrappedValue: "", "micInput", store: preferences)
-        _followsVoice = AppStorage(wrappedValue: true, "micFollowsVoice", store: preferences)
+        _followsVoice = AppStorage(wrappedValue: true, LocalMicrophone.Keys.followsVoice, store: preferences)
     }
 
-    /// Starting needs the mouth switch on Microphone, and waits out a stop, a Talk turn and a permission request.
+    /// The shared Start listening rule, and never while Reset runs.
     private var canStart: Bool {
-        followsVoice && !session.isStopped && !isResetting && !mic.isTalkActive && !mic.requestingTalkAccess
+        !isResetting && mic.canStartListening(followsVoice: followsVoice, isStopped: session.isStopped)
     }
 
     var body: some View {
@@ -345,7 +343,7 @@ private struct ListeningMenuButton: View {
             if mic.state != .off {
                 mic.stop()
             } else if canStart {
-                mic.start(deviceID: input, followsVoice: followsVoice, phrase: nil)
+                mic.startListening(followsVoice: followsVoice)
             }
         }
         .disabled(mic.state == .off && !canStart)

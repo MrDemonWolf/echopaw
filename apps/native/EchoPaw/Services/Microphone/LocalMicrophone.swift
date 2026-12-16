@@ -140,6 +140,19 @@ final class LocalMicrophone {
                followsVoice: followsVoice)
     }
 
+    /// The one rule for Start listening on Microphone, the Dashboard, the still-off row and the menus: the mouth switch
+    /// is on, the preview is not stopped, Talk is neither running nor asking for access, and macOS has not denied the
+    /// microphone. Listening still starts off at launch.
+    func canStartListening(followsVoice: Bool, isStopped: Bool) -> Bool {
+        state == .off && followsVoice && !isStopped && !isTalkActive && !requestingTalkAccess
+            && permissions.microphone != .denied
+    }
+
+    /// Starts mouth movement on the saved input. Every Start listening control calls this after its own press.
+    func startListening(followsVoice: Bool) {
+        start(deviceID: selectedInput, followsVoice: followsVoice, phrase: nil)
+    }
+
     /// Asks for microphone access, then speech recognition. A denial leaves no message: the Talk access row reads
     /// the new status and names the Privacy & Security pane to change.
     func requestTalkAccess() async {

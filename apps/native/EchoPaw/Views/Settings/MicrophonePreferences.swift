@@ -46,8 +46,8 @@ struct MicrophonePreferences: View {
     private var microphoneBlocked: Bool { mic.permissions.microphone == .denied }
 
     private var canToggleListening: Bool {
-        guard !session.isStopped, !mic.isTalkActive, !mic.requestingTalkAccess else { return false }
-        return mic.state != .off || (followsVoice && !microphoneBlocked)
+        guard mic.state == .off else { return !session.isStopped && !mic.isTalkActive && !mic.requestingTalkAccess }
+        return mic.canStartListening(followsVoice: followsVoice, isStopped: session.isStopped)
     }
 
     /// Why Start listening is disabled. The Rehearsal stopped row above already explains a stop.
@@ -152,7 +152,7 @@ struct MicrophonePreferences: View {
                 }
                 Button(mic.state == .off ? "Start listening" : "Stop listening") {
                     if mic.state != .off { mic.stop(); return }
-                    mic.start(deviceID: mic.selectedInput, followsVoice: followsVoice, phrase: nil)
+                    mic.startListening(followsVoice: followsVoice)
                 }
                 .disabled(!canToggleListening)
                 .help(reason ?? "")

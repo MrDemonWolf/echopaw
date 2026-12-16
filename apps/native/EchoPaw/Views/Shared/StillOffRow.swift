@@ -36,7 +36,7 @@ struct StillOffRow: View {
     /// so the row stays one line of buttons there and leaves the stage its height.
     var showsStates = true
     @Environment(LocalMicrophone.self) private var mic: LocalMicrophone?
-    @AppStorage("micFollowsVoice") private var followsVoice = true
+    @AppStorage(LocalMicrophone.Keys.followsVoice) private var followsVoice = true
 
     /// The parts to list now: what Resume left off that is still off. Listening needs the microphone and the mouth
     /// switch on Microphone, because Start listening cannot run without them.

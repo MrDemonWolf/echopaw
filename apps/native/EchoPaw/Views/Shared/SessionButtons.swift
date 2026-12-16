@@ -68,8 +68,7 @@ struct ListeningButton: View {
 
     let mic: LocalMicrophone
     let session: PreviewSession
-    @AppStorage("micInput") private var input = ""
-    @AppStorage("micFollowsVoice") private var followsVoice = true
+    @AppStorage(LocalMicrophone.Keys.followsVoice) private var followsVoice = true
 
     var body: some View {
         let current = Self.variant(for: mic.state)
@@ -78,7 +77,9 @@ struct ListeningButton: View {
         }
         .accessibilityLabel(current.title)
         // The same rule as Start listening on Microphone.
-        .disabled(session.isStopped || mic.isTalkActive || mic.requestingTalkAccess || (mic.state == .off && !followsVoice))
+        .disabled(mic.state == .off
+                  ? !mic.canStartListening(followsVoice: followsVoice, isStopped: session.isStopped)
+                  : session.isStopped || mic.isTalkActive || mic.requestingTalkAccess)
         .help(help)
     }
 
@@ -86,6 +87,7 @@ struct ListeningButton: View {
         if mic.state != .off { return "Turn off microphone listening" }
         if session.isStopped { return "Resume first to start listening." }
         if mic.isTalkActive || mic.requestingTalkAccess { return "Finish Talk to start listening." }
+        if mic.permissions.microphone == .denied { return PrivacyPane.turnOn([.microphone]) }
         if !followsVoice { return "Turn on Move my character’s mouth when I speak on Microphone to start listening." }
         return "Move your character’s mouth when you speak. Listening stays on this Mac."
     }
@@ -94,7 +96,7 @@ struct ListeningButton: View {
         if mic.state != .off {
             mic.stop()
         } else {
-            mic.start(deviceID: input, followsVoice: followsVoice, phrase: nil)
+            mic.startListening(followsVoice: followsVoice)
         }
     }
 }

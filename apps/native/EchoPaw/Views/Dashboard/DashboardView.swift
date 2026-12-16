@@ -55,7 +55,7 @@ struct DashboardView: View {
     let isResetting: Bool
     let resetApp: () async throws -> Void
     @SceneStorage("characterInspector") private var inspector = true
-    @AppStorage("micFollowsVoice") private var followsVoice = true
+    @AppStorage(LocalMicrophone.Keys.followsVoice) private var followsVoice = true
     @State private var columns: NavigationSplitViewVisibility = .all
     /// Set on toggle and synced from `columns`, which SwiftUI updates when AppKit collapses the item, as on a divider drag.
     /// Do not write `columns` on the AppKit path, because that resizes the window.
