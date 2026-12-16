@@ -368,10 +368,7 @@ private struct AudioDestination: View {
     let audio: PreviewAudio
     let chooseOutput: () -> Void
 
-    private var deviceName: String {
-        guard let uid = audio.selectedDeviceUID else { return "System Default" }
-        return audio.devices.first { $0.uid == uid }?.name ?? "Device unavailable"
-    }
+    private var deviceName: String { audio.selectedOutputLabel }
 
     var body: some View {
         Button(action: chooseOutput) {
