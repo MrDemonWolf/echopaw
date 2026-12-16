@@ -195,9 +195,7 @@ struct MicrophonePreferences: View {
         let reason = listeningBlocksTalk ? Self.talkBlockedReason : nil
         return LabeledContent {
             HStack {
-                // The press state follows the turn, not the pointer, so a press the double click guard ignored, or one
-                // that could not start a turn, never looks like the microphone is held.
-                let held = heldTurn != nil
+                let held = Self.looksHeld(turn: heldTurn, isTalkActive: mic.isTalkActive)
                 Label("Hold to Talk", systemImage: held ? "mic.fill" : "mic")
                     // A custom label does not dim itself, so match the disabled Start Talk beside it.
                     .foregroundStyle(canUseTalk ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
@@ -298,6 +296,13 @@ struct MicrophonePreferences: View {
             turn = nil
             end(held)
         }
+    }
+
+    /// Whether Hold to Talk shows its pressed fill and filled microphone. The look follows the turn, not the pointer, so
+    /// a press the double click guard ignored, or one that could not start a turn, never looks like the microphone is
+    /// held, and a turn that times out or ends while the pointer is still down stops looking held.
+    static func looksHeld(turn: UUID?, isTalkActive: Bool) -> Bool {
+        turn != nil && isTalkActive
     }
 
     @discardableResult

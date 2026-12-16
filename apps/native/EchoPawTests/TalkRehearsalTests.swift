@@ -113,6 +113,28 @@ struct TalkRehearsalTests {
         #expect(mic.rehearsalTranscript == nil)
     }
 
+    /// Hold to Talk drew the filled microphone for as long as the pointer stayed down, even after the turn timed out.
+    @Test func holdToTalkStopsLookingHeldWhenTheTurnEnds() async throws {
+        let clock = TestClock()
+        let input = CaptureProbe()
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true },
+                                  worker: input, sleep: clock.sleep) { _ in }
+        defer { mic.stop(); clock.finish() }
+        let turn = mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {})
+        #expect(MicrophonePreferences.looksHeld(turn: turn, isTalkActive: mic.isTalkActive))
+        let limit: Duration = .seconds(8)
+        try await waitUntil { input.started && clock.isWaiting(for: limit) }
+        input.emit(.ready)
+        await drainMainQueue()
+
+        // The pointer is still down, so the view keeps its turn, but the turn is over.
+        clock.elapse(limit)
+        try await waitUntil { !mic.isTalkActive }
+        #expect(turn != nil)
+        #expect(!MicrophonePreferences.looksHeld(turn: turn, isTalkActive: mic.isTalkActive))
+        #expect(!MicrophonePreferences.looksHeld(turn: nil, isTalkActive: true))
+    }
+
     @Test func finalTranscriptPublishesDuringPlaybackSuppression() {
         let now = ContinuousClock.now
         let later = now.advanced(by: .milliseconds(400))
