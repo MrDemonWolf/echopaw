@@ -296,3 +296,23 @@ private struct ShellFixture {
         preferences.remove()
     }
 }
+
+@Suite("UI test storage")
+struct UITestStorageTests {
+    @Test("A new UI test run forgets saved window frames and sidebar splits, and nothing else")
+    func forgetsWindowLayout() throws {
+        let preferences = try TestPreferences()
+        defer { preferences.remove() }
+        let defaults = preferences.defaults
+        defaults.set("42 31 740 596 0 0 1024 768 ", forKey: "NSWindow Frame dashboard")
+        let split = "NSSplitView Subview Frames dashboard, SidebarNavigationSplitView"
+        defaults.set(["0, 0, 200, 596, NO, NO"], forKey: split)
+        defaults.set(true, forKey: "useSampleCharacter")
+
+        UITestStorage.forgetWindowLayout(in: defaults)
+
+        #expect(defaults.object(forKey: "NSWindow Frame dashboard") == nil)
+        #expect(defaults.object(forKey: split) == nil)
+        #expect(defaults.bool(forKey: "useSampleCharacter"))
+    }
+}

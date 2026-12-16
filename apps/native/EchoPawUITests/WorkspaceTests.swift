@@ -453,6 +453,9 @@ final class WorkspaceTests: XCTestCase {
             let window = app.windows["dashboard"]
             let character = window.outlines.firstMatch.staticTexts["Character"]
             XCTAssertTrue(character.waitForExistence(timeout: 5))
+            // Each new app forgets the window frame the last one saved, so the dark launch no longer opens at the
+            // light run's minimum width (CI run 49902097891, 2026-12-16).
+            XCTAssertEqual(window.frame.width, 940, accuracy: 4, "The \(appearance) launch opens at the default width")
             character.click()
 
             let idlePicker = window.buttons["Choose idle image"]

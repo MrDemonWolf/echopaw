@@ -10,9 +10,9 @@ import CryptoKit
 import XCTest
 
 extension XCTestCase {
-    /// EchoPaw with this test's throwaway storage. The Debug app keeps preferences and the saved character in one
-    /// folder in its temporary folder and Keychain items under the suite name. The name is fixed for each test, so
-    /// reruns reuse that storage instead of adding a preferences file on every launch. The run ID is new for each app
+    /// EchoPaw with this test's throwaway storage. The Debug app keeps preferences in a suite named for the test, the
+    /// saved character in a folder in its temporary folder, and Keychain items under the suite name. The name is fixed
+    /// for each test, so reruns reuse that suite instead of adding one on every launch. The run ID is new for each app
     /// made here, so its first launch starts empty, and later launches of the same app keep what the test saved, as
     /// the tests that relaunch need. This runner is sandboxed and cannot reach that storage itself.
     @MainActor func makeEchoPaw() -> XCUIApplication {

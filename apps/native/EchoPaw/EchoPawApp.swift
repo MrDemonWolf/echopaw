@@ -67,7 +67,7 @@ struct EchoPawApp: App {
         if let testID {
             let suite = "com.mrdemonwolf.echopaw.tests." + testID.uuidString
             let storage = UITestStorage(suite: suite, run: environment["ECHOPAW_TEST_STORAGE_RUN"])
-            domain = storage.domain
+            domain = suite
             service = suite
             defaults = storage.defaults
             // The UI test runner is sandboxed and cannot write to this app's temporary folder, so the
@@ -441,40 +441,51 @@ extension PreviewSession {
 }
 
 #if DEBUG
-/// A UI test's throwaway storage: preferences and the saved character in one folder in this app's temporary folder,
-/// and Keychain items under the suite name. Each UI test passes a fixed suite name, so reruns reuse one folder instead
-/// of adding a suite to ~/Library/Preferences on every launch, and a new run ID, which empties everything the first
-/// time an app instance launches. Relaunches of that instance keep the storage, as the tests that relaunch need. A
-/// launch with no run ID keeps what is there, so only a new suite name starts it empty, as before run IDs. Only a
-/// name under com.mrdemonwolf.echopaw.tests. reaches here.
-private struct UITestStorage {
+/// A UI test's throwaway storage: preferences in a suite named for the test, the saved character in a folder in this
+/// app's temporary folder, and Keychain items under the suite name. Each UI test passes a fixed suite name, so reruns
+/// reuse one suite and one folder instead of adding a suite to ~/Library/Preferences on every launch, and a new run
+/// ID, which empties everything the first time an app instance launches. Relaunches of that instance keep the
+/// storage, as the tests that relaunch need. A launch with no run ID keeps what is there, so only a new suite name
+/// starts it empty, as before run IDs. Only a name under com.mrdemonwolf.echopaw.tests. reaches here.
+///
+/// The suite has a plain name, not an absolute path. A domain named by a path read back stale values in a relaunched
+/// app: a write reached the file, but the same process still read the old value and sent no change, so `@AppStorage`
+/// never redrew. Quick Start stayed on its first step after Get started (CI run 49902097891), and a probe on macOS
+/// 27.0.1 (Xcode 27.3) showed the same, while a plain name worked (2026-12-16).
+struct UITestStorage {
     let folder: URL
-    /// The preferences plist's path without its extension. CFPreferences keeps a domain named by an absolute path at
-    /// that path, as the unit tests' throwaway preferences rely on (measured on macOS 27.0.1, 2026-12-16).
-    let domain: String
     let defaults: UserDefaults
 
     init(suite: String, run: String?) {
         let files = FileManager.default
         folder = files.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
         try? files.createDirectory(at: folder, withIntermediateDirectories: true)
-        domain = folder.appending(path: "preferences").path(percentEncoded: false)
-        guard let defaults = UserDefaults(suiteName: domain) else {
-            preconditionFailure("UI test preferences at \(domain) could not be opened")
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            preconditionFailure("UI test preferences \(suite) could not be opened")
         }
         self.defaults = defaults
         let marker = folder.appending(path: "run")
         let previous = try? String(contentsOf: marker, encoding: .utf8)
         let run = run ?? previous ?? UUID().uuidString
         guard previous != run else { return }
-        // Empty the domain through cfprefsd, which keeps a cached copy, and keep its file, which cfprefsd writes to.
-        defaults.removePersistentDomain(forName: domain)
+        // Empty the domain through cfprefsd, which keeps a cached copy.
+        defaults.removePersistentDomain(forName: suite)
         let items = (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for item in items where item.lastPathComponent != "preferences.plist" {
-            try? files.removeItem(at: item)
-        }
+        for item in items { try? files.removeItem(at: item) }
         Self.removeKeychainItems(service: suite)
+        Self.forgetWindowLayout(in: .standard)
         try? Data(run.utf8).write(to: marker)
+    }
+
+    /// Forgets every window frame and sidebar split that AppKit saved for this app, the mascot panel's place included.
+    /// They live in the app's own preferences, outside the test suite, so one test's window size carried into the next
+    /// test's launch (CI run 49902097891, 2026-12-16). A new run then starts at the default size with the sidebar
+    /// shown. A local UI test run also clears the Debug app's own saved layout.
+    static func forgetWindowLayout(in defaults: UserDefaults) {
+        for key in defaults.dictionaryRepresentation().keys
+        where key.hasPrefix("NSWindow Frame ") || key.hasPrefix("NSSplitView Subview Frames ") {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     /// Deletes this suite's Keychain items. It looks first, so a run with none never asks the Keychain to delete.
