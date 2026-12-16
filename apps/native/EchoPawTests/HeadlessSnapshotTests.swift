@@ -428,7 +428,9 @@ private final class SnapshotFixture {
         keys = ProviderKeys(store: store,
                             verification: ProviderKeyVerification { _ in throw URLError(.notConnectedToInternet) },
                             rehearsal: BrainRehearsal { _ in throw URLError(.notConnectedToInternet) })
-        twitch = TwitchConnections(store: store, defaults: preferences, api: api, now: now,
+        // A synthetic client ID, never TwitchClientID.bundled, so the Twitch page shows what a build with a built-in
+        // ID shows: Connect on and no Client ID row.
+        twitch = TwitchConnections(store: store, clientID: "eptestclient", defaults: preferences, api: api, now: now,
                                    pollSleep: { _ in try await Task.sleep(for: .seconds(3600)) })
     }
 
@@ -448,11 +450,10 @@ private final class SnapshotFixture {
         try self.init(api: api, now: { start })
         twitch.restore()
         await keys.reload()
-        try await waitUntil { self.twitch.canEditClientID }
+        try await waitUntil { TwitchRole.allCases.allSatisfy(self.twitch.canConnect) }
         #if DEBUG
         if waitingForTwitch {
             // The Debug fixture hands out a synthetic device code and answers every poll with authorization_pending.
-            try twitch.saveClientID("eptestclient")
             twitch.connect(.broadcaster)
             try await waitUntil {
                 if case .waiting = self.twitch.state(for: .broadcaster) { true } else { false }
