@@ -17,6 +17,8 @@ struct CharacterPack {
     let name: String
     let outfits: [CharacterOutfit]
     let accessories: [CharacterAccessory]
+    /// True when nearly all of the Idle image's outer edge is opaque, so OBS would show a box around the character.
+    let idleHasOpaqueBorder: Bool
     private let anchors: [String: CharacterAnchor]
 
     var idle: NSImage { poses.idle }
@@ -400,6 +402,7 @@ struct CharacterPack {
             blinking: stored.blinking.map { try poseImage($0, named: names.blinking) },
             talkingBlinking: stored.talkingBlinking.map { try poseImage($0, named: names.talkingBlinking) }
         )
+        idleHasOpaqueBorder = Self.hasOpaqueBorder(idle)
         name = Self.displayName(stored.name, fallback: Self.importedFallbackName)
         let outfitAssets = stored.wardrobe?.outfits ?? [:]
         let accessoryAssets = stored.wardrobe?.props ?? [:]
@@ -431,6 +434,39 @@ struct CharacterPack {
             return CharacterAccessory(id: id, name: title, image: image, anchor: asset.anchor,
                                       scale: asset.scale, rotationDegrees: asset.rotationDegrees)
         }
+    }
+
+    /// Samples the alpha of every pixel on the image's outer edge, which costs one pass over about 8,000 pixels at
+    /// the 2048-pixel limit. It runs only on art PackGuard already decoded. Art that touches one or two edges, such
+    /// as a body cut off at the bottom, stays well under the 90 percent line, while a solid background fills it.
+    static func hasOpaqueBorder(_ image: CGImage) -> Bool {
+        switch image.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast: return true
+        default: break
+        }
+        let width = image.width
+        let height = image.height
+        let edges = [
+            CGRect(x: 0, y: 0, width: width, height: 1), CGRect(x: 0, y: height - 1, width: width, height: 1),
+            CGRect(x: 0, y: 1, width: 1, height: height - 2), CGRect(x: width - 1, y: 1, width: 1, height: height - 2),
+        ]
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
+        var opaque = 0
+        var total = 0
+        for edge in edges where edge.size.width > 0 && edge.size.height > 0 {
+            guard let strip = image.cropping(to: edge),
+                  let context = CGContext(data: nil, width: strip.width, height: strip.height, bitsPerComponent: 8,
+                                          bytesPerRow: strip.width * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { continue }
+            context.draw(strip, in: CGRect(x: 0, y: 0, width: strip.width, height: strip.height))
+            guard let data = context.data else { continue }
+            let count = strip.width * strip.height
+            let pixels = data.bindMemory(to: UInt8.self, capacity: count * 4)
+            for pixel in 0..<count where pixels[pixel * 4 + 3] >= 250 { opaque += 1 }
+            total += count
+        }
+        return total > 0 && opaque * 10 >= total * 9
     }
 
     private static func displayName(_ name: String?, fallback: String) -> String {

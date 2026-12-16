@@ -114,9 +114,15 @@ struct CharacterView: View {
                     .wrapsInFull()
                     .accessibilityIdentifier("character.error")
             }
+            if session.character?.idleHasOpaqueBorder == true {
+                OpaqueArtNotice()
+            }
         }
         .onChange(of: session.characterError) { _, error in
             if let error { AccessibilityNotification.Announcement(error).post() }
+        }
+        .onChange(of: session.character?.idleHasOpaqueBorder) { _, opaque in
+            if opaque == true { AccessibilityNotification.Announcement(OpaqueArtNotice.message).post() }
         }
     }
 
@@ -299,6 +305,28 @@ struct CharacterView: View {
             .accessibilityLabel(slot.title)
             .accessibilityValue(selection?.lastPathComponent
                 ?? (pose == nil ? "None supplied" : "No replacement selected"))
+        }
+    }
+
+    /// Shown while the character's Idle image has a solid background, which OBS would show as a box. Green screen
+    /// cannot fix that, because the art draws over the green, so this points to the image guide instead.
+    private struct OpaqueArtNotice: View {
+        static let message = "This art has no transparent background, so viewers will see a box around it. "
+            + "Export it again with a transparent background."
+        /// The docs site is not live yet, so this opens the guide on GitHub (owner decision C13, 2026-12-16).
+        static let guide = URL(string:
+            "https://github.com/MrDemonWolf/echopaw/blob/main/apps/docs/src/content/docs/character/images.md")!
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: EP.space1) {
+                Label(Self.message, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .wrapsInFull()
+                    .accessibilityIdentifier("character.opaqueArt")
+                Link("PNG requirements", destination: Self.guide)
+                    .font(.callout)
+                    .help("Open the PNG requirements guide in your browser")
+            }
         }
     }
 
