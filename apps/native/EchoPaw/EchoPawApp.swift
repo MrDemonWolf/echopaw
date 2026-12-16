@@ -162,14 +162,17 @@ struct EchoPawApp: App {
             CommandGroup(replacing: .appSettings) {
                 OpenWorkspaceSettingsButton(destination: $destination)
             }
-            CommandGroup(after: .help) {
-                OpenOnboardingButton()
+            // Replacing the group drops the system Help item, which said Help isn't available without a help book.
+            CommandGroup(replacing: .help) {
+                HelpMenuItems()
             }
+            WorkspacePageCommands(destination: $destination)
             WorkspaceViewCommands()
             CommandGroup(after: .windowList) {
                 Button(session.captureMenuTitle, action: session.toggleCapture)
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                     .disabled(session.character == nil || session.isStopped)
+                Toggle("Use Green Screen", isOn: $session.usesChromaKey)
                 #if DEBUG
                 OpenGalleryButton()
                 #endif
@@ -188,6 +191,9 @@ struct EchoPawApp: App {
                 Button(session.muteMenuTitle, action: session.toggleMute)
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                     .disabled(session.isStopped)
+                ListeningMenuButton(mic: mic, session: session, preferences: preferences,
+                                    isResetting: shell.isResetting,
+                                    startTitle: "Start Listening", stopTitle: "Stop Listening")
                 Divider()
                 Button("Emergency Stop", action: session.emergencyStop)
                     .keyboardShortcut("k", modifiers: [.command, .shift])
@@ -220,12 +226,12 @@ struct EchoPawApp: App {
         .defaultLaunchBehavior(.suppressed)
         #endif
 
+        // Not removable: it is a safety path. Every item keeps its place, so the menu does not shift as states change.
         MenuBarExtra {
             if shell.isResetting {
                 Text("Resetting EchoPaw…")
             } else {
-                if mic.state != .off { Button("Stop Microphone Listening", action: mic.stop) }
-                PreviewMenu(session: session)
+                PreviewMenu(session: session, mic: mic, preferences: preferences)
             }
         } label: {
             if session.isStopped {
@@ -269,6 +275,8 @@ private struct OpenWorkspaceSettingsButton: View {
 private struct PreviewMenu: View {
     @Environment(\.openWindow) private var openWindow
     let session: PreviewSession
+    let mic: LocalMicrophone
+    let preferences: UserDefaults
 
     var body: some View {
         Button("Open EchoPaw") {
@@ -279,19 +287,122 @@ private struct PreviewMenu: View {
         Button(session.captureMenuTitle, action: session.toggleCapture)
             .disabled(session.character == nil || session.isStopped)
         Divider()
+        // A menu shows text as a dimmed line, so the state reads as status, not as a command.
+        Text("Microphone: \(mic.state.rawValue)")
+        ListeningMenuButton(mic: mic, session: session, preferences: preferences, isResetting: false,
+                            startTitle: "Start Microphone Listening", stopTitle: "Stop Microphone Listening")
+        Divider()
         Button(session.sampleMenuTitle, action: session.toggleTestOutput)
             .disabled(!session.canControlTestOutput)
         Button(session.muteMenuTitle, action: session.toggleMute)
             .disabled(session.isStopped)
-        // Keep the safety action apart from mute, as the Session menu does.
+        // Keep the safety actions apart from mute, as the Session menu does. Both stay put and dim when they do not
+        // apply, so a stop never turns the slot under the pointer into Resume.
         Divider()
-        if session.isStopped {
-            Button("Resume Preview", action: session.resume)
-        } else {
-            Button("Emergency Stop", action: session.emergencyStop)
-        }
+        Button("Emergency Stop", action: session.emergencyStop)
+            .disabled(session.isStopped)
+        Button("Resume Preview", action: session.resume)
+            .disabled(!session.isStopped)
         Divider()
         Button("Quit EchoPaw") { NSApp.terminate(nil) }
+    }
+}
+
+/// Starts or stops microphone listening from a menu, under the same rules as the button on the Microphone page. One
+/// item swaps its title, so the menu keeps its shape. Listening still starts off at launch.
+private struct ListeningMenuButton: View {
+    let mic: LocalMicrophone
+    let session: PreviewSession
+    let isResetting: Bool
+    let startTitle: String
+    let stopTitle: String
+    @AppStorage private var input: String
+    @AppStorage private var followsVoice: Bool
+
+    /// Menus do not inherit the window's preferences store, so read the Microphone page settings from it directly.
+    init(mic: LocalMicrophone, session: PreviewSession, preferences: UserDefaults, isResetting: Bool,
+         startTitle: String, stopTitle: String) {
+        self.mic = mic
+        self.session = session
+        self.isResetting = isResetting
+        self.startTitle = startTitle
+        self.stopTitle = stopTitle
+        _input = AppStorage(wrappedValue: "", "micInput", store: preferences)
+        _followsVoice = AppStorage(wrappedValue: true, "micFollowsVoice", store: preferences)
+    }
+
+    /// Starting needs the mouth switch on Microphone, and waits out a stop, a Talk turn and a permission request.
+    private var canStart: Bool {
+        followsVoice && !session.isStopped && !isResetting && !mic.isTalkActive && !mic.requestingTalkAccess
+    }
+
+    var body: some View {
+        Button(mic.state == .off ? startTitle : stopTitle) {
+            if mic.state != .off {
+                mic.stop()
+            } else if canStart {
+                mic.start(deviceID: input, followsVoice: followsVoice, phrase: nil)
+            }
+        }
+        .disabled(mic.state == .off && !canStart)
+    }
+}
+
+/// View menu items that open each workspace page, numbered in sidebar order. Command-1 to Command-7 were free: the
+/// 2026-12-16 menu probe found no other Command-digit shortcut, and no in-window control uses one.
+private struct WorkspacePageCommands: Commands {
+    @Binding var destination: WorkspacePage
+
+    /// Sidebar order, with Title Case names for the menu.
+    private static let pages: [(page: WorkspacePage, title: String)] = [
+        (.dashboard, "Dashboard"), (.character, "Character"), (.audio, "Output"), (.microphone, "Microphone"),
+        (.twitch, "Twitch"), (.apiKeys, "API Keys"), (.general, "General"),
+    ]
+
+    var body: some Commands {
+        // SwiftUI separates this group from the toolbar and sidebar items below it.
+        CommandGroup(before: .toolbar) {
+            ForEach(Array(Self.pages.enumerated()), id: \.offset) { index, entry in
+                OpenPageButton(title: entry.title, page: entry.page, destination: $destination)
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            }
+        }
+    }
+}
+
+private struct OpenPageButton: View {
+    @Environment(\.openWindow) private var openWindow
+    let title: String
+    let page: WorkspacePage
+    @Binding var destination: WorkspacePage
+
+    var body: some View {
+        Button(title) {
+            destination = page
+            openWindow(id: DashboardView.windowID)
+        }
+    }
+}
+
+/// Help points at the guides on GitHub until the docs site is live (round 2, C13).
+private struct HelpMenuItems: View {
+    @Environment(\.openURL) private var openURL
+
+    static let guides = URL(string: "https://github.com/MrDemonWolf/echopaw/tree/main/apps/docs/src/content/docs")!
+    static let privacy = URL(
+        string: "https://github.com/MrDemonWolf/echopaw/blob/main/apps/docs/src/content/docs/reference/privacy.md"
+    )!
+    static let issues = URL(string: "https://github.com/MrDemonWolf/echopaw/issues")!
+
+    var body: some View {
+        // The system Help item used Command-?, so EchoPaw Help keeps it.
+        Button("EchoPaw Help") { openURL(Self.guides) }
+            .keyboardShortcut("?", modifiers: .command)
+        // UI tests open Quick Start from here by this title.
+        OpenOnboardingButton()
+        Divider()
+        Button("Privacy Policy") { openURL(Self.privacy) }
+        Button("Report an Issue") { openURL(Self.issues) }
     }
 }
 
