@@ -7,8 +7,8 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 
 | Step | Why it matters | Test |
 | --- | --- | --- |
-| [Character images](/character/import/) | Use a matching idle and talking PNG. | Play the sample and check that both poses align. |
-| [Audio](/stream/audio/) and [mascot window](/stream/obs/) | Choose where the wolf speaks and show it in OBS. | Make a local recording and listen for one copy of the sample. |
+| [Character images](/character/import/) | Use a matching idle and talking PNG. | Play the sample line and check that both poses align. |
+| [Output](/stream/audio/) and [mascot window](/stream/obs/) | Choose where the wolf speaks and show it in OBS. | Make a local recording and listen for one copy of the sample line. |
 | [Microphone](/stream/microphone/) | Move the wolf’s mouth from your voice. | Choose **Start listening**, speak and pause, then choose **Stop listening**. |
 | API keys | Choose [OpenAI](/connect/openai/) or [Gemini](/connect/gemini/) for the Brain. Set up [ElevenLabs](/connect/elevenlabs/) separately for Voice. | Look for **Key saved** after the provider accepts the read-only check. |
 | [Twitch accounts](/connect/twitch-broadcaster/) | Sign in separately as broadcaster and [bot](/connect/twitch-bot/). Chat features are coming. | Check the login displayed for each role. |
@@ -25,7 +25,7 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 | Toggle speech mute | **Session > Mute Speech** or **Unmute Speech** | Shift–Command–M |
 | Stop and latch the session | **Emergency stop** in the toolbar or **Session > Emergency Stop** | Shift–Command–K |
 
-Drag the mascot window by its image to reposition it on the Mac. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume Preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
+Drag the mascot window by its image to reposition it on the Mac. It first opens beside the workspace, and EchoPaw remembers where you leave it. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume Preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
 
 ## Reset EchoPaw
 

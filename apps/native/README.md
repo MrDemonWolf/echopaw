@@ -17,7 +17,7 @@ Quit a running older build first. This script builds the shared Xcode scheme and
 3. Click **Audio output** on the dashboard for System Default or an explicit device. A missing selection blocks playback until you choose a usable output.
 4. **Show mascot window** opens the sprite-only panel. Choose it in OBS window capture. **Emergency stop** closes it, stops sound and mic listening, and latches speech mute. Resume and unmute deliberately.
 
-Optional local mic controls live under **Stream → Microphone**. The sample needs no microphone access, provider account or network service. See the [setup guides and shortcuts](../docs/src/content/docs/start/advanced-setup.md). **Window > Show component gallery** is available in Debug.
+Optional local mic controls live under **Stream → Microphone**. The sample needs no microphone access, provider account or network service. See the [setup guides and shortcuts](../docs/src/content/docs/start/advanced-setup.md). **Window > Show Component Gallery** is available in Debug.
 
 ## Development checks
 
