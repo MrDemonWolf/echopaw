@@ -159,7 +159,15 @@ final class PreviewSession {
     /// Every part Resume listed, in display order. The still-off row keeps a place for each until Dismiss or until
     /// all are back on, so a button never slides under the pointer when the part before it turns on.
     private(set) var stillOffSlots: [SessionPart] = []
-    private var previewVisible = false
+    /// Each in-app preview of the character on screen: the Dashboard, Character and Microphone stages, the Quick Start
+    /// step and the Component Gallery. Blinking and Preview blink follow these rather than the workspace window, so a
+    /// page with no character never offers Preview blink and the Quick Start preview blinks with the workspace closed
+    /// (design review round 2, B20).
+    private var previewSurfaces: Set<UUID> = []
+    /// True while at least one preview surface shows the character.
+    private var previewVisible: Bool { !previewSurfaces.isEmpty }
+    /// How many preview surfaces show the character now.
+    var visiblePreviewSurfaces: Int { previewSurfaces.count }
 
     var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         didSet {
@@ -340,9 +348,13 @@ final class PreviewSession {
 
     deinit { blinkTask?.cancel() }
 
-    func setPreviewVisible(_ visible: Bool) {
-        guard previewVisible != visible else { return }
-        updateBlinkSurfaces { previewVisible = visible }
+    /// Notes a preview surface appearing or going away. Each surface passes its own ID, so a surface reported twice
+    /// still counts once, and blinking restarts only when the first surface appears or the last one goes.
+    func setPreviewSurface(_ id: UUID, visible: Bool) {
+        guard previewSurfaces.contains(id) != visible else { return }
+        updateBlinkSurfaces {
+            if visible { previewSurfaces.insert(id) } else { previewSurfaces.remove(id) }
+        }
     }
 
     func setMicrophoneActivity(_ active: Bool) {

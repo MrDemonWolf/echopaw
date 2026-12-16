@@ -127,8 +127,6 @@ struct DashboardView: View {
             toggleInspector: toggleInspector
         ))
         .onChange(of: columns) { _, visibility in sidebarCollapsed = visibility == .detailOnly }
-        .onAppear { session.setPreviewVisible(true) }
-        .onDisappear { session.setPreviewVisible(false) }
         .onChange(of: session.isStopped) { _, stopped in
             if stopped {
                 AccessibilityNotification.Announcement("Stopped. Resume when you are ready.").post()

@@ -33,6 +33,8 @@ struct PreviewSurface: View {
     var heldPose: HeldPose? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
+    /// Counts this stage among the previews on screen, which blinking and Preview blink follow.
+    @State private var surface = UUID()
 
     var body: some View {
         Group {
@@ -66,6 +68,8 @@ struct PreviewSurface: View {
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
         }
+        .onAppear { session.setPreviewSurface(surface, visible: true) }
+        .onDisappear { session.setPreviewSurface(surface, visible: false) }
     }
 }
 
