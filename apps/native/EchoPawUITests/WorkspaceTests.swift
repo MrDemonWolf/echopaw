@@ -270,12 +270,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         guide.buttons["Get started"].click()
         guide.buttons["Continue"].click()
+        // Return chooses the default button, which on the last step confirms the OBS check.
+        XCTAssertTrue(guide.buttons["I saw and heard the mascot"].waitForExistence(timeout: 5))
         app.typeKey(.return, modifierFlags: [])
-        let confirmOBS = guide.buttons["I saw and heard the mascot"]
-        XCTAssertTrue(confirmOBS.exists)
-        confirmOBS.click()
-        XCTAssertTrue(guide.staticTexts["You confirmed picture and sound in OBS"].exists)
-        guide.buttons["Open Dashboard"].click()
+        XCTAssertTrue(guide.staticTexts["You confirmed picture and sound in OBS"].waitForExistence(timeout: 5))
+        let openDashboard = guide.buttons["Open Dashboard"]
+        XCTAssertTrue(openDashboard.waitForExistence(timeout: 5))
+        openDashboard.click()
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.windows["dashboard"].title, "Dashboard")
     }

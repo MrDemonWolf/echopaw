@@ -143,6 +143,7 @@ struct OnboardingView: View {
                 } else {
                     Button("Skip OBS") { finishSetup() }
                     Button("I saw and heard the mascot") { finishSetup(obsChecked: true) }
+                        .keyboardShortcut(.defaultAction)
                 }
             }
         }
