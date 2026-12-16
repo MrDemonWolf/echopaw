@@ -7,7 +7,7 @@ own character or start with the blinking starter wolf, play a line through
 your chosen audio output, and capture it in OBS. Your character works
 offline without accounts or keys.
 
-![EchoPaw dashboard showing the starter wolf and its playback controls](docs/onboarding/screenshots/rehearsal-dashboard.png)
+![EchoPaw dashboard showing the starter wolf and its playback controls](docs/onboarding/screenshots/dashboard-light.png)
 
 ## Features
 
