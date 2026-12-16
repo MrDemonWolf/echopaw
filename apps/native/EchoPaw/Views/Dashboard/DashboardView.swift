@@ -95,7 +95,9 @@ struct DashboardView: View {
                         Button("Emergency stop", systemImage: "stop.circle", action: session.emergencyStop)
                             .labelStyle(.titleAndIcon)
                             .disabled(session.isStopped)
-                            .help(session.isStopped ? "Stopped. Resume preview from the banner when ready."
+                            // Only Dashboard and Character show the banner, so the help names every way back.
+                            .help(session.isStopped
+                                ? "Stopped. Resume from Dashboard, Character or Session > Resume Preview."
                                 : "Stop the session immediately (⇧⌘K)")
                     }
                     // A layout toggle gets its own item, so it does not share a capsule with the safety action.
@@ -333,46 +335,14 @@ struct SessionControls: View {
         .fixedSize()
     }
 
+    /// Stopped, Muted and Output unavailable explain why the buttons beside them are dimmed, so they keep full contrast.
     private var status: some View {
         Text(session.playbackLabel)
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(session.playbackIsBlocked ? HierarchicalShapeStyle.primary : .secondary)
             .fixedSize()
             .accessibilityLabel("Playback")
             .accessibilityValue(session.playbackLabel)
-    }
-}
-
-/// Shows on Dashboard and Character while Emergency stop is latched. It carries the only in-window Resume, away
-/// from the toolbar Emergency stop, so stopping and resuming are separate actions in separate places.
-struct StoppedBanner: View {
-    let session: PreviewSession
-
-    var body: some View {
-        HStack(spacing: EP.space3) {
-            HStack(spacing: EP.space2) {
-                Image(systemName: "stop.circle")
-                    .font(.title2)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Rehearsal stopped")
-                        .font(.headline)
-                    // No vertical fixedSize here: the split view measures a zero size proposal, and a fixed height
-                    // would wrap this line one character at a time (see wrapsInFull).
-                    Text("Sound, listening and the mascot window are off. Speech stays muted after you resume.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("session.stoppedBanner")
-            Button("Resume preview", systemImage: "play.circle", action: session.resume)
-                .fixedSize()
-                .help("Restore controls and keep speech muted")
-        }
-        .padding(EP.space3)
-        .background(.fill.quaternary, in: .rect(cornerRadius: EP.radiusControl))
     }
 }
 

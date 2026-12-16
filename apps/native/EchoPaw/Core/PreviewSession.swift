@@ -210,6 +210,9 @@ final class PreviewSession {
         return "Idle"
     }
 
+    /// True when `playbackLabel` gives the reason the sample line cannot play: Stopped, Output unavailable or Muted.
+    var playbackIsBlocked: Bool { isStopped || !audio.isSelectedOutputAvailable || isMuted }
+
     convenience init(preferences: UserDefaults, testSuite: String?) {
         let storage = testSuite.map {
             FileManager.default.temporaryDirectory.appending(path: $0, directoryHint: .isDirectory)
