@@ -181,7 +181,7 @@ private struct KeyEditor: View {
             SecureField("Paste API key", text: $input)
                 .focused($focused)
                 .disabled(checkTask != nil)
-            Text("EchoPaw sends this key to \(provider.title) to check read access. This uses no text or speech generation.")
+            Text(provider.keyCheckNote)
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Link("Manage keys at " + provider.title, destination: provider.manageKeysURL)
@@ -225,6 +225,20 @@ private struct KeyEditor: View {
         .onDisappear {
             checkTask?.cancel()
             input = ""
+        }
+    }
+}
+
+extension KeyProvider {
+    /// What the key sheet says before the check runs. It names the one permission a restricted key needs, as the
+    /// provider's own dashboard names it. OpenAI lists the model list permission as List models with Read (OpenAI
+    /// role-based access guide, read 2026-12-16). Google AI Studio keys have no such setting.
+    var keyCheckNote: String {
+        let check = "EchoPaw sends this key to \(title) to check that it works. Nothing is generated."
+        return switch self {
+        case .openAI: check + " A restricted key needs read access to List models."
+        case .gemini: check
+        case .elevenLabs: check + " A restricted key needs Voices read access."
         }
     }
 }
