@@ -172,8 +172,9 @@ struct EchoPawApp: App {
             WorkspaceViewCommands()
             // Above Bring All to Front and the list of open windows, where Mac apps put their own window commands,
             // rather than below the window list, where they moved down as windows opened.
+            // The toggling commands ignore a held key, so holding a shortcut never decides on or off by its length.
             CommandGroup(before: .windowArrangement) {
-                Button(session.captureMenuTitle, action: session.toggleCapture)
+                Button(session.captureMenuTitle, action: DoubleClickGuard.ignoringKeyRepeat(session.toggleCapture))
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                     .disabled(session.character == nil || session.isStopped)
                 Toggle("Use Green Screen", isOn: $session.usesChromaKey)
@@ -182,7 +183,7 @@ struct EchoPawApp: App {
                 #endif
             }
             CommandMenu("Character") {
-                Button(session.sampleMenuTitle, action: session.toggleTestOutput)
+                Button(session.sampleMenuTitle, action: DoubleClickGuard.ignoringKeyRepeat(session.toggleTestOutput))
                     .keyboardShortcut("t", modifiers: [.command, .shift])
                     .disabled(!session.canControlTestOutput)
                 Button("Preview Blink", action: session.previewBlink)
@@ -196,7 +197,7 @@ struct EchoPawApp: App {
                 RemoveImportedCharacterButton(session: session)
             }
             CommandMenu("Session") {
-                Button(session.muteMenuTitle, action: session.toggleMute)
+                Button(session.muteMenuTitle, action: DoubleClickGuard.ignoringKeyRepeat(session.toggleMute))
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                     .disabled(session.isStopped)
                 ListeningMenuButton(mic: mic, session: session, preferences: preferences,

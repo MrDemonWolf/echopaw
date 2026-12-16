@@ -104,4 +104,16 @@ final class DoubleClickGuard {
         -> () -> Void {
         { shared.run(turnsOff: turnsOff(), action) }
     }
+
+    /// A menu command action that ignores a held key. On 2026-12-16 a standalone AppKit probe saw NSMenu run a
+    /// shortcut's item once for the key press and once more for each key repeat, so a held Shift-Command-M would mute
+    /// and unmute until the key came up. The SwiftUI menu was not measured. The toggling commands use this, so how long
+    /// a key is held never decides the result. Emergency Stop does not need it: stopping twice is stopping once.
+    static func ignoringKeyRepeat(_ action: @escaping () -> Void,
+                                  currentEvent: @escaping () -> NSEvent? = { NSApp.currentEvent }) -> () -> Void {
+        {
+            if let event = currentEvent(), event.type == .keyDown, event.isARepeat { return }
+            action()
+        }
+    }
 }

@@ -242,6 +242,39 @@ struct DoubleClickGuardTests {
         #expect(runs == 1)
     }
 
+    @Test("A held menu shortcut toggles once, however long the key is held")
+    func heldShortcutTogglesOnce() throws {
+        var toggles = 0
+        let target = MenuTarget(DoubleClickGuard.ignoringKeyRepeat { toggles += 1 })
+        let menu = NSMenu()
+        let item = NSMenuItem(title: "Mute Speech", action: #selector(MenuTarget.fire), keyEquivalent: "m")
+        item.keyEquivalentModifierMask = [.command, .shift]
+        item.target = target
+        menu.addItem(item)
+
+        // One key press, then five repeats, as AppKit sends them while the chord is held.
+        for isARepeat in [false, true, true, true, true, true] {
+            let press = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: "m",
+                charactersIgnoringModifiers: "m", isARepeat: isARepeat, keyCode: UInt16(kVK_ANSI_M)
+            ))
+            try makeCurrent(press)
+            #expect(menu.performKeyEquivalent(with: press), "The menu handles every press, repeat or not")
+        }
+        #expect(toggles == 1)
+
+        // A fresh press is a new choice.
+        let again = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: "m",
+            charactersIgnoringModifiers: "m", isARepeat: false, keyCode: UInt16(kVK_ANSI_M)
+        ))
+        try makeCurrent(again)
+        #expect(menu.performKeyEquivalent(with: again))
+        #expect(toggles == 2)
+    }
+
     /// The still-off row's Dismiss is a borderless button, which SwiftUI backed with an AppKit control on macOS
     /// 27.0.1, so a test can press it with the current event set. SwiftUI draws the row's other buttons itself there,
     /// and no synthetic event pressed those in an offscreen window (probe, 2026-12-16). The hosted runner is on
@@ -342,4 +375,14 @@ private final class TestClock {
         DoubleClickGuard(currentEvent: { [unowned self] in event }, now: { [unowned self] in now },
                          doubleClickInterval: { 0.5 })
     }
+}
+
+/// An NSMenuItem target that runs a closure, as SwiftUI's menu commands do.
+@MainActor
+private final class MenuTarget: NSObject {
+    private let action: () -> Void
+
+    init(_ action: @escaping () -> Void) { self.action = action }
+
+    @objc func fire() { action() }
 }
