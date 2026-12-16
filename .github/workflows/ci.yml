@@ -80,6 +80,7 @@ jobs:
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
             -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawUITests.xcresult" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             -only-testing:EchoPawUITests test-without-building
       - name: Save failure diagnostics
         if: failure()
