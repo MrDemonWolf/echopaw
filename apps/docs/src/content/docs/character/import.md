@@ -16,7 +16,7 @@ You can also drag one PNG from Finder onto a pose row in the inspector. It waits
 
 A drop gets the same checks as a chosen file. The stage takes one folder and a pose row takes one PNG. EchoPaw turns away several items at once, other file types, aliases and symbolic links.
 
-EchoPaw saves one validated import in Application Support. Moving the original files is safe. A failed replacement leaves the previous import intact. **Change character → Use Starter Wolf** switches back to the starter wolf. **Change character → Use Imported Character** switches back to your saved import. **Character → Change character → Remove Imported Character…** deletes the saved import. The **Character** menu in the menu bar has the same items, plus **Mirror Horizontally** and **Auto-blink**. See [uninstall and remove data](/start/install/#uninstall-and-remove-data) for where it lives.
+EchoPaw saves one validated import in Application Support. Moving the original files is safe. A failed replacement leaves the previous import intact. **Change character → Use Starter Wolf** switches back to the starter wolf. **Change character → Use Imported Character** switches back to your saved import. **Character → Change character → Remove Imported Character…** deletes the saved import. The **Character** menu in the menu bar has the same items, plus **Mirror Horizontally** and **Auto-Blink**. See [uninstall and remove data](/start/install/#uninstall-and-remove-data) for where it lives.
 
 ## Add blinking
 
