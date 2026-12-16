@@ -175,12 +175,7 @@ struct MicrophonePreferences: View {
             Text("Try the sample line, then Talk. Wait for Listening locally before speaking. The transcript stays on this Mac and clears after five seconds.")
         }
         .onChange(of: holdingTalk) { _, holding in
-            if holding {
-                heldTurn = beginTalk()
-            } else if let turn = heldTurn {
-                heldTurn = nil
-                mic.endTalk(turn)
-            }
+            Self.holdChanged(holding, turn: &heldTurn, begin: beginTalk) { mic.endTalk($0) }
         }
         .onChange(of: windowIsActive) { _, active in
             if active { mic.refreshInputs() } else { mic.cancelTalk() }
@@ -289,6 +284,20 @@ struct MicrophonePreferences: View {
         let percent = Int(((range.upperBound - level) / (range.upperBound - range.lowerBound) * 100).rounded())
         let spokenLevel = level < 0 ? "minus \(Int(-level))" : "\(Int(level))"
         return "\(percent)%, mouth opens at \(spokenLevel) decibels"
+    }
+
+    /// What a press or release of Hold to Talk does. A press starts a turn on mouse down, so it goes through the double
+    /// click guard like Start Talk. Navigation buttons are not guarded, and on 2026-12-16 a probe build at the minimum
+    /// window, with speech muted and Talk access granted, put the Dashboard's Try Talk… center inside Hold to Talk, so
+    /// the second click of a double click there started a Talk turn. A release always ends the turn its press started.
+    static func holdChanged(_ holding: Bool, turn: inout UUID?, clickGuard: DoubleClickGuard = .shared,
+                            begin: () -> UUID?, end: (UUID) -> Void) {
+        if holding {
+            clickGuard.run { turn = begin() }
+        } else if let held = turn {
+            turn = nil
+            end(held)
+        }
     }
 
     @discardableResult

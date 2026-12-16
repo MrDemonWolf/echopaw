@@ -377,7 +377,10 @@ struct SessionPlaybackButtons: View {
                 ListeningButton(mic: mic, session: session)
             }
             if let tryTalk {
-                Button("Try Talk…", systemImage: "mic", action: tryTalk)
+                // Microphone can open with Hold to Talk under the pointer, so the page change goes through the double
+                // click guard too. Then a click made before the page changed never starts a Talk turn, even when the
+                // app is slow and the click arrives late.
+                Button("Try Talk…", systemImage: "mic", action: DoubleClickGuard.guarded(tryTalk))
                     .help("Open Microphone to try Talk")
             }
         }

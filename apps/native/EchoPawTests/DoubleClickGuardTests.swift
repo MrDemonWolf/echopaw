@@ -196,6 +196,38 @@ struct DoubleClickGuardTests {
         #expect(runs == 2)
     }
 
+    @Test("Hold to Talk never starts a turn on a repeat click, and a release always ends the turn")
+    func holdToTalk() throws {
+        let clock = TestClock()
+        let clickGuard = clock.makeGuard()
+        var turn: UUID?
+        var begun = 0
+        var ended = [UUID]()
+        let begin = { () -> UUID? in
+            begun += 1
+            return UUID()
+        }
+
+        // The second click of a double click on Try Talk… lands on Hold to Talk once Microphone opens.
+        clock.event = try click(.leftMouseDown, count: 2, at: clock.now)
+        MicrophonePreferences.holdChanged(true, turn: &turn, clickGuard: clickGuard, begin: begin) { ended.append($0) }
+        #expect(begun == 0 && turn == nil, "A repeat click starts no turn")
+        clock.event = try click(.leftMouseUp, count: 2, at: clock.now + 0.05)
+        MicrophonePreferences.holdChanged(false, turn: &turn, clickGuard: clickGuard, begin: begin) { ended.append($0) }
+        #expect(ended.isEmpty)
+
+        clock.advance(1)
+        clock.event = try click(.leftMouseDown, count: 1, at: clock.now)
+        MicrophonePreferences.holdChanged(true, turn: &turn, clickGuard: clickGuard, begin: begin) { ended.append($0) }
+        let held = try #require(turn, "A deliberate press starts a turn")
+        #expect(begun == 1)
+        // A release that AppKit counts as part of a burst still ends the turn.
+        clock.event = try click(.leftMouseUp, count: 3, at: clock.now + 0.4)
+        MicrophonePreferences.holdChanged(false, turn: &turn, clickGuard: clickGuard, begin: begin) { ended.append($0) }
+        #expect(ended == [held])
+        #expect(turn == nil)
+    }
+
     @Test("A guarded action reads the app's current event when pressed")
     func readsCurrentEvent() throws {
         var runs = 0
