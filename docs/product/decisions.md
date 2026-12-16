@@ -19,7 +19,7 @@ Status reviewed December 16, 2026. The project brief and its three project pages
 - Personality file name, approved by the owner on December 15, 2026. The file is `soul.md` in lowercase, following the SOUL.md convention other agent tools use for voice and personality. When EchoPaw reads it, `SOUL.md` is accepted too, a folder with both spellings is rejected, and the app labels it Personality. The template opens by saying no file can change EchoPaw's settings or PackGuard. [Write a soul.md](../../apps/docs/src/content/docs/character/soul.mdx)
 - Character skill and prompt license, approved by the owner on December 15, 2026. The character skill with its image prompts and soul.md template (`apps/docs/src/skills/`) and the page prompts (`apps/docs/src/character-kit/page-prompts.md`) are dedicated to the public domain under CC0-1.0, so streamers can paste and adapt them freely. The skill's `license` field, the README and the character pages say so. Make your own character adds, beside the dated copyright caveat, that EchoPaw claims nothing in the characters people make. The app, the docs site code and the rest of the repository stay GPL-3.0. [CC0-1.0 legal code](../../LICENSES/CC0-1.0.txt) · [Make your own character](../../apps/docs/src/content/docs/character/create.mdx)
 - Native design pass, approved by the owner on December 16, 2026 with every recommendation in the [design review](../research/design-review-2026-12-16.md). A1 to A6 and C1 are built. One line per owner call:
-  - B1: the sidebar page Audio & capture is now Output, and API Keys is API keys. The 176-point sidebar token stays while the narrower drawn width is investigated.
+  - B1: the sidebar page Audio & capture is now Output, and API Keys is API keys. The 176-point sidebar token stays. Round 2 found why the sidebar drew narrower and fixed it (C3).
   - B2: the toolbar always shows Emergency stop, disabled while stopped. A Rehearsal stopped banner on Dashboard and Character carries Resume preview, and the Session menu keeps its separate items.
   - B3: Blue 600 `#1178B8` is the app's global accent. Native body text uses the system font, Montserrat stays for display headings, and the app bundles no Roboto. Roboto stays the docs and web body face.
   - B4: the setup window and Help item are Quick Start, the welcome strip reads Ready now, Coming soon and You check it in OBS, the pose is Talking, the Character section is Look, menu and menu bar items use Title Case while in-window buttons keep sentence case, and I saw and heard the mascot is the default button.
@@ -33,6 +33,10 @@ Status reviewed December 16, 2026. The project brief and its three project pages
   - Streamers never enter a client ID. A build without one keeps Connect off and says why.
   - Tokens from another client ID are removed and the role shows Not connected.
   - [Twitch architecture](../architecture/twitch.md)
+- Native design pass round 2, approved by the owner on December 16, 2026 with every recommendation in the [round 2 design review](../research/design-review-round-2-2026-12-16.md). Wave 1 is built. Wave 2 is pending: B1, B7, B9, the shared warning label in B18, B20, B21, A20, C2, C9 and C12. A13, the Twitch half of A10 and the client ID link in B12 no longer apply, because the client ID ships in the app. One line per owner call:
+  - C14: the Rehearsal stopped banner button is Resume. The copy pass makes the rename from Resume preview.
+  - C15: the local character, with its mouth following the microphone, is meant for real streams now. Live arming gates only Twitch chat and AI replies. The copy pass renames the rehearsal wording to say what is off.
+  - The starter personality stays character-neutral, as already shipped.
 
 ## Proposed for the first build
 

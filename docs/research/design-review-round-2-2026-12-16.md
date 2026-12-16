@@ -1,6 +1,22 @@
 # EchoPaw design review, round 2, 2026-12-16
 
-Status: Proposals for owner approval. Nothing here is built.
+Status: Approved by the owner on December 16, 2026 with every recommendation; wave 1 built in fc56022 to 43c2c45; wave 2 pending: B1, B7, B9, the shared `NoticeLabel` in B18, B20, B21, A20, C2, C9 and C12. A13, the Twitch half of A10 and the client ID link in B12 no longer apply. The owner calls are in [decisions](../product/decisions.md).
+
+Owner answers, December 16, 2026: C14, the banner button is Resume. C15, yes: the local character with its mouth following the microphone is usable on a real stream now, and live arming gates only Twitch chat and AI replies. A copy pass makes both renames, so wave 1 leaves the rehearsal and Resume preview strings as they were.
+
+Where wave 1 differs from the proposals:
+
+- A15: the Output page's Mascot window row also gives a short reason while it is dimmed.
+- A19 and B6: "Hear your character" and "Move my character's mouth when I speak" replace the proposed mascot wording, under the character-neutral copy rule.
+- B3: the Sensitivity slider has no tick marks and rounds to whole decibels. There is no hold slider, per C10.
+- B5: the panel also drops its `performClose` override, because Escape still closed it through that path.
+- B6: on Microphone the shared reason row hides while stopped, because the A2 row already names the stop. On Character it hides while the still-off row offers Unmute speech. The Play sample line help names blockers in the Playback status order.
+- B11: the Character menu keeps the proposed "Auto-blink". The copy pass decides whether Title Case makes it "Auto-Blink".
+- B13: a dropped folder replaces the saved imported character without a question, as Import Character Folder does. Whether folder import should confirm first is an open owner question.
+- C1: three fixed chords (Control-Option-Command-K, S or Period) instead of a key recorder. Not measured yet: a press without Accessibility access, over a full-screen app, or on macOS 15.
+- C4: the Dashboard state line is status only, and each control appears once on the page. The still-off row repeats its buttons on purpose. Every Start listening control shares one rule, which also respects a denied microphone.
+- C11: the proposed name is Mouth movement. Microphone, the Playback status and the docs use it, and the copy pass settles it.
+- The UI suite stays at 15 tests for the CI time budget, so the Output row check runs inside the resume test. The headless snapshot set has 68 PNGs.
 
 Update, December 16, 2026: two owner calls landed after this review was written. The Twitch client ID now ships inside the app, as WolfWave does, so the Client ID field goes away; A13, the Twitch half of A10 and the client ID link in B12 no longer apply. A character-neutral copy pass also landed, so proposed strings below use "your character" and keep "starter wolf" for the built-in only.
 
