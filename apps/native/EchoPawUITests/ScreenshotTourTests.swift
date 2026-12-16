@@ -233,8 +233,7 @@ final class ScreenshotTourTests: XCTestCase {
 
     private func launch(_ appearance: String, onboardingCompleted: Bool = false,
                         choosing image: URL? = nil) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         // Opening a page must not ask for microphone access, so a request stops the app instead of showing a prompt.
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         // Twitch sign-in gets a synthetic device code from the Debug app and never contacts Twitch. The synthetic

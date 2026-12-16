@@ -12,8 +12,7 @@ import XCTest
 @MainActor
 final class WorkspaceTests: XCTestCase {
     func testWorkspaceResizeLimitsAndFullScreenShortcut() throws {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchArguments = ["-onboardingCompleted", "YES", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let window = app.windows["dashboard"]
@@ -52,8 +51,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testOfflinePreviewAndDeliberateResume() throws {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         // The double click on Resume below must never start listening, so a microphone request stops the app instead
         // of waiting on a permission prompt.
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
@@ -193,8 +191,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testDashboardOpensTalkRehearsalWithMicrophoneOff() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES"]
         app.launch()
@@ -229,8 +226,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testBrainProviderPersistsWithoutEnablingVoiceOrGeneration() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchArguments = ["-onboardingCompleted", "YES"]
         app.launch()
         openSidebarPage("API keys", in: app)
@@ -268,8 +264,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testAccountPreferencesAndLocalKeyLifecycle() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES"]
         app.launch()
         openSidebarPage("API keys", in: app)
@@ -322,8 +317,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testOnboardingRehearsalAndResume() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         app.launchArguments = ["-useSampleCharacter", "YES"]
         app.launch()
@@ -389,8 +383,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testSkippedOnboardingCanBeReopened() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         app.launchArguments = ["-useSampleCharacter", "YES"]
         app.launch()
@@ -446,8 +439,7 @@ final class WorkspaceTests: XCTestCase {
         try FileManager.default.copyItem(at: sample, to: fixture)
 
         for appearance in ["light", "dark"] {
-            let app = XCUIApplication()
-            app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+            let app = makeEchoPaw()
             // 2026-12-15: XCUITest could not see the open panel on the hosted macOS 26 runner
             // (run 49707422970), so a debug-only hook picks the fixture through the panel's completion.
             app.launchEnvironment["ECHOPAW_TEST_CHOOSE_PNG"] = fixture.path
@@ -543,8 +535,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testSidebarTogglePreservesSelectionAndControls() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let window = app.windows["dashboard"]
@@ -623,8 +614,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testUnreadableSavedCharacterStaysVisible() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         // This runner's sandbox cannot reach the app's storage, so the Debug app writes the bad file itself.
         app.launchEnvironment["ECHOPAW_TEST_UNREADABLE_CHARACTER"] = "1"
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-onboardingCompleted", "YES"]
@@ -666,8 +656,7 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testResetClearsPreferencesAndReopensOnboarding() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        let app = makeEchoPaw()
         app.launchArguments = ["-useSampleCharacter", "YES"]
         app.launch()
         let guide = app.windows["Quick Start"]
