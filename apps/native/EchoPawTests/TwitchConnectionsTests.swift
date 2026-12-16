@@ -240,9 +240,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func legacyPastedClientIDIsClearedAndIgnored() throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         defaults.set("eptestold", forKey: TwitchConnections.legacyClientIDKey)
         let model = TwitchTestServer().model(TwitchTestStore(), defaults: defaults, clientID: "eptestclient")
         #expect(defaults.object(forKey: TwitchConnections.legacyClientIDKey) == nil)
@@ -250,9 +250,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func noBuiltInClientIDKeepsConnectOffAndLeavesSavedAccountsAlone() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         await store.write(server.account(), account: TwitchRole.bot.account)
@@ -275,9 +275,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func accountFromAnotherClientIDShowsDisconnected() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         await store.write(server.account(client: "eptestold"), account: TwitchRole.bot.account)
@@ -296,9 +296,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func validatedTokenFromAnotherClientShowsDisconnected() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         await store.write(server.account(), account: TwitchRole.bot.account)

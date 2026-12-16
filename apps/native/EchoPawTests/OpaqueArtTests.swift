@@ -124,7 +124,8 @@ struct OpaqueArtTests {
     private struct ArtFolders {
         let root = FileManager.default.temporaryDirectory
             .appending(path: "EchoPawOpaqueArt-" + UUID().uuidString, directoryHint: .isDirectory)
-        let suite = "com.mrdemonwolf.echopaw.tests.opaque." + UUID().uuidString
+        /// Keeps the plist inside `root`, so `remove()` deletes it with the folder.
+        var suite: String { TestPreferences.domain(in: root) }
         var pack: URL { root.appending(path: "Fixture Otter", directoryHint: .isDirectory) }
         var storage: URL { root.appending(path: "Characters", directoryHint: .isDirectory) }
 
@@ -142,8 +143,8 @@ struct OpaqueArtTests {
         }
 
         func remove() {
-            try? FileManager.default.removeItem(at: root)
             UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
         }
     }
 }

@@ -101,18 +101,16 @@ struct OutputDeviceTests {
 
 @MainActor
 private struct Fixture {
-    let suite = "com.mrdemonwolf.echopaw.tests.output." + UUID().uuidString
-    let storage = FileManager.default.temporaryDirectory
-        .appending(path: "EchoPawOutput-" + UUID().uuidString, directoryHint: .isDirectory)
+    let testPreferences: TestPreferences
+    let storage: URL
     let preferences: UserDefaults
 
     init() throws {
-        preferences = try #require(UserDefaults(suiteName: suite))
+        testPreferences = try TestPreferences()
+        storage = testPreferences.folder.appending(path: "Characters", directoryHint: .isDirectory)
+        preferences = testPreferences.defaults
         preferences.set(true, forKey: "useSampleCharacter")
     }
 
-    func remove() {
-        try? FileManager.default.removeItem(at: storage)
-        preferences.removePersistentDomain(forName: suite)
-    }
+    func remove() { testPreferences.remove() }
 }

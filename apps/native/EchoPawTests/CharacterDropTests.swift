@@ -145,7 +145,8 @@ struct CharacterDropTests {
 private struct DropWorkspace {
     let root = FileManager.default.temporaryDirectory
         .appending(path: "EchoPawDrop-" + UUID().uuidString, directoryHint: .isDirectory)
-    let suite = "com.mrdemonwolf.echopaw.tests.drop." + UUID().uuidString
+    /// Keeps the plist inside `root`, so `remove()` deletes it with the folder.
+    var suite: String { TestPreferences.domain(in: root) }
     let session: PreviewSession
     let characterImport: CharacterImport
 
@@ -155,7 +156,7 @@ private struct DropWorkspace {
 
     init() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let preferences = try #require(UserDefaults(suiteName: suite))
+        let preferences = try #require(UserDefaults(suiteName: TestPreferences.domain(in: root)))
         let session = PreviewSession(preferences: preferences,
                                      characterStorage: root.appending(path: "Characters", directoryHint: .isDirectory))
         try #require(session.usesStarterWolf)
@@ -252,7 +253,7 @@ private struct DropWorkspace {
     }
 
     func remove() {
-        try? FileManager.default.removeItem(at: root)
         UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: root)
     }
 }
