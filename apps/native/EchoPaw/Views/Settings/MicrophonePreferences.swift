@@ -80,10 +80,12 @@ struct MicrophonePreferences: View {
             if mic.hasTalkAccess {
                 LabeledContent {
                     HStack {
-                        Label("Hold to Talk", systemImage: "mic")
+                        Label("Hold to Talk", systemImage: holdingTalk ? "mic.fill" : "mic")
                             .padding(.horizontal, EP.space3)
                             .padding(.vertical, EP.space2)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: EP.radiusControl))
+                            // A custom control needs its own press state, so the fill deepens while held.
+                            .background(holdingTalk ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.quaternary),
+                                        in: RoundedRectangle(cornerRadius: EP.radiusControl))
                             .contentShape(Rectangle())
                             .gesture(DragGesture(minimumDistance: 0).updating($holdingTalk) { _, pressed, _ in
                                 pressed = true
