@@ -38,6 +38,7 @@ private struct UnitTestHost: App {
 #endif
 
 struct EchoPawApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: EchoPawAppDelegate
     @AppStorage("windowAppearance") private var appearance = "system"
     private var scheme: ColorScheme? {
         switch appearance { case "light": .light; case "dark": .dark; default: nil }
@@ -47,7 +48,7 @@ struct EchoPawApp: App {
     @State private var providerKeys: ProviderKeys
     @State private var twitch: TwitchConnections
     @State private var destination = WorkspacePage.dashboard
-    @State private var isResetting = false
+    @State private var shell: AppShell
     private let preferences: UserDefaults
     private let reset: EchoPawReset
 
@@ -125,22 +126,31 @@ struct EchoPawApp: App {
         }
         _providerKeys = State(initialValue: keys)
         _twitch = State(initialValue: twitch)
+        // The shortcut only ever stops. It registers after launch, and only once the streamer turns it on in General.
+        let stopShortcut = StopShortcut(preferences: defaults) { [weak session] in session?.emergencyStop() }
+        let shell = AppShell(session: session, mic: mic, stopShortcut: stopShortcut)
+        _shell = State(initialValue: shell)
+        // A probe on 2026-12-16 showed the adaptor's delegate is the live one by now, so the Dock menu and the quit
+        // question can reach the session before any window opens.
+        appDelegate.shell = shell
     }
 
     var body: some Scene {
         Window("EchoPaw", id: DashboardView.windowID) {
             DashboardView(session: session, mic: mic, destination: $destination,
-                          isResetting: isResetting, resetApp: resetApp)
+                          isResetting: shell.isResetting, resetApp: resetApp)
                 .defaultAppStorage(preferences)
                 .preferredColorScheme(scheme)
                 .environment(providerKeys)
                 .environment(twitch)
+                .environment(shell.stopShortcut)
+                .modifier(ShareOpenWorkspace(shell: shell))
                 .task {
                     twitch.restore()
                     await providerKeys.reload()
                 }
                 .modifier(OfferOnboarding(preferences: preferences))
-                .disabled(isResetting)
+                .disabled(shell.isResetting)
                 .windowFullScreenBehavior(.disabled)
         }
         .windowToolbarStyle(.unified)
@@ -183,7 +193,7 @@ struct EchoPawApp: App {
                     .keyboardShortcut("k", modifiers: [.command, .shift])
                     .disabled(session.isStopped)
                 Button("Resume Preview", action: session.resume)
-                    .disabled(!session.isStopped || isResetting)
+                    .disabled(!session.isStopped || shell.isResetting)
             }
         }
 
@@ -191,7 +201,8 @@ struct EchoPawApp: App {
             OnboardingView(session: session, destination: $destination)
                 .defaultAppStorage(preferences)
                 .preferredColorScheme(scheme)
-                .disabled(isResetting)
+                .modifier(ShareOpenWorkspace(shell: shell))
+                .disabled(shell.isResetting)
                 .windowFullScreenBehavior(.disabled)
         }
         .windowResizability(.contentMinSize)
@@ -210,7 +221,7 @@ struct EchoPawApp: App {
         #endif
 
         MenuBarExtra {
-            if isResetting {
+            if shell.isResetting {
                 Text("Resetting EchoPaw…")
             } else {
                 if mic.state != .off { Button("Stop Microphone Listening", action: mic.stop) }
@@ -228,13 +239,14 @@ struct EchoPawApp: App {
     }
 
     private func resetApp() async throws {
-        guard !isResetting else { throw CredentialError.busy }
-        isResetting = true
+        guard !shell.isResetting else { throw CredentialError.busy }
+        shell.isResetting = true
         do { try await reset.run(stopping: session.emergencyStop) }
         catch {
-            isResetting = false
+            shell.isResetting = false
             throw error
         }
+        // The shell is still resetting, so this quit skips the quit question.
         NSApp.terminate(nil)
     }
 }
@@ -300,8 +312,8 @@ private struct WorkspaceViewCommands: Commands {
     }
 }
 
-/// Title Case versions of the session titles that in-window buttons show in sentence case.
-private extension PreviewSession {
+/// Title Case versions of the session titles that in-window buttons show in sentence case. The Dock menu uses them too.
+extension PreviewSession {
     var captureMenuTitle: String { isCaptureVisible ? "Hide Mascot Window" : "Show Mascot Window" }
     var sampleMenuTitle: String { audio.isPlaying ? "Stop Sample Line" : "Play Sample Line" }
     var muteMenuTitle: String { isMuted ? "Unmute Speech" : "Mute Speech" }

@@ -1,0 +1,206 @@
+//
+//  AppShellTests.swift
+//  EchoPaw
+//
+//  Created by Nathanial Henniges on 2026-12-16.
+//  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
+//
+
+import AppKit
+import Carbon.HIToolbox
+import Testing
+@testable import EchoPaw
+
+@MainActor
+@Suite("Dock menu and quit question")
+struct AppShellTests {
+    @Test("The Dock menu stops, and while stopped it dims its controls and offers no Resume")
+    func dockMenuStopsAndNeverResumes() throws {
+        let fixture = try ShellFixture()
+        defer { fixture.remove() }
+        let dock = DockMenu(shell: fixture.shell)
+
+        let running = dock.make()
+        #expect(running.items.filter { !$0.isSeparatorItem }.map(\.title)
+            == ["Emergency Stop", "Show Mascot Window", "Mute Speech", "Open EchoPaw"])
+        #expect(running.items.filter { !$0.isSeparatorItem && !$0.isEnabled }.isEmpty)
+        #expect(!running.autoenablesItems, "Dimming must follow the session, not the responder chain")
+
+        try perform("Mute Speech", in: running)
+        #expect(fixture.session.isMuted)
+        #expect(dock.make().items.contains { $0.title == "Unmute Speech" })
+
+        try perform("Emergency Stop", in: dock.make())
+        #expect(fixture.session.isStopped)
+
+        let stopped = dock.make()
+        let titles = stopped.items.map(\.title)
+        #expect(!titles.contains { $0.localizedCaseInsensitiveContains("resume") })
+        #expect(stopped.items.first { $0.title == "Emergency Stop" }?.isEnabled == false)
+        #expect(stopped.items.first { $0.title == "Show Mascot Window" }?.isEnabled == false)
+        #expect(stopped.items.first { $0.title == "Unmute Speech" }?.isEnabled == false)
+        #expect(stopped.items.first { $0.title == "Open EchoPaw" }?.isEnabled == true)
+    }
+
+    @Test("Open EchoPaw in the Dock menu uses the scene's open action")
+    func dockMenuOpensWorkspace() throws {
+        let fixture = try ShellFixture()
+        defer { fixture.remove() }
+        var opened = 0
+        fixture.shell.openWorkspace = { opened += 1 }
+        // Menu items hold their target weakly, as the Dock does, so keep the DockMenu alive like the delegate does.
+        let dock = DockMenu(shell: fixture.shell)
+        let menu = dock.make()
+        let index = try #require(menu.items.firstIndex { $0.title == "Open EchoPaw" })
+        menu.performActionForItem(at: index)
+        #expect(opened == 1)
+    }
+
+    @Test("Quitting asks only while the mascot window is open or the microphone listens")
+    func quitQuestionOnlyWhenLive() {
+        #expect(!QuitQuestion(mascotVisible: false, listening: false).isNeeded)
+        #expect(QuitQuestion(mascotVisible: true, listening: false).isNeeded)
+        #expect(QuitQuestion(mascotVisible: false, listening: true).isNeeded)
+        #expect(QuitQuestion(mascotVisible: true, listening: true).isNeeded)
+        for (mascot, listening) in [(true, false), (false, true), (true, true)] {
+            let message = QuitQuestion(mascotVisible: mascot, listening: listening).message
+            #expect(message.contains("mascot window") == mascot)
+            #expect(message.contains("listening") == listening)
+            #expect(!message.contains("\u{2014}"))
+        }
+    }
+
+    @Test("Cancel is the default button, so Return cancels, and Quit has no key")
+    func quitQuestionDefaultsToCancel() throws {
+        let alert = QuitQuestion(mascotVisible: true, listening: false).makeAlert()
+        #expect(alert.messageText == QuitQuestion.title)
+        #expect(alert.buttons.map(\.title) == [QuitQuestion.cancelTitle, QuitQuestion.quitTitle])
+        #expect(alert.buttons.first?.keyEquivalent == "\r")
+        #expect(alert.buttons.last?.keyEquivalent == "")
+
+        // Without a window on screen, ask the alert's own window which button answers each key.
+        alert.layout()
+        var pressed = [String]()
+        let recorder = ButtonRecorder { pressed.append($0) }
+        for button in alert.buttons {
+            button.target = recorder
+            button.action = #selector(ButtonRecorder.press(_:))
+        }
+        #expect(alert.window.performKeyEquivalent(with: try key("\r", code: kVK_Return)))
+        #expect(pressed == [QuitQuestion.cancelTitle])
+        #expect(QuitQuestion.isEscape(try key("\u{1b}", code: kVK_Escape)))
+        #expect(!QuitQuestion.isEscape(try key("\u{1b}", code: kVK_Escape, modifiers: .command)))
+        #expect(!QuitQuestion.isEscape(try key("q", code: kVK_ANSI_Q)))
+    }
+
+    @Test("Logout, restart, shutdown and Quit All never wait on the question, and Command-Q still does")
+    func systemQuitsSkipTheQuestion() {
+        func quit(reason: OSType?, asAttribute: Bool = true) -> NSAppleEventDescriptor {
+            let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                                               eventID: AEEventID(kAEQuitApplication),
+                                               targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+                                               transactionID: AETransactionID(kAnyTransactionID))
+            if let reason {
+                let value = NSAppleEventDescriptor(enumCode: reason)
+                if asAttribute {
+                    event.setAttribute(value, forKeyword: AEKeyword(kAEQuitReason))
+                } else {
+                    event.setParam(value, forKeyword: AEKeyword(kAEQuitReason))
+                }
+            }
+            return event
+        }
+        for reason in [kAEQuitAll, kAELogOut, kAEReallyLogOut, kAEShowRestartDialog, kAERestart,
+                       kAEShowShutdownDialog, kAEShutDown].map({ OSType($0) }) {
+            #expect(QuitQuestion.isSystemQuit(quit(reason: reason)))
+            #expect(QuitQuestion.isSystemQuit(quit(reason: reason, asAttribute: false)))
+        }
+        #expect(!QuitQuestion.isSystemQuit(quit(reason: nil)), "A plain quit, such as Command-Q, still asks")
+        #expect(!QuitQuestion.isSystemQuit(nil), "A quit with no Apple event, such as the menu item, still asks")
+        let open = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                                          eventID: AEEventID(kAEOpenApplication), targetDescriptor: nil,
+                                          returnID: AEReturnID(kAutoGenerateReturnID),
+                                          transactionID: AETransactionID(kAnyTransactionID))
+        #expect(!QuitQuestion.isSystemQuit(open))
+    }
+
+    @Test("Quitting asks while the mascot window is open, and never during Reset or a power off")
+    func terminateReply() throws {
+        let fixture = try ShellFixture()
+        defer { fixture.remove() }
+        let delegate = EchoPawAppDelegate()
+        delegate.shell = fixture.shell
+        var asked = 0
+        let decline: (QuitQuestion) -> Bool = { _ in asked += 1; return false }
+        let accept: (QuitQuestion) -> Bool = { _ in asked += 1; return true }
+
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow, "Nothing is live")
+        #expect(asked == 0)
+
+        fixture.session.toggleCapture()
+        try #require(fixture.session.isCaptureVisible)
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateCancel)
+        #expect(delegate.terminateReply(for: nil, ask: accept) == .terminateNow)
+        #expect(asked == 2)
+
+        let logout = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                                            eventID: AEEventID(kAEQuitApplication), targetDescriptor: nil,
+                                            returnID: AEReturnID(kAutoGenerateReturnID),
+                                            transactionID: AETransactionID(kAnyTransactionID))
+        logout.setAttribute(NSAppleEventDescriptor(enumCode: OSType(kAEReallyLogOut)),
+                            forKeyword: AEKeyword(kAEQuitReason))
+        #expect(delegate.terminateReply(for: logout, ask: decline) == .terminateNow)
+
+        fixture.shell.isResetting = true
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow)
+        fixture.shell.isResetting = false
+
+        delegate.systemWillPowerOff()
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow)
+        #expect(asked == 2, "Logout, Reset and power off never asked")
+    }
+
+    private func perform(_ title: String, in menu: NSMenu) throws {
+        let index = try #require(menu.items.firstIndex { $0.title == title })
+        menu.performActionForItem(at: index)
+    }
+
+    private func key(_ characters: String, code: Int, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                                      windowNumber: 0, context: nil, characters: characters,
+                                      charactersIgnoringModifiers: characters, isARepeat: false,
+                                      keyCode: UInt16(code)))
+    }
+}
+
+@MainActor
+private final class ButtonRecorder: NSObject {
+    let record: (String) -> Void
+    init(record: @escaping (String) -> Void) { self.record = record }
+    @objc func press(_ sender: NSButton) { record(sender.title) }
+}
+
+/// A shell around the starter wolf with throwaway preferences. The microphone never starts, and the shortcut never
+/// registers, because nothing calls `start()` on it.
+@MainActor
+private struct ShellFixture {
+    let preferences: TestPreferences
+    let session: PreviewSession
+    let shell: AppShell
+
+    init() throws {
+        preferences = try TestPreferences()
+        preferences.defaults.set(true, forKey: "useSampleCharacter")
+        session = PreviewSession(preferences: preferences.defaults,
+                                 characterStorage: preferences.folder.appending(path: "Characters"))
+        let mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }, activity: { _ in })
+        let session = session
+        shell = AppShell(session: session, mic: mic,
+                         stopShortcut: StopShortcut(preferences: preferences.defaults) { session.emergencyStop() })
+    }
+
+    func remove() {
+        if session.isCaptureVisible { session.toggleCapture() }
+        preferences.remove()
+    }
+}

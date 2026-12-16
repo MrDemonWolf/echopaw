@@ -94,6 +94,11 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(window.buttons["Hide mascot window"].waitForExistence(timeout: 5))
         restPointer(in: window)
         keepMascot(of: app, as: "tour-\(appearance)-default-09-obs-mascot")
+
+        // EchoPaw asks before quitting while the mascot window is open, so close it before terminate. The shortcut
+        // works even when the panel covers the Dashboard button, since the panel never takes the keyboard.
+        app.typeKey("o", modifierFlags: [.command, .shift])
+        XCTAssertTrue(window.buttons["Show mascot window"].waitForExistence(timeout: 5))
     }
 
     /// Dashboard and Character at the minimum size, with the inspector shown, holding four picks and hidden, then
