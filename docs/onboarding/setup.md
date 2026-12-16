@@ -6,7 +6,7 @@ Quick Start has a welcome, a playable sample and an optional OBS check: **Welcom
 
 **Check OBS** leads with record, play and play back, then numbers the setup: show the mascot window; in OBS, add macOS Screen Capture in Window Capture mode, select EchoPaw Mascot and turn off **Show cursor**, which OBS turns on by default; add macOS Audio Capture for EchoPaw; record while the sample line plays; stop and play the recording back. [OBS macOS Screen Capture source](https://obsproject.com/kb/macos-screen-capture-source), checked December 16, 2026. After reviewing the recording, the streamer can choose **I saw and heard my character**, which is the default button, so Return chooses it.
 
-When **Play sample line** is dimmed, the line beside it names the reason and offers its fix: **Resume preview** after a stop, **Unmute speech** while muted, and on **Check OBS**, **Choose audio output** when the selected output is missing.
+When **Play sample line** is dimmed, the line beside it names the reason and offers its fix: **Resume preview** after a stop, **Unmute speech** while muted, and on **Check OBS**, **Choose audio output** when the selected output is missing. The same reason view sits under the Character transport, which leaves Resume to its **Rehearsal stopped** banner.
 
 The finish screen reports **Sample line played** or **Sample line skipped**, and **Picture and sound confirmed in OBS** or **OBS check skipped**. **Open Dashboard** closes Quick Start.
 

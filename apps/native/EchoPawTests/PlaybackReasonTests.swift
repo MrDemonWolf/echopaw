@@ -42,6 +42,18 @@ struct PlaybackReasonTests {
         session.emergencyStop()
         #expect(PlaybackReason.Reason(session) == .stopped)
     }
+
+    @Test("Choose audio output under the Character transport fits the minimum window", arguments: [true, false])
+    func characterFixFits(inspector: Bool) throws {
+        let fixture = try ReasonFixture(missingOutput: true)
+        defer { fixture.remove() }
+        try #require(PlaybackReason.Reason(fixture.session) == .outputMissing)
+
+        let view = CharacterView(session: fixture.session, inspector: .constant(inspector), chooseOutput: {})
+        let minimum = NSHostingController(rootView: view).sizeThatFits(in: .zero)
+        #expect(minimum.height <= EP.workspaceMinHeight)
+        #expect(minimum.width <= EP.workspaceMinWidth - EP.sidebarWidth)
+    }
 }
 
 @MainActor

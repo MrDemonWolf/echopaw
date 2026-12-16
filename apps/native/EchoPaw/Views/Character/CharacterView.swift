@@ -12,6 +12,8 @@ import UniformTypeIdentifiers
 struct CharacterView: View {
     @Bindable var session: PreviewSession
     @Binding var inspector: Bool
+    /// Opens the Output page when the selected output is missing.
+    var chooseOutput: (() -> Void)? = nil
     @State private var choosingFolder = false
     @State private var choosingImage = false
     @State private var choosingSlot = Slot.idle
@@ -79,6 +81,10 @@ struct CharacterView: View {
             .padding(EP.space3)
             .fixedSize(horizontal: false, vertical: true)
             .layoutPriority(1)
+            // The Playback line above names the state, so this adds only the fix. The banner holds Resume preview.
+            PlaybackReason(session: session, namesState: false, chooseOutput: chooseOutput)
+                .frame(maxWidth: .infinity)
+                .padding([.horizontal, .bottom], EP.space3)
         }
     }
 

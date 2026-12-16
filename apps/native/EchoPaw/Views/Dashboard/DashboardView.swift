@@ -185,7 +185,8 @@ struct DashboardView: View {
                 SessionDashboard(session: session, chooseOutput: { destination = .audio },
                                  tryTalk: { destination = .microphone },
                                  openCharacter: { destination = .character })
-            case .character: CharacterView(session: session, inspector: $inspector)
+            case .character:
+                CharacterView(session: session, inspector: $inspector, chooseOutput: { destination = .audio })
             case .audio: AudioPreferences(session: session)
             case .microphone:
                 Form { MicrophonePreferences(mic: mic, session: session) }
