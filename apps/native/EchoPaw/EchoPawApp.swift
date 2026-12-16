@@ -9,7 +9,34 @@
 import AppKit
 import SwiftUI
 
+/// Starts EchoPaw, or a windowless host when the unit tests run inside the app.
 @main
+enum EchoPawMain {
+    static func main() {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            UnitTestHost.main()
+            return
+        }
+        #endif
+        EchoPawApp.main()
+    }
+}
+
+#if DEBUG
+/// Hosts the unit tests with no workspace, no Quick Start, no menu bar extra and no Dock icon, so a test run
+/// does not put EchoPaw on the owner's screen. Tests build the views and models they need directly. A test
+/// that shows the mascot panel on purpose still can.
+private struct UnitTestHost: App {
+    init() {
+        BrandType.registerFonts()
+        NSApplication.shared.setActivationPolicy(.accessory)
+    }
+
+    var body: some Scene { Settings { EmptyView() } }
+}
+#endif
+
 struct EchoPawApp: App {
     @AppStorage("windowAppearance") private var appearance = "system"
     private var scheme: ColorScheme? {
@@ -31,8 +58,8 @@ struct EchoPawApp: App {
         var defaults = UserDefaults.standard
         #if DEBUG
         let environment = ProcessInfo.processInfo.environment
+        // Unit tests never reach here (see EchoPawMain), so only UI test launches use throwaway storage.
         let testID = environment["ECHOPAW_CONNECTION_TEST_ID"].flatMap(UUID.init(uuidString:))
-            ?? (environment["XCTestConfigurationFilePath"] == nil ? nil : UUID())
         if let testID {
             let suite = "com.mrdemonwolf.echopaw.tests." + testID.uuidString
             domain = suite
