@@ -7,6 +7,7 @@
 - [Next steps checklist](product/next-steps.md), [live co-host plan](product/live-cohost-plan.md), [roadmap](product/roadmap.md), [cost and performance budgets](product/budgets.md) and [development handoff](product/handoff.md)
 - [Onboarding](onboarding/setup.md), [screen map](onboarding/screen-map.md) and [design system](product/design-system.md)
 - [Naming](research/naming.md) and [icon direction](../assets/icons/)
+- [Code audit, December 2, 2026](research/code-audit-2026-12-02.md)
 
 ## Architecture
 
