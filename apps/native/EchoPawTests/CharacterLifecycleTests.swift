@@ -290,7 +290,8 @@ struct CharacterLifecycleTests {
         let speaking = try workspace.writePNG("new/loud.png", width: 24)
 
         session.importCharacterImages(idle: idle, speaking: small)
-        #expect(session.characterError == PackError.canvasMismatch("talking.png").errorDescription)
+        #expect(session.characterError
+            == PackError.canvasMismatch("small.png (Talking image)", base: "quiet.png (Idle image)").errorDescription)
         #expect(session.pendingImageReplacement == nil)
 
         session.importCharacterImages(idle: idle, speaking: speaking)

@@ -73,7 +73,8 @@ struct CharacterImportTests {
         _ = try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
 
         try makePNG(width: 24, at: speaking)
-        #expect(throws: PackError.canvasMismatch("talking.png")) {
+        // Picked files can have any name, so the error names the file and its pose, not talking.png.
+        #expect(throws: PackError.canvasMismatch("speaking-wolf.png (Talking image)", base: "quiet-wolf.png (Idle image)")) {
             try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
         }
         try FileManager.default.removeItem(at: files.source)
@@ -315,7 +316,7 @@ struct PackGuardTests {
         try setSize(of: speaking, to: PackLimit.fileBytes)
         _ = try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
         try setSize(of: speaking, to: PackLimit.fileBytes + 1)
-        #expect(throws: PackError.fileTooLarge("speaking-wolf.png")) {
+        #expect(throws: PackError.fileTooLarge("speaking-wolf.png (Talking image)")) {
             try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
         }
     }
@@ -566,6 +567,40 @@ struct PackGuardTests {
         #expect(try files.importPack().name == expected)
     }
 
+    @Test("Picked art named after a pose takes its folder's name, unless the folder is a generic one", arguments: [
+        ("Fixture Otter/idle.png", "Fixture Otter"),
+        ("Fixture Otter/Talking_Blink.png", "Fixture Otter"),
+        ("Fixture Otter/idle blink.PNG", "Fixture Otter"),
+        ("Fixture Otter/quiet-otter.png", "quiet-otter"),
+        ("Fixture Otter/idle-final.png", "idle-final"),
+        ("Downloads/idle.png", "Imported character"),
+        ("desktop/IDLE.png", "Imported character"),
+        ("Documents/talking.png", "Imported character"),
+        ("Pictures/blink.png", "Imported character"),
+    ])
+    func pickedNames(path: String, expected: String) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let idle = files.root.appending(path: path)
+        let speaking = files.root.appending(path: "loud.png")
+        try FileManager.default.createDirectory(at: idle.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try makePNG(width: 16, at: idle)
+        try makePNG(width: 16, at: speaking)
+
+        #expect(CharacterPack.pickedName(idle: idle) == expected)
+        #expect(try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage).name == expected)
+        try FileManager.default.removeItem(at: files.storage)
+        #expect(try CharacterPack.startCharacter(idle: idle, speaking: speaking, storageRoot: files.storage).name == expected)
+    }
+
+    @Test("Picked art named after a pose in the home folder or at the disk root is an imported character")
+    func pickedNamesInTopFolders() {
+        let home = URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)
+        #expect(CharacterPack.pickedName(idle: home.appending(path: "idle.png")) == "Imported character")
+        #expect(CharacterPack.pickedName(idle: URL(filePath: "/talking.png")) == "Imported character")
+        #expect(CharacterPack.pickedName(idle: home.appending(path: "Fixture Otter/idle.png")) == "Fixture Otter")
+    }
+
     // MARK: Paths and file types
 
     @Test("Unsafe art paths are rejected, even with a decoy where a careless reader would look",
@@ -623,7 +658,7 @@ struct PackGuardTests {
         try makePNG(width: 16, at: idle)
         try makePNG(width: 16, at: speaking)
         try entry.replace(speaking, outside: files.root.appending(path: "outside.png"))
-        #expect(throws: PackError.sourceUnavailable("speaking-wolf.png")) {
+        #expect(throws: PackError.pickUnavailable("speaking-wolf.png (Talking image)")) {
             try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
         }
     }
@@ -1091,8 +1126,8 @@ private func writeSavedPackXML(to url: URL, pose: Data, nameBytes: Int) throws {
 enum BlinkSlot: CaseIterable, Sendable {
     case blinking, talkingBlinking
 
-    /// The name PackGuard reports for this frame, the same one a folder pack uses.
-    var packName: String { self == .blinking ? "blinking.png" : "talking-blinking.png" }
+    /// The name PackGuard reports for this frame when `file` was picked for it: the file, then its pose.
+    func label(_ file: String) -> String { "\(file) (\(self == .blinking ? "Idle blink" : "Talking blink") image)" }
 
     @MainActor func frame(in pack: CharacterPack) -> NSImage? {
         self == .blinking ? pack.blinking : pack.talkingBlinking
@@ -1104,9 +1139,9 @@ enum ApplyMode: CaseIterable, Sendable {
     case withBaseArt, blinkOnly
 }
 
-/// A picked blink frame takes every PackGuard check that Idle and Talking take, with the same errors,
-/// whether it comes with new base art or goes onto the saved character alone. Each rejection leaves the
-/// saved character byte for byte as it was.
+/// A picked blink frame takes every PackGuard check that Idle and Talking take, whether it comes with new
+/// base art or goes onto the saved character alone. Each error names the picked file and its pose, and each
+/// rejection leaves the saved character byte for byte as it was.
 @MainActor
 @Suite("Blink images picked on the Character page", .timeLimit(.minutes(1)))
 struct PickedBlinkImageTests {
@@ -1119,7 +1154,9 @@ struct PickedBlinkImageTests {
 
         for (width, height) in [(24, 24), (16, 17)] {
             try makePNG(width: width, height: height, at: pick)
-            #expect(throws: PackError.canvasMismatch(slot.packName)) { try apply(pick, as: slot, mode, in: files) }
+            #expect(throws: PackError.canvasMismatch(slot.label("eyes-shut.png"), base: idleName(mode))) {
+                try apply(pick, as: slot, mode, in: files)
+            }
             #expect(try Data(contentsOf: files.savedFile) == before)
         }
     }
@@ -1140,7 +1177,7 @@ struct PickedBlinkImageTests {
 
         for data in [animated] + others {
             try data.write(to: pick)
-            #expect(throws: PackError.invalidPNG(slot.packName)) { try apply(pick, as: slot, mode, in: files) }
+            #expect(throws: PackError.invalidPNG(slot.label("eyes-shut.png"))) { try apply(pick, as: slot, mode, in: files) }
             #expect(try Data(contentsOf: files.savedFile) == before)
         }
     }
@@ -1153,7 +1190,7 @@ struct PickedBlinkImageTests {
         let pick = files.root.appending(path: "eyes-shut.png")
         try makePNG(width: PackLimit.side + 1, height: 16, at: pick)
 
-        #expect(throws: PackError.canvasTooLarge(slot.packName)) { try apply(pick, as: slot, mode, in: files) }
+        #expect(throws: PackError.canvasTooLarge(slot.label("eyes-shut.png"))) { try apply(pick, as: slot, mode, in: files) }
         #expect(try Data(contentsOf: files.savedFile) == before)
     }
 
@@ -1172,7 +1209,7 @@ struct PickedBlinkImageTests {
         #expect(slot.frame(in: pack) != nil)
         let before = try Data(contentsOf: files.savedFile)
         try setSize(of: pick, to: PackLimit.fileBytes + 1)
-        #expect(throws: PackError.fileTooLarge("eyes-shut.png")) { try apply(pick, as: slot, mode, in: files) }
+        #expect(throws: PackError.fileTooLarge(slot.label("eyes-shut.png"))) { try apply(pick, as: slot, mode, in: files) }
         #expect(try Data(contentsOf: files.savedFile) == before)
     }
 
@@ -1187,7 +1224,7 @@ struct PickedBlinkImageTests {
             let pick = files.root.appending(path: "eyes-shut-\(entry).png")
             try makePNG(width: 16, at: pick)
             try entry.replace(pick, outside: files.root.appending(path: "outside-\(entry).png"))
-            #expect(throws: PackError.sourceUnavailable(pick.lastPathComponent)) {
+            #expect(throws: PackError.pickUnavailable(slot.label(pick.lastPathComponent))) {
                 try apply(pick, as: slot, mode, in: files)
             }
             #expect(try Data(contentsOf: files.savedFile) == before)
@@ -1315,6 +1352,11 @@ struct PickedBlinkImageTests {
         }
         _ = try files.importPack()
         return try Data(contentsOf: files.savedFile)
+    }
+
+    /// The Idle frame a picked blink has to match: the picked quiet.png, or the saved character's own.
+    private func idleName(_ mode: ApplyMode) -> String {
+        mode == .withBaseArt ? "quiet.png (Idle image)" : "the saved Idle image"
     }
 
     /// Applies `pick` in `slot`, together with the Idle and Talking picks in `withBaseArt` mode.

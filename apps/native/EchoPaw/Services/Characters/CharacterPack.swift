@@ -165,9 +165,10 @@ struct CharacterPack {
         var stored: StoredPack
         var removals: [String] = []
         var savedName: String?
+        let names = FrameNames(idle: idle, talking: speaking, blinking: blinking, talkingBlinking: talkingBlinking)
         if let idle, let speaking {
             stored = try newStoredPack(idle: idle, speaking: speaking, blinking: blinking,
-                                       talkingBlinking: talkingBlinking)
+                                       talkingBlinking: talkingBlinking, names: names)
             // A saved pack that no longer opens, or no longer passes PackGuard, is replaced,
             // just like Import folder replaces it.
             if let saved = try? savedStoredPack(storageRoot: storageRoot), (try? Self(saved)) != nil {
@@ -180,15 +181,15 @@ struct CharacterPack {
             guard (try? Self(saved)) != nil else { throw PackError.savedUnavailable }
             stored = saved
             savedName = displayName(saved.name, fallback: importedFallbackName)
-            if let blinking { stored.blinking = try readPicked(blinking) }
-            if let talkingBlinking { stored.talkingBlinking = try readPicked(talkingBlinking) }
+            if let blinking { stored.blinking = try readPicked(blinking, as: names.blinking) }
+            if let talkingBlinking { stored.talkingBlinking = try readPicked(talkingBlinking, as: names.talkingBlinking) }
         } else {
             throw PackError.baseImagesNeeded
         }
         // Both paths end here, so every picked frame passes the same checks, size cap and approval.
         let pack: Self
         do {
-            pack = try Self(stored)
+            pack = try Self(stored, names: names)
         } catch PackError.packTooLarge where stored.wardrobe?.props.isEmpty == false {
             // Larger base art can use up the pixel budget, so the accessories have to go too.
             let wardrobe = stored.wardrobe
@@ -196,7 +197,7 @@ struct CharacterPack {
                 "the \(displayName(prop.name, fallback: id)) accessory"
             }
             stored.wardrobe = wardrobe.map { .init(outfits: $0.outfits, props: [:], anchors: $0.anchors) }
-            pack = try Self(stored)
+            pack = try Self(stored, names: names)
         }
         // Check the size before asking, so the streamer never agrees to a pack that cannot be saved.
         let data = try encoded(stored)
@@ -211,28 +212,83 @@ struct CharacterPack {
     /// blink frames, outfits and accessories included, so ask the streamer first.
     static func startCharacter(idle: URL, speaking: URL, blinking: URL? = nil, talkingBlinking: URL? = nil,
                                storageRoot: URL? = nil) throws -> Self {
-        try save(newStoredPack(idle: idle, speaking: speaking, blinking: blinking, talkingBlinking: talkingBlinking),
-                 storageRoot: storageRoot)
+        let names = FrameNames(idle: idle, talking: speaking, blinking: blinking, talkingBlinking: talkingBlinking)
+        return try save(newStoredPack(idle: idle, speaking: speaking, blinking: blinking,
+                                      talkingBlinking: talkingBlinking, names: names),
+                        storageRoot: storageRoot, names: names)
     }
 
-    /// A pack with only the picked art, named after the idle file.
-    private static func newStoredPack(idle: URL, speaking: URL, blinking: URL?,
-                                      talkingBlinking: URL?) throws -> StoredPack {
+    /// A pack with only the picked art, named by `pickedName(idle:)`.
+    private static func newStoredPack(idle: URL, speaking: URL, blinking: URL?, talkingBlinking: URL?,
+                                      names: FrameNames) throws -> StoredPack {
         try StoredPack(
-            name: idle.deletingPathExtension().lastPathComponent,
-            idle: readPicked(idle), talking: readPicked(speaking),
-            blinking: blinking.map { try readPicked($0) }, talkingBlinking: talkingBlinking.map { try readPicked($0) }
+            name: pickedName(idle: idle),
+            idle: readPicked(idle, as: names.idle), talking: readPicked(speaking, as: names.talking),
+            blinking: blinking.map { try readPicked($0, as: names.blinking) },
+            talkingBlinking: talkingBlinking.map { try readPicked($0, as: names.talkingBlinking) }
         )
     }
 
-    /// Reads one PNG the streamer picked, with the same per-file cap as a pack file.
-    private static func readPicked(_ url: URL) throws -> Data {
+    /// The name for a character made from picked PNGs. The 2026-12-16 design review found art picked as idle.png
+    /// made a heading that read "idle", so a file named after a pose takes its folder's name instead, unless that
+    /// folder is a generic one such as Downloads. Then it is "Imported character", as for a pack with no name.
+    static func pickedName(idle: URL) -> String {
+        let file = idle.deletingPathExtension().lastPathComponent
+        let pose = file.lowercased().replacing(/[ _]+/, with: "-")
+        guard poseWords.contains(pose) else { return file }
+        let parent = idle.deletingLastPathComponent().standardizedFileURL
+        let folder = parent.lastPathComponent
+        let home = URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory).standardizedFileURL
+        guard !genericFolders.contains(folder.lowercased()), folder != "/", parent.path != home.path else {
+            return importedFallbackName
+        }
+        return folder
+    }
+
+    /// File names that describe a pose rather than a character, after lowercasing and joining words with dashes.
+    private static let poseWords: Set = [
+        "idle", "talking", "talk", "speaking", "blinking", "blink", "idle-blink", "idle-blinking",
+        "talking-blink", "talking-blinking", "talk-blink",
+    ]
+
+    /// Folders that hold anything, so their names say nothing about the character.
+    private static let genericFolders: Set = ["downloads", "desktop", "documents", "pictures"]
+
+    /// Reads one PNG the streamer picked, with the same per-file cap as a pack file. Errors use `label`, which names
+    /// the picked file and its pose.
+    private static func readPicked(_ url: URL, as label: String) throws -> Data {
         let hasScope = url.startAccessingSecurityScopedResource()
         defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
         let file = open(url.path, fileFlags)
-        guard file >= 0 else { throw PackError.sourceUnavailable(url.lastPathComponent) }
+        guard file >= 0 else { throw PackError.pickUnavailable(label) }
         defer { close(file) }
-        return try read(file, maximumBytes: maximumPNGBytes, name: url.lastPathComponent)
+        do {
+            return try read(file, maximumBytes: maximumPNGBytes, name: label)
+        } catch PackError.sourceUnavailable {
+            // Folder wording asks for a file in the folder, which does not fit a picked file.
+            throw PackError.pickUnavailable(label)
+        }
+    }
+
+    /// What PackGuard errors call each frame. A folder pack uses its fixed filenames. Picked files can have any
+    /// name, so their errors give the file and the pose, and a frame that was not picked is the saved one.
+    struct FrameNames {
+        var idle = "idle.png"
+        var talking = "talking.png"
+        var blinking = "blinking.png"
+        var talkingBlinking = "talking-blinking.png"
+
+        init() {}
+
+        init(idle: URL?, talking: URL?, blinking: URL?, talkingBlinking: URL?) {
+            func name(_ url: URL?, _ pose: String) -> String {
+                url.map { "\($0.lastPathComponent) (\(pose) image)" } ?? "the saved \(pose) image"
+            }
+            self.idle = name(idle, "Idle")
+            self.talking = name(talking, "Talking")
+            self.blinking = name(blinking, "Idle blink")
+            self.talkingBlinking = name(talkingBlinking, "Talking blink")
+        }
     }
 
     /// Moves the saved name, unpicked blink frames, outfits and accessories onto new base art, and
@@ -279,8 +335,8 @@ struct CharacterPack {
         return CGSize(width: width, height: height)
     }
 
-    private static func save(_ stored: StoredPack, storageRoot: URL?) throws -> Self {
-        let pack = try Self(stored)
+    private static func save(_ stored: StoredPack, storageRoot: URL?, names: FrameNames = FrameNames()) throws -> Self {
+        let pack = try Self(stored, names: names)
         try write(encoded(stored), storageRoot: storageRoot)
         return pack
     }
@@ -328,21 +384,21 @@ struct CharacterPack {
         )
     }
 
-    private init(_ stored: StoredPack) throws {
+    private init(_ stored: StoredPack, names: FrameNames = FrameNames()) throws {
         var remainingPixels = 16 * 1024 * 1024
-        let idle = try Self.decodePNG(stored.idle, name: "idle.png", remainingPixels: &remainingPixels)
+        let idle = try Self.decodePNG(stored.idle, name: names.idle, remainingPixels: &remainingPixels)
         let size = NSSize(width: idle.width, height: idle.height)
         func poseImage(_ data: Data, named name: String) throws -> NSImage {
             let image = try Self.decodePNG(data, name: name, remainingPixels: &remainingPixels)
             guard image.width == idle.width, image.height == idle.height else {
-                throw PackError.canvasMismatch(name)
+                throw PackError.canvasMismatch(name, base: names.idle)
             }
             return NSImage(cgImage: image, size: size)
         }
         poses = try CharacterPoses(
-            idle: NSImage(cgImage: idle, size: size), talking: poseImage(stored.talking, named: "talking.png"),
-            blinking: stored.blinking.map { try poseImage($0, named: "blinking.png") },
-            talkingBlinking: stored.talkingBlinking.map { try poseImage($0, named: "talking-blinking.png") }
+            idle: NSImage(cgImage: idle, size: size), talking: poseImage(stored.talking, named: names.talking),
+            blinking: stored.blinking.map { try poseImage($0, named: names.blinking) },
+            talkingBlinking: stored.talkingBlinking.map { try poseImage($0, named: names.talkingBlinking) }
         )
         name = Self.displayName(stored.name, fallback: Self.importedFallbackName)
         let outfitAssets = stored.wardrobe?.outfits ?? [:]
@@ -478,7 +534,8 @@ enum PackError: LocalizedError, Equatable {
     case fileTooLarge(String)
     case invalidPNG(String)
     case canvasTooLarge(String)
-    case canvasMismatch(String)
+    /// The frame, then the Idle frame it has to match.
+    case canvasMismatch(String, base: String = "idle.png")
     case unsupportedManifest
     case invalidWardrobe
     case invalidPath
@@ -487,11 +544,13 @@ enum PackError: LocalizedError, Equatable {
     case saveFailed
     case removeFailed
     case baseImagesNeeded
+    /// A PNG picked on the Character page could not be read.
+    case pickUnavailable(String)
 
     var errorDescription: String? {
         switch self {
         case .sampleUnavailable:
-            "The sample character is missing from this build."
+            "The starter wolf is missing from this build."
         case .savedUnavailable:
             "The saved character could not be opened. Import it again, or remove it from Change character."
         case .folderUnavailable:
@@ -504,8 +563,8 @@ enum PackError: LocalizedError, Equatable {
             "\(name) could not be opened as a static PNG."
         case let .canvasTooLarge(name):
             "\(name) must be 2048 × 2048 pixels or smaller."
-        case let .canvasMismatch(name):
-            "Export \(name) with the same canvas size as idle.png."
+        case let .canvasMismatch(name, base):
+            "Export \(name) with the same canvas size as \(base)."
         case .unsupportedManifest:
             "Use version 1 of the character manifest."
         case .invalidWardrobe:
@@ -522,6 +581,8 @@ enum PackError: LocalizedError, Equatable {
             "The saved character could not be removed. Check folder permissions and try again."
         case .baseImagesNeeded:
             "Choose both Idle and Talking images. To add only blink images, switch to your imported character first."
+        case let .pickUnavailable(name):
+            "\(name) could not be read. Choose a regular PNG file, not an alias or symbolic link."
         }
     }
 }
