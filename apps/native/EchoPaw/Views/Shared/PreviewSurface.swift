@@ -22,6 +22,7 @@ enum BrandType {
 
 struct PreviewSurface: View {
     let session: PreviewSession
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -37,12 +38,14 @@ struct PreviewSurface: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
+            // 2026-12-16: at 0.07 the CI tour shots measured tiles at about 1.15:1 on white and 1.18:1 in dark.
+            // With the label color's own alpha, 0.04 works out to about 1.08:1 on paper and 1.10:1 in dark.
             Rectangle()
-                .fill(.primary.opacity(0.07))
+                .fill(.primary.opacity(0.04))
                 .mask {
                     Rectangle().fill(ImagePaint(image: Image("TransparencyTile"), scale: EP.space4 / 16))
                 }
-                .background(Color(nsColor: .windowBackgroundColor))
+                .background(colorScheme == .dark ? Color(nsColor: .windowBackgroundColor) : EP.paper)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
         }
