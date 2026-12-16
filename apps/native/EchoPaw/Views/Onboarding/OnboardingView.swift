@@ -178,7 +178,7 @@ struct OnboardingView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            Text("The sample plays offline and needs no microphone access.")
+            Text("The sample line plays offline and needs no microphone access.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -212,7 +212,7 @@ struct OnboardingView: View {
             Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
                 .disabled(session.character == nil || session.isStopped)
             Text("Add a macOS Audio Capture source for EchoPaw. Use a single source for the mascot’s audio to avoid doubling it.")
-            Text("Play the sample while recording and watch the mascot’s mixer meter. Play back the recording to check that you see the mascot and hear its line once.")
+            Text("Play the sample line while recording and watch the mascot’s mixer meter. Play back the recording to check that you see the mascot and hear its line once.")
             testSoundButton
             playbackHelp
             Link("OBS audio capture guide", destination: URL(string: "https://obsproject.com/kb/macos-desktop-audio-capture-guide")!)
@@ -233,7 +233,7 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
                 Text(completion.obsChecked ? "You confirmed picture and sound in OBS" : "OBS picture and sound check skipped")
             }
-            Text("Play the sample from Dashboard anytime. To run these steps again, choose Quick Start from Help or the EchoPaw menu bar item.")
+            Text("Play the sample line from Dashboard anytime. To run these steps again, choose Quick Start from Help or the EchoPaw menu bar item.")
         }
     }
 
