@@ -84,23 +84,6 @@ extension View {
     }
 }
 
-struct StatusRow: View {
-    let title: String
-    let symbol: String
-    let value: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: EP.space2) {
-            Image(systemName: symbol)
-                .frame(width: 18).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(title)
-            Spacer(minLength: EP.space2)
-            Text(value).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 struct TalkingButton: View {
     let session: PreviewSession
 
