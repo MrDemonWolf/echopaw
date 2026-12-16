@@ -82,10 +82,10 @@ struct EchoPawApp: App {
         #if DEBUG
         let mic = environment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] == "1"
             ? LocalMicrophone(authorize: { preconditionFailure("Quick Start requested microphone permission") },
-                              activity: onMicrophoneActivity)
-            : LocalMicrophone(activity: onMicrophoneActivity)
+                              preferences: defaults, activity: onMicrophoneActivity)
+            : LocalMicrophone(preferences: defaults, activity: onMicrophoneActivity)
         #else
-        let mic = LocalMicrophone(activity: onMicrophoneActivity)
+        let mic = LocalMicrophone(preferences: defaults, activity: onMicrophoneActivity)
         #endif
         session.onPlaybackChange = { [weak mic] in mic?.setPlaying($0) }
         _session = State(initialValue: session)
