@@ -123,6 +123,83 @@ struct TalkRehearsalTests {
         #expect(TalkTranscript.shouldPublish(isFinal: false, playing: false, now: later, suppressUntil: later))
     }
 
+    @Test func finalTranscriptEndsTurnAndShowsWords() async throws {
+        let input = CaptureProbe()
+        var released = false
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true }, worker: input) { _ in }
+        defer { mic.stop() }
+        _ = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }) { released = true })
+        try await waitUntil { input.started }
+        input.emit(.ready)
+        input.emit(.transcript("Synthetic final", isFinal: true))
+        await drainMainQueue()
+
+        #expect(mic.rehearsalTranscript == "Synthetic final")
+        #expect(!mic.isTalkActive)
+        #expect(released)
+        #expect(!input.acceptsAudio)
+        #expect(mic.state == .off)
+    }
+
+    @Test func emptyFinalTranscriptReportsNoWords() async throws {
+        let input = CaptureProbe()
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true }, worker: input) { _ in }
+        defer { mic.stop() }
+        _ = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {}))
+        try await waitUntil { input.started }
+        input.emit(.ready)
+        input.emit(.transcript("", isFinal: true))
+        await drainMainQueue()
+
+        #expect(mic.rehearsalTranscript == nil)
+        #expect(mic.message == "No words recognized. Wait for Listening locally before speaking.")
+    }
+
+    @Test func restartIgnoresWordsFromTheStoppedRun() async throws {
+        let input = CaptureProbe()
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true }, worker: input) { _ in }
+        defer { mic.stop() }
+        _ = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {}))
+        try await waitUntil { input.started }
+        input.emit(.ready)
+        await drainMainQueue()
+        let old = try #require(input.current)
+        mic.stop()
+
+        _ = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {}))
+        try await waitUntil { input.runCount == 2 }
+        input.emit(.ready)
+        await drainMainQueue()
+        // Partial words never end the turn, so only the main-queue run check can drop them.
+        old.notify(.transcript("Words from the stopped run", isFinal: false))
+        await drainMainQueue()
+        mic.endTalk()
+
+        #expect(mic.rehearsalTranscript == nil)
+        #expect(mic.message == "No words recognized. Wait for Listening locally before speaking.")
+    }
+
+    @Test func captureFailureEndsTalkAndDropsLaterEvents() async throws {
+        let input = CaptureProbe()
+        var released = false
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true }, worker: input) { _ in }
+        defer { mic.stop() }
+        _ = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }) { released = true })
+        try await waitUntil { input.started }
+        let reason = "Synthetic capture failure."
+        input.emit(.failed(reason))
+        input.emit(.ready)
+        input.emit(.transcript("After the failure", isFinal: true))
+        await drainMainQueue()
+
+        #expect(mic.state == .off)
+        #expect(!mic.isTalkActive)
+        #expect(released)
+        #expect(mic.message == reason)
+        #expect(mic.rehearsalTranscript == nil)
+        #expect(!input.acceptsAudio)
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         let limit = ContinuousClock.now.advanced(by: .seconds(2))
         while !condition(), ContinuousClock.now < limit {
@@ -156,19 +233,24 @@ private final class TestClock {
 }
 
 private final class CaptureProbe: MicrophoneCapture {
-    private struct Run: Sendable {
+    struct Run: Sendable {
         let allowed: OSAllocatedUnfairLock<Bool>
         let notify: @Sendable (MicrophoneEvent) -> Void
     }
 
     private let run = OSAllocatedUnfairLock<Run?>(initialState: nil)
+    private let starts = OSAllocatedUnfairLock(initialState: 0)
 
     var started: Bool { run.withLock { $0 != nil } }
     var acceptsAudio: Bool { run.withLock { $0?.allowed.withLock { $0 } ?? false } }
+    /// The latest run, kept so a test can send events from it after a restart.
+    var current: Run? { run.withLock { $0 } }
+    var runCount: Int { starts.withLock { $0 } }
 
     func start(id: String, mode: MicrophoneMode, allowed: OSAllocatedUnfairLock<Bool>,
                notify: @escaping @Sendable (MicrophoneEvent) -> Void) {
         run.withLock { $0 = Run(allowed: allowed, notify: notify) }
+        starts.withLock { $0 += 1 }
     }
 
     func emit(_ event: MicrophoneEvent) { run.withLock { $0 }?.notify(event) }
