@@ -118,6 +118,7 @@ struct EchoPawApp: App {
         .defaultSize(width: 940, height: 710)
         .defaultLaunchBehavior(.presented)
         .commands {
+            // Menu bar and menu bar extra items use Title Case. In-window buttons keep sentence case.
             CommandGroup(replacing: .appSettings) {
                 OpenWorkspaceSettingsButton(destination: $destination)
             }
@@ -126,7 +127,7 @@ struct EchoPawApp: App {
             }
             WorkspaceViewCommands()
             CommandGroup(after: .windowList) {
-                Button(session.captureActionTitle, action: session.toggleCapture)
+                Button(session.captureMenuTitle, action: session.toggleCapture)
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                     .disabled(session.character == nil || session.isStopped)
                 #if DEBUG
@@ -134,24 +135,24 @@ struct EchoPawApp: App {
                 #endif
             }
             CommandMenu("Character") {
-                Button(session.testOutputActionTitle, action: session.toggleTestOutput)
+                Button(session.sampleMenuTitle, action: session.toggleTestOutput)
                     .keyboardShortcut("t", modifiers: [.command, .shift])
                     .disabled(!session.canControlTestOutput)
-                Button("Preview blink", action: session.previewBlink)
+                Button("Preview Blink", action: session.previewBlink)
                     .keyboardShortcut("b", modifiers: [.command, .shift])
                     .disabled(!session.canPreviewBlink)
                 Divider()
-                ImportedCharacterMenuItems(session: session)
+                ImportedCharacterMenuItems(session: session, titleCase: true)
             }
             CommandMenu("Session") {
-                Button(session.isMuted ? "Unmute speech" : "Mute speech", action: session.toggleMute)
+                Button(session.muteMenuTitle, action: session.toggleMute)
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                     .disabled(session.isStopped)
                 Divider()
-                Button("Emergency stop", action: session.emergencyStop)
+                Button("Emergency Stop", action: session.emergencyStop)
                     .keyboardShortcut("k", modifiers: [.command, .shift])
                     .disabled(session.isStopped)
-                Button("Resume preview", action: session.resume)
+                Button("Resume Preview", action: session.resume)
                     .disabled(!session.isStopped || isResetting)
             }
         }
@@ -182,7 +183,7 @@ struct EchoPawApp: App {
             if isResetting {
                 Text("Resetting EchoPaw…")
             } else {
-                if mic.state != .off { Button("Stop microphone listening", action: mic.stop) }
+                if mic.state != .off { Button("Stop Microphone Listening", action: mic.stop) }
                 PreviewMenu(session: session)
             }
         } label: {
@@ -233,17 +234,19 @@ private struct PreviewMenu: View {
             NSApp.activate()
         }
         OpenOnboardingButton()
-        Button(session.captureActionTitle, action: session.toggleCapture)
+        Button(session.captureMenuTitle, action: session.toggleCapture)
             .disabled(session.character == nil || session.isStopped)
         Divider()
-        Button(session.testOutputActionTitle, action: session.toggleTestOutput)
+        Button(session.sampleMenuTitle, action: session.toggleTestOutput)
             .disabled(!session.canControlTestOutput)
-        Button(session.isMuted ? "Unmute speech" : "Mute speech", action: session.toggleMute)
+        Button(session.muteMenuTitle, action: session.toggleMute)
             .disabled(session.isStopped)
+        // Keep the safety action apart from mute, as the Session menu does.
+        Divider()
         if session.isStopped {
-            Button("Resume preview", action: session.resume)
+            Button("Resume Preview", action: session.resume)
         } else {
-            Button("Emergency stop", action: session.emergencyStop)
+            Button("Emergency Stop", action: session.emergencyStop)
         }
         Divider()
         Button("Quit EchoPaw") { NSApp.terminate(nil) }
@@ -267,9 +270,16 @@ private struct WorkspaceViewCommands: Commands {
     }
 }
 
+/// Title Case versions of the session titles that in-window buttons show in sentence case.
+private extension PreviewSession {
+    var captureMenuTitle: String { isCaptureVisible ? "Hide Mascot Window" : "Show Mascot Window" }
+    var sampleMenuTitle: String { audio.isPlaying ? "Stop Sample Line" : "Play Sample Line" }
+    var muteMenuTitle: String { isMuted ? "Unmute Speech" : "Mute Speech" }
+}
+
 #if DEBUG
 private struct OpenGalleryButton: View {
     @Environment(\.openWindow) private var openWindow
-    var body: some View { Button("Show component gallery") { openWindow(id: "component-gallery") } }
+    var body: some View { Button("Show Component Gallery") { openWindow(id: "component-gallery") } }
 }
 #endif

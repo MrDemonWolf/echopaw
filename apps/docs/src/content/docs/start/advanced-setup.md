@@ -19,13 +19,13 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 | --- | --- | --- |
 | Show or hide navigation | Sidebar button in the window toolbar, or **View > Show Sidebar** or **Hide Sidebar** | Control–Command–S |
 | Show or hide character settings | Inspector button in the Character toolbar, or **View > Show Inspector** or **Hide Inspector** | Control–Command–I |
-| Open or hide the OBS mascot window | **Window > Show mascot window** or **Hide mascot window** | Shift–Command–O |
-| Play or stop the sample line | **Character > Play sample line** or **Stop sample line** | Shift–Command–T |
-| Blink on demand | **Character > Preview blink** when the pack has closed-eye art | Shift–Command–B |
-| Toggle speech mute | **Session > Mute speech** or **Unmute speech** | Shift–Command–M |
-| Stop and latch the session | **Emergency stop** in the toolbar or **Session > Emergency stop** | Shift–Command–K |
+| Open or hide the OBS mascot window | **Window > Show Mascot Window** or **Hide Mascot Window** | Shift–Command–O |
+| Play or stop the sample line | **Character > Play Sample Line** or **Stop Sample Line** | Shift–Command–T |
+| Blink on demand | **Character > Preview Blink** when the pack has closed-eye art | Shift–Command–B |
+| Toggle speech mute | **Session > Mute Speech** or **Unmute Speech** | Shift–Command–M |
+| Stop and latch the session | **Emergency stop** in the toolbar or **Session > Emergency Stop** | Shift–Command–K |
 
-Drag the mascot window by its image to reposition it on the Mac. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
+Drag the mascot window by its image to reposition it on the Mac. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume Preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
 
 ## Reset EchoPaw
 

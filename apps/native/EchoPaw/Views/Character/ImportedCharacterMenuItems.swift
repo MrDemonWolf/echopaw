@@ -12,12 +12,16 @@ import SwiftUI
 struct ImportedCharacterMenuItems: View {
     @Environment(\.openWindow) private var openWindow
     let session: PreviewSession
+    /// The menu bar uses Title Case. The in-window Change character menu keeps the sentence case of its other items.
+    var titleCase = false
 
     var body: some View {
-        Button("Use imported character", systemImage: "photo.artframe", action: session.useImportedCharacter)
+        Button(titleCase ? "Use Imported Character" : "Use imported character", systemImage: "photo.artframe",
+               action: session.useImportedCharacter)
             .disabled(!session.canUseImportedCharacter)
         Divider()
-        Button("Remove imported character…", systemImage: "trash", role: .destructive) {
+        Button(titleCase ? "Remove Imported Character…" : "Remove imported character…", systemImage: "trash",
+               role: .destructive) {
             session.requestImportedCharacterRemoval()
             // The confirmation lives in the main window, so bring it forward when the menu bar asks.
             openWindow(id: DashboardView.windowID)

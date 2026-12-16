@@ -69,10 +69,10 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(window.wait(for: \.title, toEqual: "General", timeout: 5))
         sidebar.staticTexts["Dashboard"].click()
         app.menuBars.menuBarItems["Character"].click()
-        XCTAssertTrue(app.menuItems["Preview blink"].exists)
+        XCTAssertTrue(app.menuItems["Preview Blink"].exists)
         app.typeKey(.escape, modifierFlags: [])
         app.menuBars.menuBarItems["Session"].click()
-        XCTAssertTrue(app.menuItems["Emergency stop"].exists)
+        XCTAssertTrue(app.menuItems["Emergency Stop"].exists)
         app.typeKey(.escape, modifierFlags: [])
         let preview = app.buttons["Play sample line"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
