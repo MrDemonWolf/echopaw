@@ -99,7 +99,7 @@ struct CharacterView: View {
             if let error = session.characterError {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .wrapsInFull()
                     .accessibilityIdentifier("character.error")
             }
         }

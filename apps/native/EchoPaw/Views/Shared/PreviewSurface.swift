@@ -58,6 +58,17 @@ struct PreviewSurface: View {
     }
 }
 
+extension View {
+    /// Wraps a notice at the width it gets and never truncates it. The workspace split view takes each column's
+    /// minimum height from a zero size proposal, where this text would wrap one character per line, so the minimum
+    /// width bounds that measurement. CI run 49719650693 (2026-12-15) laid out the dashboard 1801 pt tall without it.
+    /// Stay under 383 pt, the narrowest a notice gets at the minimum window size, so real layouts do not change.
+    func wrapsInFull() -> some View {
+        fixedSize(horizontal: false, vertical: true)
+            .frame(minWidth: 240, alignment: .leading)
+    }
+}
+
 struct StatusRow: View {
     let title: String
     let symbol: String

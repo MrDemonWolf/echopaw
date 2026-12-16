@@ -169,7 +169,7 @@ struct DashboardView: View {
     }
 }
 
-private struct SessionDashboard: View {
+struct SessionDashboard: View {
     let session: PreviewSession
     let chooseOutput: () -> Void
     let tryTalk: () -> Void
@@ -228,7 +228,7 @@ private struct SessionDashboard: View {
             if let error = session.audio.lastError {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .wrapsInFull()
             }
         }
         .padding(EP.space4)
@@ -239,7 +239,7 @@ private struct SessionDashboard: View {
             Label("Your saved character could not be opened, so the starter wolf is filling in. Open Character to import it again or remove it.",
                   systemImage: "exclamationmark.triangle")
                 .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
+                .wrapsInFull()
                 .accessibilityIdentifier("dashboard.characterError")
             Spacer(minLength: 0)
             Button("Open Character", action: openCharacter)
