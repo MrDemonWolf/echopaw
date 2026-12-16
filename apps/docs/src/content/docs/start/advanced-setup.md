@@ -19,7 +19,7 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 | --- | --- | --- |
 | Open a page | **View > Dashboard** through **View > General**, in sidebar order | Command–1 to Command–7 |
 | Show or hide navigation | Sidebar button in the window toolbar, or **View > Show Sidebar** or **Hide Sidebar** | Control–Command–S |
-| Show or hide character settings | Inspector button in the Character toolbar, or **View > Show Inspector** or **Hide Inspector** | Control–Command–I |
+| Show or hide character settings | Inspector button in the Character toolbar, or **View > Show Inspector** or **Hide Inspector**. In a narrow window the settings hide by themselves, and showing them hides the sidebar to make room. | Control–Command–I |
 | Open or hide the OBS mascot window | **Window > Show Mascot Window** or **Hide Mascot Window** | Shift–Command–O |
 | Play or stop the sample line | **Character > Play Sample Line** or **Stop Sample Line** | Shift–Command–T |
 | Blink on demand | **Character > Preview Blink** when the pack has closed-eye art | Shift–Command–B |
