@@ -431,6 +431,9 @@ final class WorkspaceTests: XCTestCase {
         let window = app.windows["dashboard"]
         let notice = window.descendants(matching: .any).matching(identifier: "dashboard.characterError").firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        // In CI run 49719650693 (2026-12-15) the notice existed while it was laid out above the screen, so check
+        // that each message sits inside the window, not only that it exists.
+        XCTAssertTrue(window.frame.contains(notice.frame), "The saved character notice should fit inside the window")
         window.buttons["Open Character"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
 
@@ -439,10 +442,12 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
         let error = window.descendants(matching: .any).matching(identifier: "character.error").firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertTrue(window.frame.contains(error.frame), "The Character error should fit inside the window")
         // The error belongs in the Character header, so hiding the inspector must not hide it.
         app.typeKey("i", modifierFlags: [.command, .control])
         XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
         XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertTrue(window.frame.contains(error.frame), "The Character error should fit with the inspector hidden")
     }
 
     private func keepScreenshot(_ name: String, of window: XCUIElement) {
