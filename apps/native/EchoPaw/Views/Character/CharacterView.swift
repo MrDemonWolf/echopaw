@@ -68,6 +68,8 @@ struct CharacterView: View {
                 HStack { previewButtons }.fixedSize(horizontal: true, vertical: false)
                 VStack { previewButtons }
             }
+            // Same size as the Dashboard transport, which shares Play sample line.
+            .controlSize(.large)
             .frame(maxWidth: .infinity)
             .padding(EP.space3)
             .fixedSize(horizontal: false, vertical: true)
