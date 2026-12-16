@@ -17,6 +17,7 @@ Status reviewed December 15, 2026. The project brief and its three project pages
   - A character's personality describes delivery only. EchoPaw owns the rating and the innuendo setting.
   - PackGuard checks outgoing speech and chat against the active policy, including applicable platform rules.
 - Personality file name, approved by the owner on December 15, 2026. The file is `soul.md` in lowercase, following the SOUL.md convention other agent tools use for voice and personality. When EchoPaw reads it, `SOUL.md` is accepted too, a folder with both spellings is rejected, and the app labels it Personality. The template opens by saying no file can change EchoPaw's settings or PackGuard. [Write a soul.md](../../apps/docs/src/content/docs/character/soul.mdx)
+- Character skill and prompt license, approved by the owner on December 15, 2026. The character skill with its image prompts and soul.md template (`apps/docs/src/skills/`) and the page prompts (`apps/docs/src/character-kit/page-prompts.md`) are dedicated to the public domain under CC0-1.0, so streamers can paste and adapt them freely. The skill's `license` field, the README and the character pages say so. Make your own character adds, beside the dated copyright caveat, that EchoPaw claims nothing in the characters people make. The app, the docs site code and the rest of the repository stay GPL-3.0. [CC0-1.0 legal code](../../LICENSES/CC0-1.0.txt) · [Make your own character](../../apps/docs/src/content/docs/character/create.mdx)
 
 ## Proposed for the first build
 
@@ -38,7 +39,6 @@ Status reviewed December 15, 2026. The project brief and its three project pages
 | OBS alpha and device-loss recovery | Record evidence on macOS 15 and a current macOS release. Check capture and routing at normal stream load. |
 | Voice plan, model and rights | Confirm actual account entitlement, compatible voice and broadcast license. Check metering and format support before choosing the production profile. |
 | Controls, speech and IPC | Verify VoiceOver, reduced motion and background shortcuts. Prove local wake reliability, then test Elgato hardware and packaging before promising it. |
-| License for the character skill and prompts | They ship in the repository under GPL-3.0 today, which is awkward for text that streamers paste into chats and adapt. Recommendation: CC0-1.0 for `apps/docs/src/skills/` and the prompt text, stated in the skill's `license` field and on the page, plus a plain line that EchoPaw claims nothing in the characters people make, beside the dated copyright caveat. [Character tools research](../research/ai-character-tools.md) |
 
 ### Mild innuendo opt-in
 

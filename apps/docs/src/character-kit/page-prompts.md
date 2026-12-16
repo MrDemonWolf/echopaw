@@ -2,6 +2,8 @@
 
 The brainstorm and soul.md prompts appear only on the docs pages. The skill runs its own interview and fills its own soul.md template, so it never emits these two. Everything the skill does emit lives only in `../skills/echopaw-character/SKILL.md`.
 
+License: CC0-1.0, like the skill. See `LICENSES/CC0-1.0.txt` at the repository root.
+
 ### Prompt: Brainstorm
 
 ```text

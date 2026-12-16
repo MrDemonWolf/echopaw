@@ -1,6 +1,7 @@
 ---
 name: echopaw-character
 description: Helps a streamer make an original EchoPaw mascot. Interviews them, then writes image prompts, the pack folder layout, a checklist that matches EchoPaw pack limits and an optional soul.md.
+license: CC0-1.0
 ---
 
 # EchoPaw character skill
