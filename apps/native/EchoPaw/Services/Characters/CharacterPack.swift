@@ -150,23 +150,42 @@ struct CharacterPack {
         return try save(stored, storageRoot: storageRoot)
     }
 
-    /// Replaces only the Idle and Speaking art of the saved imported character. Its name, blink
-    /// frames, outfits and accessories stay whenever they still fit the new images. Anything that
-    /// no longer fits is removed only when `approved` already names it. Otherwise this throws
-    /// `ReplacementNeedsConfirmation` and leaves the saved character untouched. With `askingFirst`,
-    /// nothing is written: this always throws `ReplacementNeedsConfirmation` with what would
-    /// change, so the streamer can agree before a saved character they cannot see changes.
-    static func importImages(idle: URL, speaking: URL, storageRoot: URL? = nil,
-                             removing approved: [String] = [], askingFirst: Bool = false) throws -> Self {
-        var stored = try newStoredPack(idle: idle, speaking: speaking)
+    /// Replaces only the picked art of the saved imported character. With Idle and Speaking, its
+    /// name, unpicked blink frames, outfits and accessories stay whenever they still fit the new
+    /// images. Blink images alone go onto the saved character as it is, so it has to open and pass
+    /// PackGuard first. Either way, `Self(stored)` below checks every picked frame just like Import
+    /// folder. Anything that no longer fits is removed only when `approved` already names it.
+    /// Otherwise this throws `ReplacementNeedsConfirmation` and leaves the saved character
+    /// untouched. With `askingFirst`, nothing is written: this always throws
+    /// `ReplacementNeedsConfirmation` with what would change, so the streamer can agree before a
+    /// saved character they cannot see changes.
+    static func importImages(idle: URL?, speaking: URL?, blinking: URL? = nil, talkingBlinking: URL? = nil,
+                             storageRoot: URL? = nil, removing approved: [String] = [],
+                             askingFirst: Bool = false) throws -> Self {
+        var stored: StoredPack
         var removals: [String] = []
         var savedName: String?
-        // A saved pack that no longer opens, or no longer passes PackGuard, is replaced,
-        // just like Import folder replaces it.
-        if let saved = try? savedStoredPack(storageRoot: storageRoot), (try? Self(saved)) != nil {
+        if let idle, let speaking {
+            stored = try newStoredPack(idle: idle, speaking: speaking, blinking: blinking,
+                                       talkingBlinking: talkingBlinking)
+            // A saved pack that no longer opens, or no longer passes PackGuard, is replaced,
+            // just like Import folder replaces it.
+            if let saved = try? savedStoredPack(storageRoot: storageRoot), (try? Self(saved)) != nil {
+                savedName = displayName(saved.name, fallback: importedFallbackName)
+                removals = keepExtras(from: saved, in: &stored)
+            }
+        } else if idle == nil, speaking == nil, blinking != nil || talkingBlinking != nil {
+            // Blink frames alone change the saved character, so it has to exist, open and pass PackGuard first.
+            guard let saved = try savedStoredPack(storageRoot: storageRoot) else { throw PackError.baseImagesNeeded }
+            guard (try? Self(saved)) != nil else { throw PackError.savedUnavailable }
+            stored = saved
             savedName = displayName(saved.name, fallback: importedFallbackName)
-            removals = keepExtras(from: saved, in: &stored)
+            if let blinking { stored.blinking = try readPicked(blinking) }
+            if let talkingBlinking { stored.talkingBlinking = try readPicked(talkingBlinking) }
+        } else {
+            throw PackError.baseImagesNeeded
         }
+        // Both paths end here, so every picked frame passes the same checks, size cap and approval.
         let pack: Self
         do {
             pack = try Self(stored)
@@ -188,41 +207,47 @@ struct CharacterPack {
         return pack
     }
 
-    /// Starts a new character from just these two images. It replaces any saved imported
-    /// character, blink frames, outfits and accessories included, so ask the streamer first.
-    static func startCharacter(idle: URL, speaking: URL, storageRoot: URL? = nil) throws -> Self {
-        try save(newStoredPack(idle: idle, speaking: speaking), storageRoot: storageRoot)
+    /// Starts a new character from just these images. It replaces any saved imported character,
+    /// blink frames, outfits and accessories included, so ask the streamer first.
+    static func startCharacter(idle: URL, speaking: URL, blinking: URL? = nil, talkingBlinking: URL? = nil,
+                               storageRoot: URL? = nil) throws -> Self {
+        try save(newStoredPack(idle: idle, speaking: speaking, blinking: blinking, talkingBlinking: talkingBlinking),
+                 storageRoot: storageRoot)
     }
 
-    /// A pack with only base art, named after the idle file.
-    private static func newStoredPack(idle: URL, speaking: URL) throws -> StoredPack {
-        func source(_ url: URL) throws -> Data {
-            let hasScope = url.startAccessingSecurityScopedResource()
-            defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
-            let file = open(url.path, fileFlags)
-            guard file >= 0 else { throw PackError.sourceUnavailable(url.lastPathComponent) }
-            defer { close(file) }
-            return try read(file, maximumBytes: maximumPNGBytes, name: url.lastPathComponent)
-        }
-
-        return try StoredPack(
+    /// A pack with only the picked art, named after the idle file.
+    private static func newStoredPack(idle: URL, speaking: URL, blinking: URL?,
+                                      talkingBlinking: URL?) throws -> StoredPack {
+        try StoredPack(
             name: idle.deletingPathExtension().lastPathComponent,
-            idle: source(idle), talking: source(speaking), blinking: nil, talkingBlinking: nil
+            idle: readPicked(idle), talking: readPicked(speaking),
+            blinking: blinking.map { try readPicked($0) }, talkingBlinking: talkingBlinking.map { try readPicked($0) }
         )
     }
 
-    /// Moves the saved name, blink frames, outfits and accessories onto new base art, and
-    /// returns what does not fit the new canvas in plain words.
+    /// Reads one PNG the streamer picked, with the same per-file cap as a pack file.
+    private static func readPicked(_ url: URL) throws -> Data {
+        let hasScope = url.startAccessingSecurityScopedResource()
+        defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
+        let file = open(url.path, fileFlags)
+        guard file >= 0 else { throw PackError.sourceUnavailable(url.lastPathComponent) }
+        defer { close(file) }
+        return try read(file, maximumBytes: maximumPNGBytes, name: url.lastPathComponent)
+    }
+
+    /// Moves the saved name, unpicked blink frames, outfits and accessories onto new base art, and
+    /// returns what does not fit the new canvas in plain words. A picked blink frame replaces the
+    /// saved one, so it is never listed.
     private static func keepExtras(from saved: StoredPack, in stored: inout StoredPack) -> [String] {
         guard let canvas = canvasSize(of: stored.idle) else { return [] }
         func fits(_ data: Data) -> Bool { canvasSize(of: data) == canvas }
 
         var removals: [String] = []
         stored.name = saved.name
-        if let blinking = saved.blinking {
+        if let blinking = saved.blinking, stored.blinking == nil {
             if fits(blinking) { stored.blinking = blinking } else { removals.append("the blink frame") }
         }
-        if let talkingBlinking = saved.talkingBlinking {
+        if let talkingBlinking = saved.talkingBlinking, stored.talkingBlinking == nil {
             if fits(talkingBlinking) {
                 stored.talkingBlinking = talkingBlinking
             } else {
@@ -461,6 +486,7 @@ enum PackError: LocalizedError, Equatable {
     case renderFailed
     case saveFailed
     case removeFailed
+    case baseImagesNeeded
 
     var errorDescription: String? {
         switch self {
@@ -494,6 +520,8 @@ enum PackError: LocalizedError, Equatable {
             "The character could not be saved. Free some space or check folder permissions and try again."
         case .removeFailed:
             "The saved character could not be removed. Check folder permissions and try again."
+        case .baseImagesNeeded:
+            "Choose both Idle and Speaking images. To add only blink images, switch to your imported character first."
         }
     }
 }

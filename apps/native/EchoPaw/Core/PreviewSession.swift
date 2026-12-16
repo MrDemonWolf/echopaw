@@ -15,7 +15,7 @@ import Observation
 final class PreviewSession {
     typealias BlinkScheduler = @MainActor (Duration, @escaping @MainActor () -> Void) -> Task<Void, Never>
 
-    /// New Idle and Speaking art waiting for the streamer's answer, and what it changes in plain words.
+    /// New character art waiting for the streamer's answer, and what it changes in plain words.
     struct ImageReplacement {
         /// A saved character the starter wolf is hiding, so the streamer cannot see what changes.
         enum HiddenCharacter: Equatable {
@@ -25,8 +25,10 @@ final class PreviewSession {
             case unreadable
         }
 
-        let idle: URL
-        let speaking: URL
+        let idle: URL?
+        let speaking: URL?
+        let blinking: URL?
+        let talkingBlinking: URL?
         /// Saved art that no longer fits the new images.
         let removals: [String]
         /// Set while the starter wolf is on screen. Nil when the saved character itself is showing.
@@ -44,12 +46,20 @@ final class PreviewSession {
             let removed = removals.formatted(.list(type: .and))
             switch hiddenCharacter {
             case let .named(name):
-                let kept = removals.isEmpty
-                    ? "Its name, blink frames, outfits and accessories stay."
-                    : "Some of its art no longer fits, so EchoPaw will also remove \(removed). Everything else stays."
-                return "The starter wolf is on screen. These images replace the Idle and Speaking art of \(name), "
+                // Picked blink frames replace the saved ones, so the message stops promising they stay.
+                let picksBlinks = blinking != nil || talkingBlinking != nil
+                let kept = if !removals.isEmpty {
+                    "Some of its art no longer fits, so EchoPaw will also remove \(removed). Everything else stays."
+                } else if picksBlinks {
+                    "Everything else stays."
+                } else {
+                    "Its name, blink frames, outfits and accessories stay."
+                }
+                let art = picksBlinks ? "matching art" : "Idle and Speaking art"
+                let images = picksBlinks ? "these images" : "these two images"
+                return "The starter wolf is on screen. These images replace the \(art) of \(name), "
                     + "your saved character. \(kept) To start fresh, choose Start new character. "
-                    + "That replaces \(name) with just these two images."
+                    + "That replaces \(name) with just \(images)."
             case .unreadable:
                 return "Your saved character could not be opened. These images replace it with a new character."
             case nil:
@@ -271,36 +281,62 @@ final class PreviewSession {
         }
     }
 
-    /// Replaces the Idle and Speaking art of the saved character. This asks first through
-    /// `pendingImageReplacement` when some saved art no longer fits, and always while the starter
-    /// wolf hides the saved character, since the streamer cannot see what would change.
-    func importCharacterImages(idle: URL, speaking: URL) {
-        replaceImages(idle: idle, speaking: speaking, approved: nil)
+    /// Replaces the picked art of the saved character. Blink images alone go onto the imported
+    /// character on screen, and `applyImagesBlocker` says why other picks cannot apply. This asks
+    /// first through `pendingImageReplacement` when some saved art no longer fits, and always while
+    /// the starter wolf hides the saved character, since the streamer cannot see what would change.
+    func importCharacterImages(idle: URL?, speaking: URL?, blinking: URL? = nil, talkingBlinking: URL? = nil) {
+        replaceImages(idle: idle, speaking: speaking, blinking: blinking, talkingBlinking: talkingBlinking,
+                      approved: nil)
     }
 
     /// Applies images after the streamer agrees to what `pendingImageReplacement` described.
     func applyImageReplacement(_ approved: ImageReplacement) {
-        replaceImages(idle: approved.idle, speaking: approved.speaking, approved: approved)
+        replaceImages(idle: approved.idle, speaking: approved.speaking, blinking: approved.blinking,
+                      talkingBlinking: approved.talkingBlinking, approved: approved)
     }
 
-    /// Starts a new character from just the two images. This replaces the saved character, so
-    /// only the confirmation that says so calls it.
+    /// Why Apply images cannot use these picks yet, or nil when it can.
+    func applyImagesBlocker(idle: Bool, speaking: Bool, blinks: Bool) -> String? {
+        if idle != speaking { return "Choose Idle and Speaking together." }
+        if idle { return nil }
+        if !blinks { return PackError.baseImagesNeeded.localizedDescription }
+        if !usesStarterWolf, hasSavedCharacter, character != nil { return nil }
+        if canUseImportedCharacter, !savedCharacterFailedToLoad {
+            return "Switch to your imported character to add only blink images, or choose Idle and Speaking too."
+        }
+        return "The starter wolf is built in. Choose Idle and Speaking too to make your own character."
+    }
+
+    /// Starts a new character from just the picked images. This replaces the saved character, so
+    /// only the confirmation that says so calls it. It needs Idle and Speaking.
     func startCharacter(from approved: ImageReplacement) {
         pendingImageReplacement = nil
+        guard let idle = approved.idle, let speaking = approved.speaking else {
+            importError = PackError.baseImagesNeeded.localizedDescription
+            return
+        }
         importCharacter(event: "Started a new character") {
-            try CharacterPack.startCharacter(idle: approved.idle, speaking: approved.speaking,
-                                             storageRoot: characterStorage)
+            try CharacterPack.startCharacter(idle: idle, speaking: speaking, blinking: approved.blinking,
+                                             talkingBlinking: approved.talkingBlinking, storageRoot: characterStorage)
         }
     }
 
-    private func replaceImages(idle: URL, speaking: URL, approved: ImageReplacement?) {
+    private func replaceImages(idle: URL?, speaking: URL?, blinking: URL?, talkingBlinking: URL?,
+                               approved: ImageReplacement?) {
         pendingImageReplacement = nil
+        if let reason = applyImagesBlocker(idle: idle != nil, speaking: speaking != nil,
+                                           blinks: blinking != nil || talkingBlinking != nil) {
+            importError = reason
+            return
+        }
         let hidesSavedCharacter = usesStarterWolf && hasSavedCharacter
         let look = (outfit: outfitID, accessories: accessoryIDs, mirrored: isMirrored)
         let pack: CharacterPack
         do {
             pack = try CharacterPack.importImages(
-                idle: idle, speaking: speaking, storageRoot: characterStorage,
+                idle: idle, speaking: speaking, blinking: blinking, talkingBlinking: talkingBlinking,
+                storageRoot: characterStorage,
                 removing: approved?.removals ?? [],
                 askingFirst: hidesSavedCharacter && approved?.hiddenCharacter == nil
             )
@@ -315,7 +351,8 @@ final class PreviewSession {
             // An earlier failure no longer applies to these images, but a saved character that
             // failed at launch stays reported until the streamer picks a character.
             importError = savedCharacterFailedToLoad ? PackError.savedUnavailable.localizedDescription : nil
-            pendingImageReplacement = ImageReplacement(idle: idle, speaking: speaking,
+            pendingImageReplacement = ImageReplacement(idle: idle, speaking: speaking, blinking: blinking,
+                                                       talkingBlinking: talkingBlinking,
                                                        removals: confirmation.removals, hiddenCharacter: hidden)
             return
         } catch {

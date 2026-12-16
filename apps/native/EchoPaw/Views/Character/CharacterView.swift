@@ -14,9 +14,8 @@ struct CharacterView: View {
     @Binding var inspector: Bool
     @State private var choosingFolder = false
     @State private var choosingImage = false
-    @State private var choosingSpeaking = false
-    @State private var idleImage: URL?
-    @State private var speakingImage: URL?
+    @State private var choosingSlot = Slot.idle
+    @State private var picks: [Slot: URL] = [:]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -110,26 +109,15 @@ struct CharacterView: View {
 
     private var imageSettings: some View {
         Form {
-            Section("Character images") {
-                imagePicker("Idle", title: "Choose idle image", selection: idleImage,
-                            pose: session.character?.idle, speaking: false)
-                imagePicker("Speaking", title: "Choose speaking image", selection: speakingImage,
-                            pose: session.character?.talking, speaking: true)
-                if idleImage != nil || speakingImage != nil {
-                    HStack {
-                        Button("Apply images") {
-                            guard let idleImage, let speakingImage else { return }
-                            session.importCharacterImages(idle: idleImage, speaking: speakingImage)
-                            clearDraftAfterImport()
-                        }
-                        .disabled(idleImage == nil || speakingImage == nil)
-                        Button("Cancel") {
-                            idleImage = nil
-                            speakingImage = nil
-                        }
-                        .help("Discard the pending PNG selections")
-                    }
+            Section {
+                ForEach(Slot.allCases, id: \.self) { imagePicker($0) }
+                if !picks.isEmpty {
+                    applyImages
                 }
+            } header: {
+                Text("Character images")
+            } footer: {
+                Text("Blink images are optional. They show the same pose with eyes closed.")
             }
             if let character = session.character {
                 Section("Appearance") {
@@ -170,7 +158,37 @@ struct CharacterView: View {
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png]) { result in
-            pickedImage(result, speaking: choosingSpeaking)
+            pickedImage(result, for: choosingSlot)
+        }
+    }
+
+    /// Why Apply images cannot use the current picks yet, or nil when it can.
+    private var applyBlocker: String? {
+        session.applyImagesBlocker(idle: picks[.idle] != nil, speaking: picks[.speaking] != nil,
+                                   blinks: picks[.idleBlink] != nil || picks[.speakingBlink] != nil)
+    }
+
+    private var applyImages: some View {
+        VStack(alignment: .leading, spacing: EP.space1) {
+            HStack {
+                Button("Apply images") {
+                    session.importCharacterImages(idle: picks[.idle], speaking: picks[.speaking],
+                                                  blinking: picks[.idleBlink], talkingBlinking: picks[.speakingBlink])
+                    clearDraftAfterImport()
+                }
+                .disabled(applyBlocker != nil)
+                .help(applyBlocker ?? "")
+                .accessibilityHint(applyBlocker ?? "")
+                Button("Cancel") { picks = [:] }
+                    .help("Discard the pending PNG selections")
+            }
+            if let applyBlocker {
+                Text(applyBlocker)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("character.applyReason")
+            }
         }
     }
 
@@ -195,15 +213,14 @@ struct CharacterView: View {
     private func clearDraftAfterImport() {
         // Keep the picks while an error shows or Apply images still needs an answer.
         guard session.characterError == nil, session.pendingImageReplacement == nil else { return }
-        idleImage = nil
-        speakingImage = nil
+        picks = [:]
     }
 
     /// Holds a picked PNG until Apply images, which checks it with PackGuard.
-    private func pickedImage(_ result: Result<URL, any Error>, speaking: Bool) {
+    private func pickedImage(_ result: Result<URL, any Error>, for slot: Slot) {
         switch result {
         case .success(let url):
-            if speaking { speakingImage = url } else { idleImage = url }
+            picks[slot] = url
         case .failure(let error):
             if (error as NSError).code != NSUserCancelledError { session.importCharacter(.failure(error)) }
         }
@@ -216,9 +233,10 @@ struct CharacterView: View {
     }
     #endif
 
-    private func imagePicker(_ role: String, title: String, selection: URL?, pose: NSImage?,
-                             speaking: Bool) -> some View {
-        VStack(alignment: .leading, spacing: EP.space1) {
+    private func imagePicker(_ slot: Slot) -> some View {
+        let selection = picks[slot]
+        let pose = slot.pose(in: session.character)
+        return VStack(alignment: .leading, spacing: EP.space1) {
             HStack(spacing: EP.space2) {
                 Group {
                     if selection != nil {
@@ -226,27 +244,29 @@ struct CharacterView: View {
                     } else if let pose {
                         Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
                     } else {
-                        Image(systemName: "photo")
+                        Image(systemName: slot.emptySymbol)
                     }
                 }
                 .frame(width: 32, height: 32)
                 .accessibilityHidden(true)
-                Text(role)
+                Text(slot.label)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button("Choose…") {
                     #if DEBUG
                     if let testImage {
-                        pickedImage(.success(testImage), speaking: speaking)
+                        pickedImage(.success(testImage), for: slot)
                         return
                     }
                     #endif
-                    choosingSpeaking = speaking
+                    choosingSlot = slot
                     choosingImage = true
                 }
                 .fixedSize()
-                .help(title)
-                .accessibilityLabel(title)
-                .accessibilityValue(selection?.lastPathComponent ?? "No replacement selected")
+                .help(slot.help)
+                .accessibilityLabel(slot.title)
+                .accessibilityValue(selection?.lastPathComponent
+                    ?? (pose == nil ? "None supplied" : "No replacement selected"))
             }
             if let selection {
                 Text(selection.lastPathComponent)
@@ -256,6 +276,54 @@ struct CharacterView: View {
                     .truncationMode(.middle)
                     .help(selection.lastPathComponent)
                     .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// The four PNGtuber frames, in pose order. Blink frames are optional.
+    private enum Slot: CaseIterable {
+        case idle, speaking, idleBlink, speakingBlink
+
+        var label: String {
+            switch self {
+            case .idle: "Idle"
+            case .speaking: "Speaking"
+            case .idleBlink: "Idle blink"
+            case .speakingBlink: "Speaking blink"
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .idle: "Choose idle image"
+            case .speaking: "Choose speaking image"
+            case .idleBlink: "Choose idle blink image"
+            case .speakingBlink: "Choose speaking blink image"
+            }
+        }
+
+        var help: String {
+            switch self {
+            case .idle: "Choose the idle image: eyes open, mouth closed."
+            case .speaking: "Choose the speaking image: eyes open, mouth open."
+            case .idleBlink: "Choose the idle blink image: eyes closed, mouth closed. Optional."
+            case .speakingBlink: "Choose the speaking blink image: eyes closed, mouth open. Optional."
+            }
+        }
+
+        var emptySymbol: String {
+            switch self {
+            case .idle, .speaking: "photo"
+            case .idleBlink, .speakingBlink: "eye.slash"
+            }
+        }
+
+        @MainActor func pose(in character: CharacterPack?) -> NSImage? {
+            switch self {
+            case .idle: character?.idle
+            case .speaking: character?.talking
+            case .idleBlink: character?.blinking
+            case .speakingBlink: character?.talkingBlinking
             }
         }
     }
