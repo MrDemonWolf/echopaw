@@ -9,6 +9,25 @@ EchoPaw is in planning. Start with the [README](README.md) and the focused docum
 
 For the documentation site, follow [the site’s local build instructions](apps/docs/README.md). See the [native development guide](apps/native/README.md) for the Xcode project. Xcode's file template writes a locale date such as 12/2/26, so run `bun scripts/check-swift-headers.ts --fix` from the repository root after you create a Swift file. Contributions are covered by [the repository license](LICENSE) unless a file has its own stated license and permission.
 
+## Headless snapshots
+
+To review the app without it taking over your screen or pointer, render it into windows that are never shown. The `HeadlessSnapshotTests` suite in `EchoPawTests` does this. It reports as skipped unless you give it an output folder:
+
+```sh
+TEST_RUNNER_ECHOPAW_SNAPSHOT_DIR="$TMPDIR/echopaw-headless" xcodebuild \
+  -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw -destination 'platform=macOS,arch=arm64' \
+  -parallel-testing-enabled NO -only-testing:EchoPawTests/HeadlessSnapshotTests test
+```
+
+xcodebuild passes the variable to the tests as `ECHOPAW_SNAPSHOT_DIR`. The folder gets 52 PNGs at 2x named `headless-<appearance>-<size>-<NN>-<page>.png`, numbered like the CI tour, plus a `manifest.json`. Each run replaces the earlier `headless-*.png` files there. The set covers every sidebar page, the Character inspector, the Rehearsal stopped banner on Dashboard and Character, the Twitch sign-in waiting state with its code hidden and each Quick Start step, in light and dark at the default and minimum window sizes. It uses the starter wolf, throwaway preferences, in-memory credentials and the Debug Twitch fixture. It never contacts the network, asks for the microphone or plays sound. The Microphone page still shows whether this Mac already granted EchoPaw Dev microphone access. xcodebuild launches EchoPaw Dev as the test host, which opens its own Dashboard and Quick Start windows in the background without taking focus, as in any unit test run.
+
+The capture draws the layer tree inside the test process, so it differs from the CI tour:
+
+- Liquid Glass, materials and shadows need the window server. The sidebar panel and title bar draw flat on the window background with square corners, and toolbar buttons show only their outlines.
+- The window never has focus. AppKit draws its parts unfocused: gray window buttons, title and toolbar labels, switches and sidebar selection. SwiftUI controls draw as focused.
+- Sidebar text and symbols lose vibrancy and draw in the plain label color, so section headers are not dimmed.
+- Hover, focus rings, menus, popovers, sheets, dialogs, the OBS mascot window and the Quick Start finish screen are not captured. Use the CI tour for those.
+
 ## Continuous integration and test builds
 
 Pull requests and pushes to `main` run the docs checks, native unit tests and workspace UI tests. GitHub runs the native tests on Apple silicon with Xcode 26.6. One macOS job builds once, then runs the unit tests and the UI tests. Test credentials are synthetic. Debug builds read `ECHOPAW_TEST_CHOOSE_PNG` so UI tests can pick a PNG without the open panel. XCUITest could not see that panel on the hosted macOS 26 runner in run 49707422970 (2026-12-15). A failing native job keeps its XCTest result bundles for three days. A new push to a pull request cancels its older run. CI never cancels a `main` run once it starts.
