@@ -33,4 +33,5 @@ enum EP {
     static let radiusControl: CGFloat = 8
     static let radiusPanel: CGFloat = 16
     static let radiusFeature: CGFloat = 24
+    static let durationFast: TimeInterval = 0.15
 }

@@ -36,6 +36,14 @@ for (const [key, value] of values) {
   const name = key.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
   lines.push(`    static let ${name}: CGFloat = ${parseFloat(value) * 16}`);
 }
+// Durations become seconds for SwiftUI animations. The CSS sets them to 0ms under reduced motion, and the app reads
+// Reduce Motion itself (Views/Shared/Motion.swift), so only the root value is emitted.
+for (const [key, value] of values) {
+  if (!key.startsWith("duration-")) continue;
+  if (!/^\d+ms$/.test(value)) throw new Error("Invalid duration " + key);
+  const name = key.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+  lines.push(`    static let ${name}: TimeInterval = ${parseInt(value, 10) / 1000}`);
+}
 lines.push("}", "");
 const contents = lines.join("\n");
 
