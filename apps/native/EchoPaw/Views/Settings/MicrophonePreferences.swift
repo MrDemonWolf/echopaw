@@ -115,9 +115,12 @@ struct MicrophonePreferences: View {
                 .frame(maxWidth: 200)
                 .accessibilityValue(Self.sensitivitySpokenValue(mic.opensAt))
                 .accessibilityHint("Higher sensitivity moves the mouth for quieter speech.")
+                // One line, so the slider gives up the width instead. At the 740-point minimum window the value
+                // wrapped onto two lines (headless render, 2026-12-16).
                 Text(Self.opensAtValue(mic.opensAt))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .fixedSize()
                     .accessibilityHidden(true)
             }
         } label: {
