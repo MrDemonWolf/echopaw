@@ -378,11 +378,34 @@ struct CharacterPack {
         poses.image(isTalking: isTalking, isBlinking: isBlinking)
     }
 
-    func look(outfitID: String?, accessories selected: Set<String>, mirrored: Bool) throws -> CharacterPoses {
-        let outfit = outfits.first { $0.id == outfitID }
+    /// The outfit's poses, or the pack's own poses when the outfit is nil or no longer part of the pack.
+    func poses(outfitID: String?) -> CharacterPoses {
+        outfits.first { $0.id == outfitID }?.poses ?? poses
+    }
+
+    /// What `look` draws over its outfit's poses, or nil when those poses already are the look. Building it only reads
+    /// images PackGuard already decoded, so `CharacterLookComposer` can draw it off the main actor.
+    func recipe(for look: CharacterLook) throws -> CharacterLookRecipe? {
+        let outfit = outfits.first { $0.id == look.outfitID }
+        let selected = accessories.filter { look.accessoryIDs.contains($0.id) }
+        guard look.mirrored || !selected.isEmpty else { return nil }
         let layout = anchors.merging(outfit?.anchors ?? [:]) { _, override in override }
-        return try (outfit?.poses ?? poses).composed(
-            accessories: accessories.filter { selected.contains($0.id) }, anchors: layout, mirrored: mirrored
+        let base = outfit?.poses ?? poses
+        func image(_ pose: NSImage) throws -> CGImage {
+            guard let image = pose.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                throw PackError.renderFailed
+            }
+            return image
+        }
+        return try CharacterLookRecipe(
+            poses: .init(idle: image(base.idle), talking: image(base.talking),
+                         blinking: base.blinking.map(image), talkingBlinking: base.talkingBlinking.map(image)),
+            size: base.idle.size,
+            layers: selected.map { accessory in
+                .init(image: accessory.image, anchor: accessory.anchor.flatMap { layout[$0] } ?? .center,
+                      scale: accessory.scale, rotationDegrees: accessory.rotationDegrees)
+            },
+            mirrored: look.mirrored
         )
     }
 

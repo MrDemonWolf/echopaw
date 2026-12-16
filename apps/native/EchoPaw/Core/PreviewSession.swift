@@ -95,6 +95,8 @@ final class PreviewSession {
     /// The Character page's pending picks and folder chooser, shared with the Character menu.
     @ObservationIgnored private(set) lazy var characterImport = CharacterImport(session: self)
     private let capture = MascotWindow()
+    /// Draws outfit, accessory and mirror looks off the main actor.
+    @ObservationIgnored private let looks: CharacterLookComposer
     private let preferences: UserDefaults
     private let characterStorage: URL?
     private let schedule: BlinkScheduler
@@ -113,6 +115,8 @@ final class PreviewSession {
     var isBlinking: Bool { closedBlink != nil }
     private(set) var character: CharacterPack?
     private var renderedPoses: CharacterPoses?
+    /// The look `renderedPoses` shows. The picks below change at once, and this follows once the look is drawn.
+    private var shownLook = CharacterLook.base
     private(set) var outfitID: String?
     private(set) var accessoryIDs: Set<String> = []
     private(set) var isMirrored = false
@@ -267,13 +271,15 @@ final class PreviewSession {
             }
         },
         blinkInterval: @escaping () -> Duration = { .seconds(Double.random(in: 3.2...5.6)) },
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        drawLook: @escaping CharacterLookComposer.Draw = { try $0.draw() }
     ) {
         self.preferences = preferences
         self.characterStorage = characterStorage
         self.schedule = schedule
         self.blinkInterval = blinkInterval
         self.now = now
+        looks = CharacterLookComposer(draw: drawLook)
         audio = PreviewAudio(preferences: preferences)
         usesChromaKey = preferences.bool(forKey: "usesChromaKey")
         blinksAutomatically = preferences.object(forKey: "blinkAutomatically") as? Bool ?? true
@@ -325,9 +331,10 @@ final class PreviewSession {
             renderedPoses = character.poses
             let outfit = preferences.string(forKey: "outfitID")
             let selected = Set(preferences.stringArray(forKey: "accessoryIDs") ?? [])
+            // Drawn before the first frame, so the preview and a mascot window shown at once never flash the base look.
             applyLook(outfit: character.outfits.first { $0.id == outfit }?.id,
                       accessories: selected.intersection(character.accessories.map(\.id)),
-                      mirrored: preferences.bool(forKey: "mirrorCharacter"))
+                      mirrored: preferences.bool(forKey: "mirrorCharacter"), waits: true)
         }
     }
 
@@ -542,25 +549,45 @@ final class PreviewSession {
         applyLook(outfit: outfitID, accessories: accessoryIDs, mirrored: value)
     }
 
-    private func applyLook(outfit: String?, accessories: Set<String>, mirrored: Bool) {
+    /// Takes the picks at once, so a toggle never snaps back, and shows the look once it is drawn. Drawing runs off the
+    /// main actor, and a newer pick drops a look still drawing (design review round 2, B20).
+    private func applyLook(outfit: String?, accessories: Set<String>, mirrored: Bool, waits: Bool = false) {
         guard let character, outfit != outfitID || accessories != accessoryIDs || mirrored != isMirrored else { return }
-        do {
-            let next = try character.look(outfitID: outfit, accessories: accessories, mirrored: mirrored)
-            let changedOutfit = outfit != outfitID
-            renderedPoses = next
-            outfitID = outfit
-            accessoryIDs = accessories
-            isMirrored = mirrored
+        let look = CharacterLook(outfitID: outfit, accessoryIDs: accessories, mirrored: mirrored)
+        outfitID = outfit
+        accessoryIDs = accessories
+        isMirrored = mirrored
+        looks.request(look, of: character, waits: waits) { [weak self] result in self?.showLook(look, result) }
+    }
+
+    /// Only the newest pick arrives here, so the picks already match `look`.
+    private func showLook(_ look: CharacterLook, _ result: Result<CharacterPoses, any Error>) {
+        switch result {
+        case let .success(poses):
+            let changedOutfit = look.outfitID != shownLook.outfitID
+            renderedPoses = poses
+            shownLook = look
             saveLook()
             lookError = nil
             if changedOutfit { scheduleBlinking() } else { updateCapture() }
-        } catch {
+        case let .failure(error):
+            // The picks go back to the look on screen.
+            outfitID = shownLook.outfitID
+            accessoryIDs = shownLook.accessoryIDs
+            isMirrored = shownLook.mirrored
             lookError = error.localizedDescription
         }
     }
 
+    /// Waits until no look is drawing. Tests use it, and the app never waits.
+    func waitForLook() async {
+        await looks.settle()
+    }
+
     private func resetLook() {
+        looks.reset()
         renderedPoses = character?.poses
+        shownLook = .base
         outfitID = nil
         accessoryIDs = []
         isMirrored = false

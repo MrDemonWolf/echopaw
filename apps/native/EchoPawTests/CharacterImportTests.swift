@@ -161,7 +161,7 @@ struct CharacterImportTests {
         }
     }
 
-    @Test func accessoriesFollowOutfitsPosesAndMirroringInTheSameCaptureWindow() throws {
+    @Test func accessoriesFollowOutfitsPosesAndMirroringInTheSameCaptureWindow() async throws {
         let files = try Folders()
         let testPreferences = try TestPreferences()
         let preferences = testPreferences.defaults
@@ -200,6 +200,8 @@ struct CharacterImportTests {
         session.blinksAutomatically = false
         session.setPreviewVisible(true)
         session.setAccessory("headset", enabled: true)
+        // Looks draw off the main actor, so wait for each one before reading pixels.
+        await session.waitForLook()
         #expect(try pixel(session, x: 4, y: 4).redComponent > 0.9)
         let before = Set(NSApp.windows.map(ObjectIdentifier.init))
         session.toggleCapture()
@@ -207,6 +209,7 @@ struct CharacterImportTests {
         let capture = try #require(NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0.title == "EchoPaw Mascot" })
 
         session.selectOutfit("coat")
+        await session.waitForLook()
         #expect(session.accessoryIDs == ["headset"])
         #expect(try pixel(session, x: 12, y: 4).redComponent > 0.9)
         #expect(try pixel(session, x: 4, y: 4).alphaComponent == 0)
@@ -219,6 +222,7 @@ struct CharacterImportTests {
         #expect(try pixel(session, x: 12, y: 4).redComponent > 0.9)
         #expect(try pixel(session, x: 2, y: 13).greenComponent > 0.9)
         session.setMirrored(true)
+        await session.waitForLook()
         #expect(try pixel(session, x: 3, y: 4).redComponent > 0.9)
         #expect(try pixel(session, x: 13, y: 13).greenComponent > 0.9)
         #expect(try pixel(session, x: 12, y: 4).alphaComponent == 0)
