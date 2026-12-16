@@ -18,17 +18,17 @@ final class ScreenshotTourTests: XCTestCase {
     private enum Page: String, CaseIterable {
         case dashboard = "Dashboard"
         case character = "Character"
-        case audio = "Audio & capture"
+        case audio = "Output"
         case microphone = "Microphone"
         case twitch = "Twitch"
-        case apiKeys = "API Keys"
+        case apiKeys = "API keys"
         case general = "General"
 
         var slug: String {
             switch self {
             case .dashboard: "01-dashboard"
             case .character: "02-character"
-            case .audio: "03-audio-capture"
+            case .audio: "03-output"
             case .microphone: "04-microphone"
             case .twitch: "05-twitch"
             case .apiKeys: "06-api-keys"

@@ -60,9 +60,9 @@ final class WorkspaceTests: XCTestCase {
         let sidebar = window.outlines.firstMatch
         sidebar.staticTexts["Dashboard"].click()
         window.buttons["Open audio settings"].click()
-        XCTAssertTrue(window.wait(for: \.title, toEqual: "Audio & capture", timeout: 5))
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
         app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(window.wait(for: \.title, toEqual: "Audio & capture", timeout: 5))
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
         sidebar.staticTexts["Dashboard"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
         app.typeKey(",", modifierFlags: .command)
@@ -128,7 +128,7 @@ final class WorkspaceTests: XCTestCase {
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
         app.launchArguments = ["-onboardingCompleted", "YES"]
         app.launch()
-        openSidebarPage("API Keys", in: app)
+        openSidebarPage("API keys", in: app)
         let soul = app.buttons["Preview starter personality"]
         soul.click()
         XCTAssertTrue(app.staticTexts["Example greeting: Hey! Saved you a spot by the mic."].waitForExistence(timeout: 5))
@@ -140,7 +140,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(app.buttons["Try a sample reply…"].isEnabled)
         app.terminate()
         app.launch()
-        openSidebarPage("API Keys", in: app)
+        openSidebarPage("API keys", in: app)
         XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Try a sample reply…"].isEnabled)
         app.buttons["Add Google Gemini key"].click()
@@ -167,7 +167,7 @@ final class WorkspaceTests: XCTestCase {
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
         app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES"]
         app.launch()
-        openSidebarPage("API Keys", in: app)
+        openSidebarPage("API keys", in: app)
         let add = app.buttons["Add OpenAI key"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.click()
@@ -199,7 +199,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
-        openSidebarPage("API Keys", in: app)
+        openSidebarPage("API keys", in: app)
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Add ElevenLabs key"].exists)
         openSidebarPage("Twitch", in: app)
@@ -486,7 +486,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(guide.buttons["Skip setup"].waitForExistence(timeout: 5))
         guide.buttons["Skip setup"].click()
         guide.buttons["Open Dashboard"].click()
-        openSidebarPage("API Keys", in: app)
+        openSidebarPage("API keys", in: app)
         app.buttons["Add OpenAI key"].click()
         app.secureTextFields["Paste API key"].typeText("ep-test-reset-fixture")
         app.buttons["Check and save"].click()
@@ -505,7 +505,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         guide.buttons["Skip setup"].click()
         guide.buttons["Open Dashboard"].click()
-        openSidebarPage("API Keys", in: app)
+        openSidebarPage("API keys", in: app)
         XCTAssertTrue(app.buttons["Add OpenAI key"].waitForExistence(timeout: 5))
     }
 

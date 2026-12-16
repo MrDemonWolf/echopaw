@@ -6,7 +6,7 @@ The Brain picker offers OpenAI and Google Gemini independently of Voice. OpenAI 
 
 ## Implemented private rehearsal
 
-In a Debug build, **API Keys > Try a sample reply…** offers one potentially billable request after confirmation. The public starter personality and a fixed, invented scene go to the selected model through OpenAI Responses or Gemini `generateContent`. Only an exact approved reaction code can select a locally written line for display. The screen never accepts a viewer message, transcript or arbitrary provider text. Stop, navigation and key changes discard pending results. There is no automatic provider fallback. The public Release UI offers read-only key checks and offline playback. [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) · [Gemini text generation](https://aistudio.google.com/docs/text-generation)
+In a Debug build, **API keys > Try a sample reply…** offers one potentially billable request after confirmation. The public starter personality and a fixed, invented scene go to the selected model through OpenAI Responses or Gemini `generateContent`. Only an exact approved reaction code can select a locally written line for display. The screen never accepts a viewer message, transcript or arbitrary provider text. Stop, navigation and key changes discard pending results. There is no automatic provider fallback. The public Release UI offers read-only key checks and offline playback. [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) · [Gemini text generation](https://aistudio.google.com/docs/text-generation)
 
 ## Public conversation and voice gates
 

@@ -12,7 +12,7 @@ November 20, 2026. This plan consolidates the product interview. The setup guide
 
 ## Brain provider and model picker
 
-November 24 update. **API Keys > Brain** selects OpenAI or Google Gemini. The private build can send a confirmed sample scene using the chosen model. Mic turns, viewer conversations and synthesized replies remain separate milestones. See [the Brain contract](../architecture/brain.md).
+November 24 update. **API keys > Brain** selects OpenAI or Google Gemini. The private build can send a confirmed sample scene using the chosen model. Mic turns, viewer conversations and synthesized replies remain separate milestones. See [the Brain contract](../architecture/brain.md).
 
 Offer **GPT-6 Luna** by default, with **GPT-6.1 Terra** and **GPT-6.2 Sol** as choices. Maintain a single versioned catalog for display name, provider model ID, supported request options and budget metadata. Bundle the catalog and design its update path so a model swap is a catalog change, with validation before loading updates. Use the account's model list to check access, then verify the exact request parameters before marking a model usable. Persist the selected ID. If it becomes unavailable, explain why and offer a replacement. A fallback may run only if the streamer explicitly configured it and it still passes the budget and safety checks. [OpenAI model catalog](https://developers.openai.com/api/docs/models/all) · [List models](https://developers.openai.com/api/reference/resources/models/methods/list/)
 

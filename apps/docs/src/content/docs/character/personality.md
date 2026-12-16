@@ -10,7 +10,7 @@ out as “You caught me wagging.”
 
 ## Try it offline
 
-Open **Connections → API Keys**, then click **Preview…** beside **Starter
+Open **Connections → API keys**, then click **Preview…** beside **Starter
 personality** in the **Brain** section. You can read its voice direction and example
 greeting before choosing a provider. The dashboard plays a separate
 bundled sound for testing your audio route.

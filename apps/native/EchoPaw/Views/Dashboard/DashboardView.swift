@@ -11,9 +11,9 @@ import SwiftUI
 enum WorkspacePage: String {
     case dashboard = "Dashboard"
     case character = "Character"
-    case audio = "Audio & capture"
+    case audio = "Output"
     case microphone = "Microphone"
-    case apiKeys = "API Keys"
+    case apiKeys = "API keys"
     case twitch = "Twitch"
     case general = "General"
 
