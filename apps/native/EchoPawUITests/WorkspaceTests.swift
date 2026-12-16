@@ -253,30 +253,35 @@ final class WorkspaceTests: XCTestCase {
         app.launch()
         let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
-        // Static text with a name and a value, the shape the Twitch sign-in code row reads with on CI.
+        // Static text with a name and a value, the shape the Twitch sign-in code row reads with on CI. Each step
+        // name is its heading.
         let progress = guide.descendants(matching: .any).matching(identifier: "onboarding.progress").firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
         XCTAssertEqual(progress.label, "Setup progress")
-        XCTAssertTrue(waitForValue("Step 1 of 3: Welcome", of: progress))
+        XCTAssertTrue(waitForValue("Step 1 of 3: Welcome to EchoPaw", of: progress))
         XCTAssertFalse(guide.buttons["Back"].exists)
         guide.buttons["Get started"].click()
+        XCTAssertTrue(guide.staticTexts["Hear your character"].waitForExistence(timeout: 5))
         XCTAssertTrue(waitForValue("Step 2 of 3: Hear your character", of: progress))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         guide.buttons["Get started"].click()
-        guide.buttons["Play sample line"].click()
+        let play = guide.buttons["Play sample line"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        play.click()
         XCTAssertTrue(guide.buttons["Stop sample line"].waitForExistence(timeout: 5))
         guide.buttons["Continue"].click()
-        XCTAssertTrue(guide.staticTexts["Check your OBS output"].exists)
+        XCTAssertTrue(guide.staticTexts["Check OBS"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForValue("Step 3 of 3: Check OBS", of: progress))
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
         app.terminate()
         app.launch()
-        XCTAssertTrue(guide.staticTexts["Check your OBS output"].waitForExistence(timeout: 5))
+        XCTAssertTrue(guide.staticTexts["Check OBS"].waitForExistence(timeout: 5))
         guide.buttons["Skip OBS"].click()
-        XCTAssertTrue(guide.staticTexts["Ready to rehearse"].exists)
+        XCTAssertTrue(guide.staticTexts["Ready to rehearse"].waitForExistence(timeout: 5))
         XCTAssertTrue(guide.staticTexts["Sample line played"].exists)
-        XCTAssertTrue(guide.staticTexts["OBS picture and sound check skipped"].exists)
+        XCTAssertTrue(guide.staticTexts["OBS check skipped"].exists)
         XCTAssertFalse(guide.waitForNonExistence(timeout: 2))
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
@@ -296,8 +301,9 @@ final class WorkspaceTests: XCTestCase {
         let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.buttons["Skip setup"].waitForExistence(timeout: 5))
         guide.buttons["Skip setup"].click()
-        XCTAssertTrue(guide.staticTexts["Setup skipped"].exists)
+        XCTAssertTrue(guide.staticTexts["Setup skipped"].waitForExistence(timeout: 5))
         XCTAssertTrue(guide.staticTexts["Sample line skipped"].exists)
+        XCTAssertTrue(guide.staticTexts["OBS check skipped"].exists)
         guide.buttons["Open Dashboard"].click()
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
         app.terminate()
@@ -319,7 +325,7 @@ final class WorkspaceTests: XCTestCase {
         // Return chooses the default button, which on the last step confirms the OBS check.
         XCTAssertTrue(guide.buttons["I saw and heard my character"].waitForExistence(timeout: 5))
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(guide.staticTexts["You confirmed picture and sound in OBS"].waitForExistence(timeout: 5))
+        XCTAssertTrue(guide.staticTexts["Picture and sound confirmed in OBS"].waitForExistence(timeout: 5))
         let openDashboard = guide.buttons["Open Dashboard"]
         XCTAssertTrue(openDashboard.waitForExistence(timeout: 5))
         openDashboard.click()

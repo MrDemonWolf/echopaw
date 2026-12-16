@@ -40,7 +40,7 @@ struct HeadlessSnapshotTests {
         case output, microphone
         case twitch, twitchWaiting
         case apiKeys, general
-        case quickStartWelcome, quickStartHearTheWolf, quickStartCheckOBS
+        case quickStartWelcome, quickStartHearYourCharacter, quickStartCheckOBS
 
         /// Numbered in sidebar order like the CI tour, so the two sets line up page by page.
         var slug: String {
@@ -56,7 +56,7 @@ struct HeadlessSnapshotTests {
             case .apiKeys: "06-api-keys"
             case .general: "07-general"
             case .quickStartWelcome: "08-quick-start-welcome"
-            case .quickStartHearTheWolf: "08-quick-start-hear-the-wolf"
+            case .quickStartHearYourCharacter: "08-quick-start-hear-your-character"
             case .quickStartCheckOBS: "08-quick-start-check-obs"
             }
         }
@@ -70,7 +70,7 @@ struct HeadlessSnapshotTests {
             case .twitch, .twitchWaiting: .twitch
             case .apiKeys: .apiKeys
             case .general: .general
-            case .quickStartWelcome, .quickStartHearTheWolf, .quickStartCheckOBS: nil
+            case .quickStartWelcome, .quickStartHearYourCharacter, .quickStartCheckOBS: nil
             }
         }
 
@@ -91,7 +91,7 @@ struct HeadlessSnapshotTests {
         var quickStartStep: Int? {
             switch self {
             case .quickStartWelcome: 0
-            case .quickStartHearTheWolf: 1
+            case .quickStartHearYourCharacter: 1
             case .quickStartCheckOBS: 2
             default: nil
             }

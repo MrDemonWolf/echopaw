@@ -21,19 +21,12 @@ struct OnboardingView: View {
     private enum Step: Int, CaseIterable {
         case welcome, rehearsal, obs
 
-        var name: String {
-            switch self {
-            case .welcome: "Welcome"
-            case .rehearsal: "Hear your character"
-            case .obs: "Check OBS"
-            }
-        }
-
+        /// The heading, and the step name in the progress line, so both always read the same.
         var title: String {
             switch self {
             case .welcome: "Welcome to EchoPaw"
-            case .rehearsal: "Try your character"
-            case .obs: "Check your OBS output"
+            case .rehearsal: "Hear your character"
+            case .obs: "Check OBS"
             }
         }
     }
@@ -57,7 +50,7 @@ struct OnboardingView: View {
 
     private static let progressName = "Setup progress"
     private var progressText: String { "Step \(step.rawValue + 1) of \(Step.allCases.count)" }
-    private var progressValue: String { "\(progressText): \(step.name)" }
+    private var progressValue: String { "\(progressText): \(step.title)" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -116,7 +109,7 @@ struct OnboardingView: View {
                         .frame(width: marker == step ? EP.space6 : EP.space2, height: EP.space2)
                 }
             }
-            Text("\(progressText) · \(step.name)")
+            Text("\(progressText) · \(step.title)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
@@ -215,16 +208,43 @@ struct OnboardingView: View {
         }
     }
 
+    /// Numbered, so the streamer can follow along with OBS in front.
     private var obs: some View {
-        VStack(alignment: .leading, spacing: EP.space4) {
-            Text("Use a local OBS test scene. In macOS Screen Capture, choose Window Capture and select EchoPaw Mascot.")
-            Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
-                .disabled(session.character == nil || session.isStopped)
-            Text("Add a macOS Audio Capture source for EchoPaw. Use a single source for your character’s audio to avoid doubling it.")
-            Text("Play the sample line while recording and watch the EchoPaw meter in the OBS mixer. Play back the recording to check that you see your character and hear the line once.")
-            testSoundButton
-            playbackHelp
+        VStack(alignment: .leading, spacing: EP.space3) {
+            Text("Record, play and play back: make a short test recording in a local OBS scene.")
+            obsStep(1) {
+                Text("Show the mascot window that OBS captures.")
+                Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
+                    .disabled(session.character == nil || session.isStopped)
+            }
+            obsStep(2) {
+                // OBS turns Show cursor on by default: OBS knowledge base, macOS Screen Capture Source, fetched
+                // 2026-12-16 (https://obsproject.com/kb/macos-screen-capture-source).
+                Text("In OBS, add macOS Screen Capture, choose Window Capture and select EchoPaw Mascot. Turn off Show cursor.")
+            }
+            obsStep(3) {
+                Text("Add a macOS Audio Capture source for EchoPaw. Use a single source for your character’s audio to avoid doubling it.")
+            }
+            obsStep(4) {
+                Text("Start recording, then play the sample line and watch the EchoPaw meter in the OBS mixer.")
+                testSoundButton
+                playbackHelp
+            }
+            obsStep(5) {
+                Text("Stop recording and play it back. Check that you see your character and hear the line once.")
+            }
             Link("OBS audio capture guide", destination: URL(string: "https://obsproject.com/kb/macos-desktop-audio-capture-guide")!)
+        }
+    }
+
+    private func obsStep(_ number: Int, @ViewBuilder content: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: EP.space2) {
+            Text("\(number).")
+                .monospacedDigit()
+                .frame(minWidth: EP.space4, alignment: .trailing)
+            VStack(alignment: .leading, spacing: EP.space2) {
+                content()
+            }
         }
     }
 
@@ -240,7 +260,7 @@ struct OnboardingView: View {
                 Image(systemName: completion.obsChecked ? "checkmark.circle.fill" : "minus.circle")
                     .foregroundStyle(completion.obsChecked ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
-                Text(completion.obsChecked ? "You confirmed picture and sound in OBS" : "OBS picture and sound check skipped")
+                Text(completion.obsChecked ? "Picture and sound confirmed in OBS" : "OBS check skipped")
             }
             Text("Play the sample line from Dashboard anytime. To run these steps again, choose Quick Start from Help or the EchoPaw menu bar item.")
         }
