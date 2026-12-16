@@ -257,26 +257,21 @@ struct CharacterView: View {
         let pose = slot.pose(in: session.character)
         return HStack(spacing: EP.space2) {
             // A pending pick keeps the document icon, because PackGuard has not opened it yet. Only an approved pose
-            // can be held on the stage. Like Hold to Talk, the hold is for the pointer and stays out of the
-            // accessibility tree. The four thumbnails differ by a few pixels, so this is how to check each frame.
+            // can be held on the stage. The four thumbnails differ by a few pixels, so this is how to check each frame.
             Group {
                 if selection != nil {
                     Image(systemName: "doc")
+                        .accessibilityHidden(true)
                 } else if let pose {
-                    Button {} label: {
-                        Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
+                    PoseThumbnail(image: pose, name: slot.label, isShown: heldSlot == slot) { shown in
+                        heldSlot = Self.heldSlot(heldSlot, showing: slot, shown)
                     }
-                    .buttonStyle(HoldToShowStyle { pressed in
-                        if pressed { heldSlot = slot } else if heldSlot == slot { heldSlot = nil }
-                    })
-                    .focusable(false)
-                    .help("Hold to show \(slot.label) on the stage")
                 } else {
                     Image(systemName: slot.emptySymbol)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(width: 32, height: 32)
-            .accessibilityHidden(true)
             // The pending file name sits under the pose label, not under the thumbnail.
             VStack(alignment: .leading, spacing: 0) {
                 Text(slot.label)
@@ -318,13 +313,72 @@ struct CharacterView: View {
         }
     }
 
+    /// The pose the stage holds after a thumbnail shows or lets go of `slot`. One pose shows at a time, and letting go
+    /// of a pose that is not held leaves the held one alone. Only the stage preview reads this.
+    static func heldSlot(_ held: CharacterImport.Slot?, showing slot: CharacterImport.Slot,
+                         _ shown: Bool) -> CharacterImport.Slot? {
+        if shown { return slot }
+        return held == slot ? nil : held
+    }
+
+    /// An approved pose's thumbnail, which holds that pose on the stage while the streamer asks (design review round 2,
+    /// B15). The pointer holds it while pressed. With keyboard navigation on, Tab reaches the thumbnail and holding
+    /// Space holds the pose, as the pointer does. VoiceOver, Voice Control and Full Keyboard Access act through the
+    /// accessibility tree, which has no press and hold, so there the thumbnail is a switch that holds the pose until
+    /// it is switched off. Only the stage preview changes: not the mascot window, sound, the session or anything saved.
+    private struct PoseThumbnail: View {
+        let image: NSImage
+        /// The pose's inspector label, such as Idle blink.
+        let name: String
+        let isShown: Bool
+        let show: @MainActor (Bool) -> Void
+        @FocusState private var isFocused: Bool
+        /// True while Space holds the pose, so moving focus away mid-hold lets go. A switch turned on with VoiceOver
+        /// stays on as focus moves.
+        @State private var spaceHolds = false
+
+        static func switchTitle(for name: String) -> String { "Show \(name) on the stage" }
+
+        var body: some View {
+            // The button handles the pointer only. It stays out of the key view loop, so a Space press never reaches
+            // its action, and the stack around it takes keyboard focus instead.
+            ZStack {
+                Button {} label: {
+                    Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
+                }
+                .buttonStyle(HoldToShowStyle(onPress: show))
+                .focusable(false)
+            }
+            .opacity(isShown ? 0.6 : 1)
+            .focusable(interactions: .activate)
+            .focused($isFocused)
+            // Key repeats are taken too, so holding Space never beeps.
+            .onKeyPress(.space, phases: .all) { press in
+                if press.phase != .repeat {
+                    spaceHolds = press.phase == .down
+                    show(spaceHolds)
+                }
+                return .handled
+            }
+            .onChange(of: isFocused) { _, focused in
+                if !focused, spaceHolds {
+                    spaceHolds = false
+                    show(false)
+                }
+            }
+            .help("Hold to show \(name) on the stage")
+            .accessibilityRepresentation {
+                Toggle(Self.switchTitle(for: name), isOn: Binding(get: { isShown }, set: show))
+            }
+        }
+    }
+
     /// Reports press and release, so a thumbnail holds its pose on the stage only while the pointer is down on it.
     private struct HoldToShowStyle: ButtonStyle {
-        let onPress: (Bool) -> Void
+        let onPress: @MainActor (Bool) -> Void
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
-                .opacity(configuration.isPressed ? 0.6 : 1)
                 .contentShape(.rect)
                 .onChange(of: configuration.isPressed) { _, pressed in onPress(pressed) }
                 // If the pose goes away mid-hold, no release arrives, so let go here instead.
