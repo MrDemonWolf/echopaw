@@ -175,6 +175,40 @@ struct AppShellTests {
         #expect(asked == 2, "Logout, Reset and power off never asked")
     }
 
+    /// A cancelled logout posts no notice of its own, so before this fix the question never asked again in that run.
+    @Test("A power-off notice lapses, so the question asks again after a cancelled logout")
+    func powerOffNoticeLapses() throws {
+        let fixture = try ShellFixture()
+        defer { fixture.remove() }
+        var clock = ContinuousClock.now
+        let delegate = EchoPawAppDelegate(now: { clock })
+        delegate.shell = fixture.shell
+        var asked = 0
+        let decline: (QuitQuestion) -> Bool = { _ in asked += 1; return false }
+        fixture.session.toggleCapture()
+        try #require(fixture.session.isCaptureVisible)
+
+        delegate.systemWillPowerOff()
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow)
+        clock = clock.advanced(by: EchoPawAppDelegate.powerOffGrace - .seconds(1))
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow, "Still inside the notice")
+        #expect(asked == 0)
+
+        clock = clock.advanced(by: .seconds(1))
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateCancel, "The logout was cancelled")
+        #expect(asked == 1)
+        let logout = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                                            eventID: AEEventID(kAEQuitApplication), targetDescriptor: nil,
+                                            returnID: AEReturnID(kAutoGenerateReturnID),
+                                            transactionID: AETransactionID(kAnyTransactionID))
+        logout.setAttribute(NSAppleEventDescriptor(enumCode: OSType(kAELogOut)), forKeyword: AEKeyword(kAEQuitReason))
+        #expect(delegate.terminateReply(for: logout, ask: decline) == .terminateNow, "A later real logout never asks")
+        #expect(asked == 1)
+
+        delegate.systemWillPowerOff()
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow, "A new notice starts over")
+    }
+
     private func perform(_ title: String, in menu: NSMenu) throws {
         let index = try #require(menu.items.firstIndex { $0.title == title })
         menu.performActionForItem(at: index)

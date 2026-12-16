@@ -40,11 +40,29 @@ final class AppShell {
 @MainActor
 final class EchoPawAppDelegate: NSObject, NSApplicationDelegate {
     var shell: AppShell?
-    /// Logout, restart and shutdown post this before they ask apps to quit. A quit after it never waits on a question.
-    private var systemIsEnding = false
+    /// How long a power-off notice keeps the quit question away. Logout, restart and shutdown post the notice before
+    /// they ask apps to quit, but a cancelled logout posts nothing, so the notice lapses on its own and the next quit in
+    /// this run asks again. Two minutes covers the 60-second restart and shutdown countdown and apps quitting one after
+    /// another. A real logout, restart or shutdown also names itself in its quit event, which `isSystemQuit` reads with
+    /// no time limit, so a slower one still never waits on the question.
+    static let powerOffGrace = Duration.seconds(120)
+    /// When the last power-off notice arrived, or nil.
+    private var powerOffNoticeAt: ContinuousClock.Instant?
+    private let now: () -> ContinuousClock.Instant
     private var powerOffObserver: NSObjectProtocol?
     /// The Dock keeps only a weak link to item targets, so the menu's actions stay alive here.
     private var dockMenu: DockMenu?
+
+    override init() {
+        now = { ContinuousClock.now }
+        super.init()
+    }
+
+    /// For tests, which move the clock instead of waiting.
+    init(now: @escaping () -> ContinuousClock.Instant) {
+        self.now = now
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         powerOffObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -56,7 +74,13 @@ final class EchoPawAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func systemWillPowerOff() {
-        systemIsEnding = true
+        powerOffNoticeAt = now()
+    }
+
+    /// True for `powerOffGrace` after a power-off notice.
+    private var systemIsEnding: Bool {
+        guard let powerOffNoticeAt else { return false }
+        return powerOffNoticeAt.duration(to: now()) < Self.powerOffGrace
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
