@@ -227,14 +227,24 @@ final class PreviewSession {
     }
 
     var playbackLabel: String {
+        Self.playbackLabel(isStopped: isStopped, outputAvailable: audio.isSelectedOutputAvailable, isMuted: isMuted,
+                           isPlaying: audio.isPlaying, mouthMoving: isMicrophoneActive)
+    }
+
+    static func playbackLabel(isStopped: Bool, outputAvailable: Bool, isMuted: Bool, isPlaying: Bool,
+                              mouthMoving: Bool) -> String {
         if isStopped { return "Stopped" }
-        if !audio.isSelectedOutputAvailable { return PreviewAudio.notConnectedStatus }
+        if !outputAvailable { return PreviewAudio.notConnectedStatus }
         if isMuted { return "Muted" }
-        if audio.isPlaying { return "Playing sample line" }
+        if isPlaying { return "Playing sample line" }
         // The one feature name the Microphone page uses (design review round 2, C11).
-        if isMicrophoneActive { return MicrophonePreferences.featureName }
+        if mouthMoving { return MicrophonePreferences.featureName }
         return "Idle"
     }
+
+    /// Every text `playbackLabel` can give, so the Dashboard control row can keep room for the longest one.
+    static let playbackLabels = ["Stopped", PreviewAudio.notConnectedStatus, "Muted", "Playing sample line",
+                                 MicrophonePreferences.featureName, "Idle"]
 
     /// True when `playbackLabel` gives the reason the sample line cannot play: Stopped, Output not connected or Muted.
     var playbackIsBlocked: Bool { isStopped || !audio.isSelectedOutputAvailable || isMuted }

@@ -149,6 +149,75 @@ struct WorkspaceLayoutTests {
         #expect(dashboardStage > dashboardHeading)
     }
 
+    /// Final check, 2026-12-16: at the minimum window the Dashboard control row moved up 24 points when the Playback
+    /// status went from Idle to Mouth movement, and back down when it returned, so Mute speech and Stop listening moved
+    /// under the pointer while the streamer spoke. The row lays out once per width now, whatever the status says.
+    @Test("The control row buttons stay put as the Playback status changes",
+          arguments: [EP.workspaceMinWidth, 940])
+    func controlRowIgnoresStatus(windowWidth: CGFloat) async throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        let width = windowWidth - EP.sidebarWidth - 2 * StageLayout.margin
+        var frames = [String: CGRect]()
+        for status in ["Idle", MicrophonePreferences.featureName, "Playing sample line"] {
+            try #require(PreviewSession.playbackLabels.contains(status))
+            frames[status] = try await Self.buttonFrame(status: status, width: width, in: fixture)
+        }
+        let idle = try #require(frames["Idle"])
+        for (status, frame) in frames {
+            #expect(frame == idle, "Buttons with \(status) at a \(windowWidth)-point window")
+        }
+    }
+
+    @Test("The control row keeps room for every Playback status")
+    func playbackLabelsListEveryStatus() {
+        let flags = [false, true]
+        for stopped in flags {
+            for available in flags {
+                for muted in flags {
+                    for playing in flags {
+                        for mouthMoving in flags {
+                            let label = PreviewSession.playbackLabel(isStopped: stopped, outputAvailable: available,
+                                                                     isMuted: muted, isPlaying: playing,
+                                                                     mouthMoving: mouthMoving)
+                            #expect(PreviewSession.playbackLabels.contains(label), "\(label)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Lays out the real control row buttons under a stage that takes the height left over, as the Dashboard does, in
+    /// a window that is never shown, and returns where the buttons landed.
+    private static func buttonFrame(status: String, width: CGFloat, in fixture: Fixture) async throws -> CGRect {
+        let probe = FrameProbe()
+        let page = VStack(spacing: StageLayout.spacing) {
+            Color.clear.frame(maxHeight: .infinity)
+            PlaybackControlRow(status: status, isBlocked: false) {
+                SessionPlaybackButtons(session: fixture.session, tryTalk: {})
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { probe.frame = $0 }
+            }
+        }
+        .frame(width: width, height: 240)
+        .coordinateSpace(.named("page"))
+        .environment(fixture.mic)
+        .defaultAppStorage(fixture.preferences)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 240), styleMask: [.titled],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        window.contentView = NSHostingView(rootView: page)
+        for _ in 0..<100 where probe.frame == nil {
+            window.contentView?.layoutSubtreeIfNeeded()
+            if probe.frame == nil { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        return try #require(probe.frame, "The buttons were never laid out")
+    }
+
     private static func render(_ view: some View, size: CGSize, in fixture: Fixture) throws -> NSBitmapImageRep {
         let renderer = ImageRenderer(content: view
             .frame(width: size.width, height: size.height)
@@ -219,4 +288,10 @@ private struct Fixture {
         try? FileManager.default.removeItem(at: root)
         preferences.removePersistentDomain(forName: suite)
     }
+}
+
+/// Holds the frame a view reported from `onGeometryChange`.
+@MainActor
+private final class FrameProbe {
+    var frame: CGRect?
 }

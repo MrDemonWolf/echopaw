@@ -309,24 +309,65 @@ struct SessionDashboard: View {
 struct SessionControls: View {
     let session: PreviewSession
     var tryTalk: (() -> Void)? = nil
-    @Environment(LocalMicrophone.self) private var mic: LocalMicrophone?
+
+    var body: some View {
+        PlaybackControlRow(status: session.playbackLabel, isBlocked: session.playbackIsBlocked) {
+            SessionPlaybackButtons(session: session, tryTalk: tryTalk)
+        }
+    }
+}
+
+/// Puts the Playback status on the buttons' line where the longest status fits, and on a line of its own where it does
+/// not. The status keeps the width of the longest one, so the row picks one layout for a window width and keeps it as
+/// the status changes. Before, at the minimum window the row moved up 24 points whenever Idle became Mouth movement,
+/// so the buttons moved under the pointer as the streamer spoke, and the stage shrank (final check, 2026-12-16).
+struct PlaybackControlRow<Buttons: View>: View {
+    let status: String
+    /// Stopped, Muted and Output not connected explain why the buttons beside them are dimmed, so they keep full
+    /// contrast.
+    let isBlocked: Bool
+    @ViewBuilder var buttons: Buttons
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: EP.space3) {
-                playback
+                buttons
                 Spacer(minLength: EP.space2)
-                status
+                statusLabel(alignment: .trailing)
             }
             VStack(alignment: .leading, spacing: EP.space2) {
-                playback
-                status
+                buttons
+                statusLabel(alignment: .leading)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var playback: some View {
+    /// Every status is drawn hidden, as `SteadyLabel` does for titles, and only the shown one reaches VoiceOver.
+    private func statusLabel(alignment: Alignment) -> some View {
+        ZStack(alignment: alignment) {
+            ForEach(PreviewSession.playbackLabels, id: \.self) { label in
+                Text(label)
+                    .hidden()
+                    .accessibilityHidden(true)
+            }
+            Text(status)
+                .foregroundStyle(isBlocked ? HierarchicalShapeStyle.primary : .secondary)
+                .accessibilityLabel("Playback")
+                .accessibilityValue(status)
+        }
+        .font(.callout)
+        .fixedSize()
+    }
+}
+
+/// The buttons of the control row.
+struct SessionPlaybackButtons: View {
+    let session: PreviewSession
+    var tryTalk: (() -> Void)? = nil
+    @Environment(LocalMicrophone.self) private var mic: LocalMicrophone?
+
+    var body: some View {
         HStack(spacing: EP.space2) {
             TalkingButton(session: session)
             MuteSpeechButton(session: session)
@@ -342,16 +383,6 @@ struct SessionControls: View {
         }
         .controlSize(.large)
         .fixedSize()
-    }
-
-    /// Stopped, Muted and Output not connected explain why the buttons beside them are dimmed, so they keep full contrast.
-    private var status: some View {
-        Text(session.playbackLabel)
-            .font(.callout)
-            .foregroundStyle(session.playbackIsBlocked ? HierarchicalShapeStyle.primary : .secondary)
-            .fixedSize()
-            .accessibilityLabel("Playback")
-            .accessibilityValue(session.playbackLabel)
     }
 }
 
