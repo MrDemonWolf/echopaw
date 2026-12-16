@@ -551,6 +551,12 @@ final class WorkspaceTests: XCTestCase {
         let toggle = window.buttons["workspace.sidebarToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertEqual(toggle.label, "Hide Sidebar")
+        // Emergency stop keeps one place in the toolbar on every page, so a streamer who reaches for it by habit on
+        // Character never toggles the inspector instead.
+        let stop = window.buttons["Emergency stop"]
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        let dashboardStop = stop.frame
         openSidebarPage("Character", in: app)
         let row = window.outlines.firstMatch.staticTexts["Character"]
         let preview = window.buttons["Play sample line"]
@@ -560,6 +566,9 @@ final class WorkspaceTests: XCTestCase {
         if !idlePicker.waitForExistence(timeout: 2) { inspector.click() }
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
         XCTAssertTrue(inspector.wait(for: \.label, toEqual: "Hide Inspector", timeout: 5))
+        XCTAssertTrue(stop.wait(for: \.frame, toEqual: dashboardStop, timeout: 5),
+                      "Emergency stop on Character is at \(stop.frame), on Dashboard at \(dashboardStop)")
+        XCTAssertLessThan(inspector.frame.maxX, stop.frame.minX, "The inspector toggle sits before Emergency stop")
 
         // The View menu runs the same pane toggles as the toolbar.
         app.menuBars.menuBarItems["View"].click()
@@ -606,8 +615,11 @@ final class WorkspaceTests: XCTestCase {
         app.typeKey("s", modifierFlags: [.command, .control])
         XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Hide Sidebar", timeout: 5))
         XCTAssertTrue(row.isHittable)
+        let characterStop = stop.frame
         openSidebarPage("Twitch", in: app)
         XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
+        XCTAssertTrue(stop.wait(for: \.frame, toEqual: characterStop, timeout: 5),
+                      "Emergency stop on Twitch is at \(stop.frame), on Character at \(characterStop)")
     }
 
     func testUnreadableSavedCharacterStaysVisible() {

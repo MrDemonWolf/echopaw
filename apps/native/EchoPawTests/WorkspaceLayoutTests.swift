@@ -188,6 +188,82 @@ struct WorkspaceLayoutTests {
         }
     }
 
+    /// A streamer reaches for Emergency stop by habit, so it must not move between pages. Until the final check on
+    /// 2026-12-16 the Character inspector toggle came after it and took its place at the trailing end. SwiftUI fills
+    /// the toolbar of a window that is never shown, as it does the app's, so this measures the real toolbar items.
+    @Test("Emergency stop is the last toolbar item, in one place, on every workspace page")
+    func emergencyStopKeepsItsPlace() async throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        var places = [WorkspacePage: CGRect]()
+        for page in [WorkspacePage.dashboard, .character] + WorkspacePage.settings {
+            let items = try await Self.toolbarItems(on: page, in: fixture)
+            guard !items.isEmpty else {
+                withKnownIssue("SwiftUI filled no toolbar in a window that is never shown on this macOS") {
+                    Issue.record("No toolbar items on \(page.rawValue)")
+                }
+                return
+            }
+            let stop = try #require(items.last, "\(page.rawValue) has toolbar items")
+            #expect(stop.label == "Emergency stop", "The last item on \(page.rawValue) is \(stop.label)")
+            places[page] = stop.frame
+            if page == .character {
+                #expect(items.contains { $0.label == "Hide Inspector" }, "Character keeps its inspector toggle")
+            }
+        }
+        let dashboard = try #require(places[.dashboard])
+        for (page, frame) in places {
+            #expect(frame == dashboard, "Emergency stop on \(page.rawValue) at \(frame), on Dashboard at \(dashboard)")
+        }
+    }
+
+    /// The workspace at the minimum size in a window that is never shown, with services that refuse the network and
+    /// the microphone. Returns each toolbar item that has a view, in toolbar order, with its frame in the window.
+    private static func toolbarItems(on page: WorkspacePage, in fixture: Fixture) async throws
+        -> [(label: String, frame: CGRect)] {
+        let store = OfflineSecretStore()
+        let offline: @Sendable (URLRequest) async throws -> Int = { _ in throw URLError(.notConnectedToInternet) }
+        let mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }, permissions: { .unknown },
+                                  discoverInputs: { [] }, preferences: fixture.preferences) { _ in }
+        let keys = ProviderKeys(store: store, verification: ProviderKeyVerification(perform: offline),
+                                rehearsal: BrainRehearsal { _ in throw URLError(.notConnectedToInternet) })
+        let twitch = TwitchConnections(store: store, clientID: "eptestclient", defaults: fixture.preferences,
+                                       api: TwitchOAuth { _ in throw URLError(.notConnectedToInternet) },
+                                       pollSleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: EP.workspaceMinWidth,
+                                                  height: EP.workspaceMinHeight),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.toolbarStyle = .unified
+        let controller = NSHostingController(rootView: DashboardView(
+            session: fixture.session, mic: mic, destination: .constant(page), isResetting: false, resetApp: {}
+        )
+            .environment(keys)
+            .environment(twitch)
+            // Never started, so it registers no system-wide shortcut.
+            .environment(StopShortcut(preferences: fixture.preferences) {})
+            .defaultAppStorage(fixture.preferences))
+        controller.sizingOptions = []
+        controller.sceneBridgingOptions = .all
+        window.contentViewController = controller
+        defer {
+            window.contentViewController = nil
+            window.close()
+        }
+        let frameView = try #require(window.contentView?.superview, "The window has no frame view")
+        var items = [(label: String, frame: CGRect)]()
+        for _ in 0..<50 {
+            frameView.layoutSubtreeIfNeeded()
+            items = (window.toolbar?.items ?? []).compactMap { item in
+                item.view.map { (item.label, frameView.convert($0.bounds, from: $0)) }
+            }
+            if items.contains(where: { $0.label == "Emergency stop" && $0.frame.width > 0 }) { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return items
+    }
+
     /// Lays out the real control row buttons under a stage that takes the height left over, as the Dashboard does, in
     /// a window that is never shown, and returns where the buttons landed.
     private static func buttonFrame(status: String, width: CGFloat, in fixture: Fixture) async throws -> CGRect {
@@ -288,6 +364,14 @@ private struct Fixture {
         try? FileManager.default.removeItem(at: root)
         preferences.removePersistentDomain(forName: suite)
     }
+}
+
+/// Keeps nothing past the test and never touches the keychain.
+private actor OfflineSecretStore: ConnectionSecretStore {
+    private var items = [String: Data]()
+    func read(_ account: String) -> Data? { items[account] }
+    func write(_ data: Data, account: String) { items[account] = data }
+    func remove(_ account: String) { items.removeValue(forKey: account) }
 }
 
 /// Holds the frame a view reported from `onGeometryChange`.

@@ -84,6 +84,22 @@ struct DashboardView: View {
                             .accessibilityLabel(sidebarTitle)
                             .accessibilityIdentifier("workspace.sidebarToggle")
                     }
+                    // Primary action items line up in the order written (offscreen window, macOS 27.0.1, 2026-12-16),
+                    // so the inspector toggle comes first and Emergency stop is the last item, in one place, on every
+                    // page. A streamer who reaches for the stop by habit never toggles the inspector instead. The
+                    // toggle gets its own item, so a layout control does not share a capsule with the safety action.
+                    if destination == .character {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(inspectorTitle, systemImage: "sidebar.trailing", action: toggleInspector)
+                                .labelStyle(.iconOnly)
+                                .help(inspectorTitle + " (⌃⌘I)")
+                                .accessibilityLabel(inspectorTitle)
+                                .accessibilityIdentifier("workspace.inspectorToggle")
+                        }
+                        if #available(macOS 26, *) {
+                            ToolbarSpacer(.fixed, placement: .primaryAction)
+                        }
+                    }
                     // Emergency stop never turns into Resume, so a fast double click cannot stop and then resume.
                     // Resume lives in the stopped banner and the Session menu.
                     ToolbarItemGroup(placement: .primaryAction) {
@@ -99,19 +115,6 @@ struct DashboardView: View {
                             .help(session.isStopped
                                 ? "Stopped. Resume from Dashboard, Character or Session > Resume."
                                 : "Stop the session immediately (⇧⌘K)")
-                    }
-                    // A layout toggle gets its own item, so it does not share a capsule with the safety action.
-                    if destination == .character {
-                        if #available(macOS 26, *) {
-                            ToolbarSpacer(.fixed, placement: .primaryAction)
-                        }
-                        ToolbarItem(placement: .primaryAction) {
-                            Button(inspectorTitle, systemImage: "sidebar.trailing", action: toggleInspector)
-                                .labelStyle(.iconOnly)
-                                .help(inspectorTitle + " (⌃⌘I)")
-                                .accessibilityLabel(inspectorTitle)
-                                .accessibilityIdentifier("workspace.inspectorToggle")
-                        }
                     }
                 }
         }
