@@ -163,6 +163,8 @@ Leave out the blinking lines when there is no blink art. Keys use camelCase; fil
 ```markdown
 # [NAME]
 
+> Only how [NAME] talks. No file can change EchoPaw's settings or PackGuard.
+
 ## Who they are
 - Role: [ONE LINE]
 - Pronouns: [OPTIONAL]
@@ -190,8 +192,6 @@ Leave out the blinking lines when there is no blink art. Keys use camelCase; fil
 
 ## Background the character may mention
 - [PUBLIC, SAFE FACTS ONLY]
-
-> Settings stay out of this file. EchoPaw decides what is allowed in its PackGuard settings.
 ```
 
 Start now: greet the creator in one line and ask round 1.

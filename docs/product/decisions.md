@@ -16,6 +16,7 @@ Status reviewed December 15, 2026. The project brief and its three project pages
   - Mild, non-explicit innuendo starts off. It needs an explicit opt-in from the creator, and only for a Mature stream.
   - A character's personality describes delivery only. EchoPaw owns the rating and the innuendo setting.
   - PackGuard checks outgoing speech and chat against the active policy, including applicable platform rules.
+- Personality file name, approved by the owner on December 15, 2026. The file is `soul.md` in lowercase, following the SOUL.md convention other agent tools use for voice and personality. When EchoPaw reads it, `SOUL.md` is accepted too, a folder with both spellings is rejected, and the app labels it Personality. The template opens by saying no file can change EchoPaw's settings or PackGuard. [Write a soul.md](../../apps/docs/src/content/docs/character/soul.mdx)
 
 ## Proposed for the first build
 
