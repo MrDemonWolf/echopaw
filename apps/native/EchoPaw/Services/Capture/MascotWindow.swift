@@ -18,8 +18,11 @@ final class MascotWindow: NSObject, NSWindowDelegate {
 
     private let imageView = CaptureImageView()
     private var panel: CapturePanel?
+    private var usesChromaKey = false
 
     var onVisibilityChange: ((Bool) -> Void)?
+    /// Runs when the streamer picks Use Green Screen from the panel's right-click menu. Without it the item is hidden.
+    var onChromaKeyToggle: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true }
 
     func show(image: NSImage, chromaKey: Bool) {
@@ -36,6 +39,7 @@ final class MascotWindow: NSObject, NSWindowDelegate {
 
     func update(image: NSImage, chromaKey: Bool) {
         imageView.image = image
+        usesChromaKey = chromaKey
         panel?.isOpaque = chromaKey
         panel?.backgroundColor = chromaKey ? Self.keyColor : .clear
     }
@@ -70,6 +74,7 @@ final class MascotWindow: NSObject, NSWindowDelegate {
 
         imageView.imageScaling = .scaleProportionallyUpOrDown
         imageView.setAccessibilityLabel("Mascot image")
+        imageView.menu = makeMenu()
         panel.contentView = imageView
         // The panel is not resizable, so a saved frame restores only its place and the canvas keeps its size.
         if !panel.setFrameUsingName(Self.frameName) {
@@ -108,18 +113,45 @@ final class MascotWindow: NSObject, NSWindowDelegate {
         let y = min(max(area.minY, visible.minY), visible.maxY - size.height)
         panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
+
+    /// The right-click menu. It opens as its own window, so OBS window capture of the panel should leave it out
+    /// (reasoned from AppKit, not checked in OBS). Items are built when it opens, so the checkmark is current.
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.delegate = self
+        return menu
+    }
+
+    @objc private func hideFromMenu() { hide() }
+    @objc private func toggleChromaKeyFromMenu() { onChromaKeyToggle?() }
 }
 
+extension MascotWindow: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let hide = NSMenuItem(title: "Hide Mascot Window", action: #selector(hideFromMenu), keyEquivalent: "")
+        hide.target = self
+        menu.addItem(hide)
+        if onChromaKeyToggle != nil {
+            let chromaKey = NSMenuItem(title: "Use Green Screen", action: #selector(toggleChromaKeyFromMenu),
+                                       keyEquivalent: "")
+            chromaKey.target = self
+            chromaKey.state = usesChromaKey ? .on : .off
+            menu.addItem(chromaKey)
+        }
+    }
+}
+
+/// The panel never becomes key. Clicking the character to drag it used to make it key, and then a stray Escape or
+/// Command-W closed it and took the character off stream (offscreen probe, 2026-12-16). Keys now stay with the app's
+/// other windows. A copy that could not become key still reported `isMovableByWindowBackground` in that probe, but a
+/// real drag with OBS in front needs a hand check.
+///
+/// It also keeps AppKit's own `performClose(_:)` and `cancelOperation(_:)`. Escape reaches `performClose(_:)`, so an
+/// override that closed the panel there let Escape through even without key status (unit test, 2026-12-16). The
+/// default does not close a window that has no close button.
 private final class CapturePanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-
-    override func performClose(_ sender: Any?) {
-        close()
-    }
-
-    override func cancelOperation(_ sender: Any?) {
-        close()
-    }
+    override var canBecomeKey: Bool { false }
 }
 
 private final class CaptureImageView: NSImageView {
