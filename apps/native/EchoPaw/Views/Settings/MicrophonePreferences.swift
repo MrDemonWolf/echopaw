@@ -195,13 +195,16 @@ struct MicrophonePreferences: View {
         let reason = listeningBlocksTalk ? Self.talkBlockedReason : nil
         return LabeledContent {
             HStack {
-                Label("Hold to Talk", systemImage: holdingTalk ? "mic.fill" : "mic")
+                // The press state follows the turn, not the pointer, so a press the double click guard ignored, or one
+                // that could not start a turn, never looks like the microphone is held.
+                let held = heldTurn != nil
+                Label("Hold to Talk", systemImage: held ? "mic.fill" : "mic")
                     // A custom label does not dim itself, so match the disabled Start Talk beside it.
                     .foregroundStyle(canUseTalk ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                     .padding(.horizontal, EP.space3)
                     .padding(.vertical, EP.space2)
                     // A custom control needs its own press state, so the fill deepens while held.
-                    .background(holdingTalk ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.quaternary),
+                    .background(held ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.quaternary),
                                 in: RoundedRectangle(cornerRadius: EP.radiusControl))
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).updating($holdingTalk) { _, pressed, _ in
@@ -238,9 +241,10 @@ struct MicrophonePreferences: View {
         } else {
             let reason = listeningBlocksTalk ? Self.talkBlockedReason : nil
             LabeledContent {
-                Button(mic.requestingTalkAccess ? "Requesting access…" : "Allow microphone and speech access…") {
-                    Task { await mic.requestTalkAccess() }
-                }
+                // At the minimum window a 3 to 7 point strip of the Dashboard's Try Talk… overlaps this button (final
+                // check, 2026-12-16), so the second click of a double click there could open the permission prompt.
+                Button(mic.requestingTalkAccess ? "Requesting access…" : "Allow microphone and speech access…",
+                       action: DoubleClickGuard.guarded { Task { await mic.requestTalkAccess() } })
                 .disabled(!canUseTalk || mic.requestingTalkAccess)
                 .help(reason ?? "")
                 .accessibilityHint(reason ?? "")
