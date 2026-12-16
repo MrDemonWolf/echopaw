@@ -130,7 +130,7 @@ final class ScreenshotTourTests: XCTestCase {
         show(.dashboard, in: window)
         keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard")
         show(.character, opensInspector: false, in: window)
-        let inspector = window.buttons["workspace.inspectorToggle"]
+        let inspector = window.buttons["workspace.inspectorToggle"].firstMatch
         let idlePicker = window.buttons[Self.imagePickers[0]]
         XCTAssertTrue(inspector.wait(for: \.label, toEqual: "Show Inspector", timeout: 5),
                       "The inspector collapses beside the sidebar at the minimum width")
@@ -140,7 +140,8 @@ final class ScreenshotTourTests: XCTestCase {
         // Show Inspector hides the sidebar to make room, without resizing the window.
         inspector.click()
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
-        XCTAssertTrue(window.buttons["workspace.sidebarToggle"].wait(for: \.label, toEqual: "Show Sidebar", timeout: 5))
+        XCTAssertTrue(window.buttons["workspace.sidebarToggle"].firstMatch
+            .wait(for: \.label, toEqual: "Show Sidebar", timeout: 5))
         XCTAssertEqual(window.frame.width, Self.minimumWidth, accuracy: 4)
 
         // The debug hook picks the same PNG for every slot, so all four rows show a pending filename.
@@ -176,7 +177,7 @@ final class ScreenshotTourTests: XCTestCase {
     /// and on Dashboard. Then a double click on Resume on Character, the still-off row it leaves on both pages, and
     /// Dismiss, which hides the row without turning anything on.
     private func keepStopped(_ window: XCUIElement, appearance: String) {
-        let stop = window.buttons["Emergency stop"]
+        let stop = window.buttons["Emergency stop"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         stop.click()
         let banner = window.descendants(matching: .any).matching(identifier: "session.stoppedBanner").firstMatch
@@ -199,7 +200,8 @@ final class ScreenshotTourTests: XCTestCase {
         // click aims there instead of at the center. Check that the second click really lands on Show mascot window.
         // If a layout change moves it, this fails instead of passing without testing the guard.
         show(.character, in: window)
-        XCTAssertTrue(window.buttons["workspace.sidebarToggle"].wait(for: \.label, toEqual: "Show Sidebar", timeout: 5))
+        XCTAssertTrue(window.buttons["workspace.sidebarToggle"].firstMatch
+            .wait(for: \.label, toEqual: "Show Sidebar", timeout: 5))
         XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should still show the stopped banner")
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         let target = resume.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.75))
@@ -272,7 +274,9 @@ final class ScreenshotTourTests: XCTestCase {
     /// Opens a page from the sidebar, showing the sidebar first if the Character inspector hid it to make room. On
     /// Character, `opensInspector` shows the inspector, which hides the sidebar again where the page is too narrow.
     private func show(_ page: Page, opensInspector: Bool = true, in window: XCUIElement) {
-        let sidebarToggle = window.buttons["workspace.sidebarToggle"]
+        // Toolbar buttons use firstMatch: macOS 15 listed the sidebar toggle twice, one button inside the other, with
+        // one identifier, so reading a label from the plain query failed (CI run 49910714636, 2026-12-16).
+        let sidebarToggle = window.buttons["workspace.sidebarToggle"].firstMatch
         if sidebarToggle.waitForExistence(timeout: 5), sidebarToggle.label == "Show Sidebar" {
             sidebarToggle.click()
             XCTAssertTrue(sidebarToggle.wait(for: \.label, toEqual: "Hide Sidebar", timeout: 5))
@@ -284,7 +288,9 @@ final class ScreenshotTourTests: XCTestCase {
         if page == .character, opensInspector {
             // CI run 49713351285 (2026-12-15) read the inspector before it drew, so wait before toggling it.
             let idlePicker = window.buttons[Self.imagePickers[0]]
-            if !idlePicker.waitForExistence(timeout: 2) { window.buttons["workspace.inspectorToggle"].click() }
+            if !idlePicker.waitForExistence(timeout: 2) {
+                window.buttons["workspace.inspectorToggle"].firstMatch.click()
+            }
         }
         XCTAssertTrue(anchor(of: page, opensInspector: opensInspector, in: window).waitForExistence(timeout: 5),
                       "\(page.rawValue) should draw")
@@ -439,7 +445,7 @@ final class ScreenshotTourTests: XCTestCase {
     /// Moves the pointer to the empty sidebar below the pages, so no hover state or help tag shows in a shot. While
     /// the Character inspector has hidden the sidebar, the empty toolbar middle takes its place.
     private func restPointer(in window: XCUIElement) {
-        let sidebarToggle = window.buttons["workspace.sidebarToggle"]
+        let sidebarToggle = window.buttons["workspace.sidebarToggle"].firstMatch
         if sidebarToggle.exists, sidebarToggle.label == "Show Sidebar" {
             window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 26)).hover()
         } else {
