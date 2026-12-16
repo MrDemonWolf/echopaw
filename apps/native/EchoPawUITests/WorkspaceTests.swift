@@ -132,6 +132,14 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(window.buttons["Mute speech"].waitForExistence(timeout: 5))
         XCTAssertTrue(stillOff.exists, "The mascot window and listening are still off")
         sidebar.staticTexts["Character"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
+        // Character lists the same parts, then Dismiss hides the row there and on the Dashboard, turning nothing on.
+        XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Character should list what is still off")
+        XCTAssertTrue(window.buttons["stillOff.mascotWindow"].waitForExistence(timeout: 5))
+        let dismiss = window.buttons["stillOff.dismiss"]
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
+        dismiss.click()
+        XCTAssertTrue(stillOff.waitForNonExistence(timeout: 5))
         let blink = app.buttons["Preview blink"]
         XCTAssertTrue(blink.waitForExistence(timeout: 4))
         if !app.buttons["Choose idle image"].waitForExistence(timeout: 2) {

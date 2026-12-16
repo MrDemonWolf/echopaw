@@ -107,7 +107,7 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     /// Dashboard and Character at the minimum size, with the inspector shown, holding four picks and hidden, then
-    /// both pages while Emergency stop is latched and Dashboard after Resume.
+    /// both pages while Emergency stop is latched and after Resume.
     private func tourAtMinimumSize(_ appearance: String) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -187,6 +187,12 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Dashboard should list what is still off after Resume")
         XCTAssertTrue(window.buttons["stillOff.speech"].waitForExistence(timeout: 5))
         keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard-resumed")
+        // Character shows each part's state beside its button, beside the inspector where the stage is narrowest.
+        show(.character, in: window)
+        XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Character should list what is still off after Resume")
+        XCTAssertTrue(window.buttons["stillOff.speech"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.frame.contains(window.buttons["stillOff.speech"].frame), "The row should fit")
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-resumed")
         let dismiss = window.buttons["stillOff.dismiss"]
         XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
         dismiss.click()

@@ -57,8 +57,9 @@ struct CharacterView: View {
             header
                 .padding(.horizontal, EP.space4)
                 .padding(.vertical, EP.space3)
-            if session.isStopped {
-                StoppedBanner(session: session)
+            // The stopped banner, then after Resume the row that lists what is still off.
+            if session.isStopped || !session.stillOffAfterResume.isEmpty {
+                StopNotices(session: session)
                     .padding(.horizontal, EP.space4)
                     .padding(.bottom, EP.space3)
             }

@@ -78,8 +78,8 @@ struct WorkspaceLayoutTests {
 
     /// After Resume the still-off row lists all three parts, each with a button, and the OBS hint wraps. It takes the
     /// banner's place, so it must fit the minimum window too.
-    @Test("The still-off row fits the minimum window")
-    func stillOffRowFits() throws {
+    @Test("The still-off row fits the minimum window", arguments: StoppedPage.allCases)
+    func stillOffRowFits(_ page: StoppedPage) throws {
         let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
         defer { fixture.remove() }
         let session = fixture.session
@@ -87,8 +87,15 @@ struct WorkspaceLayoutTests {
         session.resume()
         try #require(session.stillOffAfterResume == PreviewSession.SessionPart.allCases)
 
-        let minimum = Self.minimumSize(of: SessionDashboard(session: session, chooseOutput: {}, tryTalk: {},
-                                                            openCharacter: {}), in: fixture)
+        let minimum = switch page {
+        case .dashboard:
+            Self.minimumSize(of: SessionDashboard(session: session, chooseOutput: {}, tryTalk: {}, openCharacter: {}),
+                             in: fixture)
+        case .characterWithInspector:
+            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(true)), in: fixture)
+        case .characterWithoutInspector:
+            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(false)), in: fixture)
+        }
         #expect(minimum.height <= EP.workspaceMinHeight)
         #expect(minimum.width <= Self.detailWidth)
     }
