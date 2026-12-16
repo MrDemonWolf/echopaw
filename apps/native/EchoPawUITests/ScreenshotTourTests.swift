@@ -107,7 +107,7 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     /// Dashboard and Character at the minimum size, with the inspector shown, holding four picks and hidden, then
-    /// both pages while Emergency stop is latched and after Resume.
+    /// both pages while Emergency stop is latched and after a double click on Resume.
     private func tourAtMinimumSize(_ appearance: String) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -160,9 +160,9 @@ final class ScreenshotTourTests: XCTestCase {
         settle()
     }
 
-    /// The stopped banner on Character with the inspector shown, where the stage is narrowest, and on
-    /// Dashboard. Then Resume, so the toolbar Emergency stop is enabled again, and the still-off row it leaves,
-    /// which Dismiss hides without turning anything on.
+    /// The stopped banner on Character with the inspector shown, where the stage is narrowest, and on Dashboard. Then
+    /// a double click on Resume on Character, the still-off row it leaves on both pages, and Dismiss, which hides the
+    /// row without turning anything on.
     private func keepStopped(_ window: XCUIElement, appearance: String) {
         let stop = window.buttons["Emergency stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
@@ -179,20 +179,36 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 5), "Dashboard should show the stopped banner")
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard-stopped")
-        resume.click()
+
+        // At this size the still-off row's Show mascot window takes Resume's place on Character, so a double click on
+        // Resume put the character back in OBS (final check, 2026-12-16). XCUITest clicks an element's center, so
+        // check that the second click really lands on Show mascot window. If a layout change moves it, this fails
+        // instead of passing without testing the guard.
+        show(.character, in: window)
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should still show the stopped banner")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        let resumeCenter = CGPoint(x: resume.frame.midX, y: resume.frame.midY)
+        resume.doubleClick()
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
         XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-
         let stillOff = window.descendants(matching: .any).matching(identifier: "session.stillOff").firstMatch
-        XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Dashboard should list what is still off after Resume")
-        XCTAssertTrue(window.buttons["stillOff.speech"].waitForExistence(timeout: 5))
-        keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard-resumed")
-        // Character shows each part's state beside its button, beside the inspector where the stage is narrowest.
-        show(.character, in: window)
         XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Character should list what is still off after Resume")
+        // The button only exists while the mascot window is hidden. Once shown, a note takes its place.
+        let showWindow = window.buttons["stillOff.mascotWindow"]
+        XCTAssertTrue(showWindow.waitForExistence(timeout: 5), "The second click must not show the mascot window")
+        XCTAssertTrue(showWindow.frame.contains(resumeCenter),
+                      "The second click should land on Show mascot window: \(resumeCenter) is outside \(showWindow.frame)")
+        XCTAssertFalse(window.descendants(matching: .any).matching(identifier: "stillOff.backOn.mascotWindow").firstMatch
+            .exists, "The mascot window stays hidden")
+        // Character shows each part's state beside its button, beside the inspector where the stage is narrowest.
         XCTAssertTrue(window.buttons["stillOff.speech"].waitForExistence(timeout: 5))
         XCTAssertTrue(window.frame.contains(window.buttons["stillOff.speech"].frame), "The row should fit")
         keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-resumed")
+
+        show(.dashboard, in: window)
+        XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Dashboard should list what is still off after Resume")
+        XCTAssertTrue(window.buttons["stillOff.speech"].waitForExistence(timeout: 5))
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard-resumed")
         let dismiss = window.buttons["stillOff.dismiss"]
         XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
         dismiss.click()

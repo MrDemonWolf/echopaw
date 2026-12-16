@@ -131,9 +131,9 @@ final class WorkspaceTests: XCTestCase {
         sidebar.staticTexts["Character"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
         XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the stopped banner")
-        // With the inspector shown, the still-off row takes the banner's place and its first button sat under Resume,
-        // so a double click on Resume also showed the mascot window (final check, 2026-12-16). Resume acts once, and
-        // the second click presses nothing in the row.
+        // Resume acts once on a double click. At this width the second click lands beside the still-off row's buttons
+        // (headless render, 2026-12-16). The minimum size tour double-clicks Resume where Show mascot window takes its
+        // place, and checks that the second click lands on it.
         let idlePicker = app.buttons["Choose idle image"]
         if !idlePicker.waitForExistence(timeout: 2) { window.buttons["workspace.inspectorToggle"].click() }
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
@@ -368,13 +368,14 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(tryStop.wait(for: \.isEnabled, toEqual: false, timeout: 5), "The stop stays, disabled")
         let resume = guide.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        // Unmute speech takes the banner's place, so a double click on Resume must resume once and leave speech muted.
+        // A double click on Resume resumes once and leaves speech muted. Unmute speech takes the banner's place at its
+        // leading edge, away from Resume, so the second click lands on the line below it (headless render, 2026-12-16).
         resume.doubleClick()
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
         XCTAssertTrue(tryStop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         // Resume keeps speech muted, so the finish screen offers the fix and nothing unmutes by itself.
         let unmute = guide.buttons["Unmute speech"]
-        XCTAssertTrue(unmute.waitForExistence(timeout: 5), "The second click of the double click must not unmute")
+        XCTAssertTrue(unmute.waitForExistence(timeout: 5), "The double click must not unmute")
         unmute.click()
         XCTAssertTrue(unmute.waitForNonExistence(timeout: 5))
         XCTAssertFalse(guide.waitForNonExistence(timeout: 2))
