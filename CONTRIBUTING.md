@@ -4,7 +4,7 @@ EchoPaw is in planning. Start with the [README](README.md) and the focused docum
 
 1. Ask or file an issue describing the user problem, suggested change and how to verify it. Use the [private reporting path](SECURITY.md) for security findings.
 2. Make one focused change. Keep decisions, proposed behavior and test results distinct. For provider and platform claims, link primary documentation, add the date reviewed, and record what needs a live or hardware check.
-3. Keep credentials, viewer content, personal mascot material, and voice files out of commits, examples and screenshots. Use synthetic test data and assets you have permission to contribute. Include relevant license and author details for new dependencies or assets.
+3. Keep credentials, viewer content, personal character material, and voice files out of commits, examples and screenshots. Use synthetic test data and assets you have permission to contribute. Include relevant license and author details for new dependencies or assets.
 4. Run the applicable build or test instructions in the owning directory. For text-only changes, check links, paths and `git diff --check`. List results and manual checks still pending in your pull request.
 
 For the documentation site, follow [the site’s local build instructions](apps/docs/README.md). See the [native development guide](apps/native/README.md) for the Xcode project. Xcode's file template writes a locale date such as 12/2/26, so run `bun scripts/check-swift-headers.ts --fix` from the repository root after you create a Swift file. Contributions are covered by [the repository license](LICENSE) unless a file has its own stated license and permission.

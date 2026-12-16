@@ -2,7 +2,7 @@
 title: Microphone activity reactions
 ---
 
-Listening starts off each time EchoPaw opens. Under **Stream** in the sidebar, select **Microphone**. Choose **Move the mascot’s mouth when I speak**, then **Start listening**. On first use, macOS asks for microphone access. **System Default** works for first use. Once access is granted, stop listening to select another microphone.
+Listening starts off each time EchoPaw opens. Under **Stream** in the sidebar, select **Microphone**. Choose **Move my character’s mouth when I speak**, then **Start listening**. On first use, macOS asks for microphone access. **System Default** works for first use. Once access is granted, stop listening to select another microphone.
 
 Speak, then pause. The mouth follows the input level locally. Activity detection does not transcribe, store or upload audio. EchoPaw ignores input during the sample line and briefly afterward.
 

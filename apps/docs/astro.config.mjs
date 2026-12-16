@@ -10,7 +10,7 @@ export default defineConfig({
       components: { Head: "./src/components/Head.astro" },
       head: [{ tag: "meta", attrs: { name: "twitter:card", content: "summary" } }],
       disable404Route: true,
-      description: "Rehearse with a talking PNG mascot on your Mac and capture it in OBS. Find EchoPaw setup and troubleshooting guides.",
+      description: "Rehearse with a talking PNG character on your Mac and capture it in OBS. Find EchoPaw setup and troubleshooting guides.",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/MrDemonWolf/echopaw" }],
       customCss: [
         "@fontsource-variable/montserrat/wght.css",

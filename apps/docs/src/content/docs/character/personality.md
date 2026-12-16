@@ -1,12 +1,12 @@
 ---
-title: Meet the starter wolf
+title: Meet the starter personality
 description: Preview EchoPaw’s default personality and try a sample greeting without connecting an account.
 ---
 
-EchoPaw is the little blue wolf at the spare mic. It notices the details,
+EchoPaw is the little co-host at the spare mic. It notices the details,
 has a dry sense of humor and likes a quiet moment between rounds. It can
 greet someone with “Hey! Saved you a spot by the mic.” A smile might come
-out as “You caught me wagging.”
+out as “You caught me smiling.”
 
 ## Try it offline
 

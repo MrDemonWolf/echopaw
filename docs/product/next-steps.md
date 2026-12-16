@@ -2,7 +2,7 @@
 
 See the [live co-host plan](live-cohost-plan.md) for decisions from the product interview, build order and remaining questions.
 
-Reviewed November 20, 2026. The first onboarding win is to hear the wolf and check it in OBS. Credentials and live reactions follow from that working path. The estimates below are test targets. [Competitive workflow research](../research/competitive-workflows.md)
+Reviewed November 20, 2026. The first onboarding win is to hear the character and check it in OBS. Credentials and live reactions follow from that working path. The estimates below are test targets. [Competitive workflow research](../research/competitive-workflows.md)
 
 ## Pilot checklist
 
@@ -20,7 +20,7 @@ Reviewed November 20, 2026. The first onboarding win is to hear the wolf and che
 
 I reviewed WolfWave at commit `2a9629d4`. The wizard keeps the progress header and footer in place, scrolls the step content, and gives each step one brief purpose. Explicit **Skip setup** leads to a shorter completion screen. A shared Twitch editor keeps the account state consistent between Settings and onboarding. When the code is visible, the user sees the sign-in task and its recovery actions. Leaving a presentation cancels that presentation’s sign-in. [Wizard source](https://github.com/MrDemonWolf/wolfwave/blob/2a9629d497b12b14ee4a357b6b4519749f95143d/apps/native/WolfWave/Views/Onboarding/OnboardingView.swift) · [Step scaffold](https://github.com/MrDemonWolf/wolfwave/blob/2a9629d497b12b14ee4a357b6b4519749f95143d/design-system/components/onboarding-step-scaffold.md) · [Device code view](https://github.com/MrDemonWolf/wolfwave/blob/2a9629d497b12b14ee4a357b6b4519749f95143d/apps/native/WolfWave/Views/Twitch/DeviceCodeView.swift)
 
-EchoPaw has a starter wolf, two-PNG import, a local audio test, a dedicated OBS capture window and separate account screens. Onboarding starts with a welcome and plays a bundled spoken line so the streamer can hear the wolf and see its mouth move. [Native app](../../apps/native/README.md) · [Onboarding spec](../onboarding/setup.md)
+EchoPaw has a starter wolf, two-PNG import, a local audio test, a dedicated OBS capture window and separate account screens. Onboarding starts with a welcome and plays a bundled spoken line so the streamer can hear the character and see its mouth move. [Native app](../../apps/native/README.md) · [Onboarding spec](../onboarding/setup.md)
 
 ## First-run flow
 
@@ -54,9 +54,9 @@ Both setup and Settings should share the existing account models and editors. Ea
 - [x] Build three-step onboarding with a welcome, sample playback, optional OBS and a finish screen.
 - [ ] Verify the first-launch offer on a clean install and exercise keyboard and VoiceOver navigation.
 - [x] Bundle one short spoken line for offline setup. Include playback and the output picker in the guide.
-- [x] Put playback, mute, audio destination and **Show mascot window** below the wolf. Keep **Emergency stop** in the toolbar.
+- [x] Put playback, mute, audio destination and **Show mascot window** below the character. Keep **Emergency stop** in the toolbar.
 - [ ] Make OBS verification explicit and document expected permissions, exact source names and the single intended audio route. Check separate game, mic and mascot audio in a recording. Run Stop and Resume three times and record whether the OBS source needs reselection. [OBS audio guide](https://obsproject.com/kb/macos-desktop-audio-capture-guide) · [EchoPaw OBS setup](../../apps/docs/src/content/docs/stream/obs.md)
-- [ ] Validate clean install, skip, resume, and reopening setup. Check keyboard-only and VoiceOver navigation, narrow windows, reduced motion, light and dark mode, and the macOS 15 floor. Try the flow with three to five streamers. Target hearing the wolf in one minute and recording a check in OBS in five.
+- [ ] Validate clean install, skip, resume, and reopening setup. Check keyboard-only and VoiceOver navigation, narrow windows, reduced motion, light and dark mode, and the macOS 15 floor. Try the flow with three to five streamers. Target hearing the character in one minute and recording a check in OBS in five.
 
 ### P1 · Connections and stream readiness
 

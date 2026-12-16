@@ -2,16 +2,17 @@
 
 ![EchoPaw wolf in a speech bubble](assets/icons/echopaw-readme.svg)
 
-EchoPaw is a native PNGTuber app for Macs with Apple silicon. Start with
-a blinking blue wolf, play a line through your chosen audio output, and
-capture the mascot in OBS. The first rehearsal runs offline without keys.
+EchoPaw is a native PNGTuber app for Macs with Apple silicon. Bring your
+own character or start with the blinking starter wolf, play a line through
+your chosen audio output, and capture it in OBS. The first rehearsal runs
+offline without keys.
 
 ![EchoPaw dashboard showing the starter wolf and its playback controls](docs/onboarding/screenshots/rehearsal-dashboard.png)
 
 ## Features
 
 - **Bring two PNGs.** Choose idle and talking poses. Add closed-eye art
-  for blinking during speech, or use the included wolf.
+  for blinking during speech, or use the starter wolf.
 - **Rehearse privately.** Test playback, mute speech, and check the
   mascot-only window before streaming.
 - **Connect optional services.** Check provider access
@@ -31,8 +32,8 @@ cd echopaw
 
 ## Usage
 
-1. In onboarding, choose **Play sample line**. Watch the wolf blink while
-   the spoken line drives its mouth.
+1. In onboarding, choose **Play sample line**. Watch your character blink
+   while the spoken line drives its mouth.
 2. On the dashboard, choose **Show mascot window**. In OBS, select
    **EchoPaw Mascot** and make a short test recording.
 3. In **Character**, replace the idle and talking PNGs when you’re ready.

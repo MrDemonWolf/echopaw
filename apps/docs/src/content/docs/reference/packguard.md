@@ -9,7 +9,7 @@ PackGuard is EchoPaw's safety layer. Today it checks character packs. Checks for
 - **Character imports.** Before EchoPaw saves a character, it checks file sizes, names, paths and the manifest. A failed check keeps your previous character. See [pack limits](/reference/pack-limits/).
 - **Sample replies in Debug builds.** EchoPaw displays a built-in greeting only when it recognizes the cue the provider returns.
 
-### What can the wolf say today?
+### What can your character say today?
 
 **Play sample line** plays bundled audio on your Mac. EchoPaw can verify provider keys and link Twitch accounts. Viewer messages cannot trigger speech or chat replies in this pilot.
 

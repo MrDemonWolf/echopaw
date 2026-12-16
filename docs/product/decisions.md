@@ -25,6 +25,7 @@ Status reviewed December 16, 2026. The project brief and its three project pages
   - B4: the setup window and Help item are Quick Start, the welcome strip reads Ready now, Coming soon and You check it in OBS, the pose is Talking, the Character section is Look, menu and menu bar items use Title Case while in-window buttons keep sentence case, and I saw and heard the mascot is the default button.
   - B5: in light appearance the preview stage uses the off-white `EP.paper` base, with 16-point tiles at about 1.08:1.
   - B6: Reduce Motion pauses automatic blinks in the in-app preview only. The OBS mascot window follows only the Auto-blink switch.
+- Character-neutral copy, directed by the owner on December 16, 2026. The streamer can bring any character, so app and docs copy says your character and never assumes a wolf. Only the built-in starter is a wolf: starter wolf names it, and Blue wolf is its sample name. Mascot window names only the OBS capture window. The starter personality is written for any character. This renames the B4 default button to I saw and heard my character.
 
 ## Proposed for the first build
 
