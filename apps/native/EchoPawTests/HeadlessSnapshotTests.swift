@@ -190,6 +190,8 @@ struct HeadlessSnapshotTests {
                               isResetting: false, resetApp: {})
                     .environment(fixture.keys)
                     .environment(fixture.twitch)
+                    // Never started, so it registers no system-wide shortcut. It only draws the General section.
+                    .environment(StopShortcut(preferences: fixture.preferences) {})
             )
         } else {
             root = AnyView(OnboardingView(session: fixture.session, destination: .constant(.dashboard)))
