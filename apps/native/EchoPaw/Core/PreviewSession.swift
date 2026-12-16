@@ -158,7 +158,7 @@ final class PreviewSession {
     }
 
     var canControlTestOutput: Bool { audio.isPlaying || canTestOutput }
-    var testOutputActionTitle: String { audio.isPlaying ? "Stop test" : "Play sample line" }
+    var testOutputActionTitle: String { audio.isPlaying ? "Stop sample line" : "Play sample line" }
     var captureActionTitle: String { isCaptureVisible ? "Hide mascot window" : "Show mascot window" }
 
     var image: NSImage? {
@@ -169,7 +169,7 @@ final class PreviewSession {
         if isStopped { return "Stopped" }
         if !audio.isSelectedOutputAvailable { return "Output unavailable" }
         if isMuted { return "Muted" }
-        if audio.isPlaying { return "Playing test sound" }
+        if audio.isPlaying { return "Playing sample line" }
         if isMicrophoneActive { return "Microphone activity" }
         return "Idle"
     }
@@ -205,7 +205,7 @@ final class PreviewSession {
             guard let self else { return }
             isMicrophoneActive = false
             if playing {
-                record("Played local test sound")
+                record("Played sample line")
             } else {
                 microphoneMayResumeAt = .now.advanced(by: .milliseconds(400))
             }
@@ -501,7 +501,7 @@ final class PreviewSession {
     func toggleTestOutput() {
         if audio.isPlaying {
             audio.stop()
-            record("Stopped local test sound")
+            record("Stopped sample line")
         } else if canTestOutput {
             audio.playTest()
         }

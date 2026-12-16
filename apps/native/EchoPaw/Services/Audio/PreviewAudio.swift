@@ -72,7 +72,7 @@ final class PreviewAudio {
         lastError = nil
 
         guard let url = Bundle.main.url(forResource: "PreviewLine", withExtension: "wav") else {
-            lastError = "The test sound is missing from this build."
+            lastError = "The sample line is missing from this build."
             return
         }
 
@@ -96,7 +96,7 @@ final class PreviewAudio {
             player.delegate = completion
             player.volume = volume
             guard player.play() else {
-                lastError = "The test sound could not play. Check your audio output."
+                lastError = "The sample line could not play. Check your audio output."
                 return
             }
             self.completion = completion
@@ -109,7 +109,7 @@ final class PreviewAudio {
                 }
             }
         } catch {
-            lastError = "The test sound could not be opened."
+            lastError = "The sample line could not be opened."
         }
     }
 

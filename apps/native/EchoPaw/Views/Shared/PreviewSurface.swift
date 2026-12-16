@@ -95,6 +95,6 @@ struct TalkingButton: View {
                action: session.toggleTestOutput)
             .buttonStyle(.borderedProminent)
             .disabled(!session.canControlTestOutput)
-            .help("Play the local test sound on the selected output (⇧⌘T)")
+            .help("Play the sample line on the selected output (⇧⌘T)")
     }
 }

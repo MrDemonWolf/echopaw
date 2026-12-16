@@ -225,7 +225,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         guide.buttons["Get started"].click()
         guide.buttons["Play sample line"].click()
-        XCTAssertTrue(guide.buttons["Stop test"].exists)
+        XCTAssertTrue(guide.buttons["Stop sample line"].waitForExistence(timeout: 5))
         guide.buttons["Continue"].click()
         XCTAssertTrue(guide.staticTexts["Check your OBS output"].exists)
         app.typeKey("w", modifierFlags: .command)

@@ -7,7 +7,7 @@ title: Troubleshooting
 | The character jumps | Export both PNGs on the same canvas with the same anchor, then [import](/character/import/) again. |
 | OBS shows a blank window | Confirm screen capture permission and the selected mascot window, then follow the [OBS test](/stream/obs/). |
 | Mascot voice plays twice | Disable overlapping desktop or window audio. Check the recording track assignments. |
-| A headset disconnects | Confirm the replacement output and rerun [the sound test](/stream/audio/). |
+| A headset disconnects | Confirm the replacement output and play [the sample line](/stream/audio/) again. |
 | The mic never reacts | Confirm the selected input, macOS permission and activity meter. Retry with a physical mic. |
 | Keyword recognition is unreliable | Use headphones, choose a distinct phrase and try [push-to-talk](/stream/keyword/). |
 | Twitch connects but the wolf ignores chat | The pilot verifies account identity. Live chat reactions are planned. |

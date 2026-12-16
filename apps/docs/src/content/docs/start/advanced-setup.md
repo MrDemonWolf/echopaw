@@ -20,7 +20,7 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 | Show or hide navigation | Sidebar button in the window toolbar | Control–Command–S |
 | Show or hide character settings | **Character inspector** in the Character toolbar | Control–Command–I |
 | Open or hide the OBS mascot window | **Window > Show mascot window** or **Hide mascot window** | Shift–Command–O |
-| Play or stop the local sample | **Character > Play sample line** or **Stop test** | Shift–Command–T |
+| Play or stop the sample line | **Character > Play sample line** or **Stop sample line** | Shift–Command–T |
 | Blink on demand | **Character > Preview blink** when the pack has closed-eye art | Shift–Command–B |
 | Toggle speech mute | **Session > Mute speech** or **Unmute speech** | Shift–Command–M |
 | Stop and latch the session | **Session > Emergency stop** | Shift–Command–K |

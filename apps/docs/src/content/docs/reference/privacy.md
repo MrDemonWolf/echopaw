@@ -2,13 +2,13 @@
 title: Security and privacy
 ---
 
-The current offline app uses local character files and test audio. Optional microphone activity and supported keyword detection run on this Mac. Listening stops on emergency stop. Recent activity is limited to five action labels in memory.
+The current offline app uses local character files and a bundled sample line. Optional microphone activity and supported keyword detection run on this Mac. Listening stops on emergency stop. Recent activity is limited to five action labels in memory.
 
 EchoPaw keeps saved OpenAI, Google Gemini and ElevenLabs keys and each Twitch account’s OAuth tokens in macOS Keychain. **Check and save** sends the candidate key to its provider’s HTTPS API for a read-only authentication check before storing it. No chat, prompts or audio are part of that request. The public Twitch client ID is an app preference. Twitch sign-in, token checks, refresh and revocation contact Twitch. The offline mascot needs no accounts.
 
 | Feature | Data path |
 | --- | --- |
-| Offline preview | Local images and a local test sound. |
+| Offline preview | Local images and a bundled sample line. |
 | Twitch connection | Twitch verifies the selected role and returns its user ID and login. Live event delivery is pending. |
 | Private Brain rehearsal (developer build) | **Send sample** sends a fixed made-up scene to the selected provider. EchoPaw checks a reaction code and displays a built-in line. [Google data use](https://aistudio.google.com/docs/terms) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) |
 | Cloud dialogue and moderation (planned) | Eligible, approved text goes to the chosen Brain after the required moderation checks. |
