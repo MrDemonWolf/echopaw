@@ -81,8 +81,6 @@ struct EchoPawApp: App {
         }
         _providerKeys = State(initialValue: keys)
         _twitch = State(initialValue: twitch)
-        twitch.restore()
-        Task { await keys.reload() }
     }
 
     var body: some Scene {
@@ -93,6 +91,10 @@ struct EchoPawApp: App {
                 .preferredColorScheme(scheme)
                 .environment(providerKeys)
                 .environment(twitch)
+                .task {
+                    twitch.restore()
+                    await providerKeys.reload()
+                }
                 .modifier(OfferOnboarding(preferences: preferences))
                 .disabled(isResetting)
                 .windowFullScreenBehavior(.disabled)
