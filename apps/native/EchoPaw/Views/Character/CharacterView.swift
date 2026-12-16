@@ -55,6 +55,11 @@ struct CharacterView: View {
             header
                 .padding(.horizontal, EP.space4)
                 .padding(.vertical, EP.space3)
+            if session.isStopped {
+                StoppedBanner(session: session)
+                    .padding(.horizontal, EP.space4)
+                    .padding(.bottom, EP.space3)
+            }
             PreviewSurface(session: session)
                 .padding(.horizontal, EP.space4)
                 .frame(maxHeight: .infinity)

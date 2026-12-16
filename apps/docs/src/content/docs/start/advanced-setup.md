@@ -23,9 +23,9 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 | Play or stop the sample line | **Character > Play sample line** or **Stop sample line** | Shift–Command–T |
 | Blink on demand | **Character > Preview blink** when the pack has closed-eye art | Shift–Command–B |
 | Toggle speech mute | **Session > Mute speech** or **Unmute speech** | Shift–Command–M |
-| Stop and latch the session | **Session > Emergency stop** | Shift–Command–K |
+| Stop and latch the session | **Emergency stop** in the toolbar or **Session > Emergency stop** | Shift–Command–K |
 
-Drag the mascot window by its image to reposition it on the Mac. Use the OBS scene controls to position it in your stream. Use **Session > Resume preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
+Drag the mascot window by its image to reposition it on the Mac. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
 
 ## Reset EchoPaw
 

@@ -9,10 +9,10 @@
 import AppKit
 import XCTest
 
-/// Captures every workspace page, the onboarding welcome and the OBS mascot window in light and dark, so design
-/// reviews can see the app without running it. Shots are named tour-<appearance>-<size>-<page> with pages
-/// numbered in sidebar order, and CI uploads them as the ui-tour-screenshots artifact. The tour uses the starter
-/// wolf and a synthetic PNG, and it never signs in or calls a provider.
+/// Captures every workspace page, the onboarding welcome, the OBS mascot window and the stopped rehearsal in light
+/// and dark, so design reviews can see the app without running it. Shots are named tour-<appearance>-<size>-<page>
+/// with pages numbered in sidebar order, and CI uploads them as the ui-tour-screenshots artifact. The tour uses the
+/// starter wolf and a synthetic PNG, and it never signs in or calls a provider.
 @MainActor
 final class ScreenshotTourTests: XCTestCase {
     private enum Page: String, CaseIterable {
@@ -96,7 +96,8 @@ final class ScreenshotTourTests: XCTestCase {
         keepMascot(of: app, as: "tour-\(appearance)-default-09-obs-mascot")
     }
 
-    /// Dashboard and Character at the minimum size, with the inspector shown, holding four picks and hidden.
+    /// Dashboard and Character at the minimum size, with the inspector shown, holding four picks and hidden, then
+    /// both pages while Emergency stop is latched.
     private func tourAtMinimumSize(_ appearance: String) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -140,11 +141,36 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
         keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-inspector-hidden")
 
-        // SwiftUI saves the window frame for the next launch, so leave the inspector and size as a fresh run has them.
+        // The stopped shots want the inspector shown. SwiftUI also saves it and the window frame for the next launch,
+        // so leave both as a fresh run has them.
         app.typeKey("i", modifierFlags: [.command, .control])
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
+        keepStopped(window, appearance: appearance)
         growToDefault(window, chrome: chrome)
         settle()
+    }
+
+    /// The Rehearsal stopped banner on Character with the inspector shown, where the stage is narrowest, and on
+    /// Dashboard. Then Resume preview, so the toolbar Emergency stop is enabled again.
+    private func keepStopped(_ window: XCUIElement, appearance: String) {
+        let stop = window.buttons["Emergency stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.click()
+        let banner = window.descendants(matching: .any).matching(identifier: "session.stoppedBanner").firstMatch
+        let resume = window.buttons["Resume preview"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the Rehearsal stopped banner")
+        XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Emergency stop stays, disabled")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertTrue(window.frame.contains(resume.frame), "Resume preview should fit beside the inspector")
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-stopped")
+
+        show(.dashboard, in: window)
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Dashboard should show the Rehearsal stopped banner")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard-stopped")
+        resume.click()
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
     }
 
     private func launch(_ appearance: String, onboardingCompleted: Bool = false,

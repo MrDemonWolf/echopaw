@@ -67,6 +67,8 @@ struct DashboardView: View {
                         .accessibilityLabel(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar")
                         .accessibilityIdentifier("workspace.sidebarToggle")
                     }
+                    // Emergency stop never turns into Resume, so a fast double click cannot stop and then resume.
+                    // Resume lives in the Rehearsal stopped banner and the Session menu.
                     ToolbarItemGroup(placement: .primaryAction) {
                         if mic.state != .off {
                             Button(mic.state == .starting ? "Cancel listening" : "Stop listening",
@@ -74,12 +76,11 @@ struct DashboardView: View {
                                 .labelStyle(.iconOnly)
                                 .help("Turn off microphone listening")
                         }
-                        Button(session.isStopped ? "Resume preview" : "Emergency stop",
-                               systemImage: session.isStopped ? "play.circle" : "stop.circle") {
-                            if session.isStopped { session.resume() } else { session.emergencyStop() }
-                        }
-                        .labelStyle(.titleAndIcon)
-                        .help(session.isStopped ? "Restore controls and keep speech muted" : "Stop the session immediately (⇧⌘K)")
+                        Button("Emergency stop", systemImage: "stop.circle", action: session.emergencyStop)
+                            .labelStyle(.titleAndIcon)
+                            .disabled(session.isStopped)
+                            .help(session.isStopped ? "Stopped. Resume preview from the banner when ready."
+                                : "Stop the session immediately (⇧⌘K)")
                         if destination == .character {
                             Button("Character inspector", systemImage: "sidebar.trailing") { inspector.toggle() }
                                 .labelStyle(.iconOnly)
@@ -180,8 +181,8 @@ struct SessionDashboard: View {
         VStack(alignment: .leading, spacing: EP.space3) {
             HStack(spacing: EP.space3) {
                 VStack(alignment: .leading, spacing: EP.space1) {
-                    Label(session.isStopped ? "Rehearsal stopped" : "Offline rehearsal",
-                          systemImage: session.isStopped ? "stop.circle" : "headphones")
+                    // The Rehearsal stopped banner below reports a stop, so this line keeps naming the mode.
+                    Label("Offline rehearsal", systemImage: "headphones")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Text(session.character?.name ?? "Mascot preview")
@@ -193,6 +194,10 @@ struct SessionDashboard: View {
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
                     .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
                     .disabled(session.character == nil || session.isStopped)
+            }
+
+            if session.isStopped {
+                StoppedBanner(session: session)
             }
 
             if session.savedCharacterFailedToLoad {
@@ -289,6 +294,39 @@ struct SessionControls: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize()
+    }
+}
+
+/// Shows on Dashboard and Character while Emergency stop is latched. It carries the only in-window Resume, away
+/// from the toolbar Emergency stop, so stopping and resuming are separate actions in separate places.
+struct StoppedBanner: View {
+    let session: PreviewSession
+
+    var body: some View {
+        HStack(spacing: EP.space3) {
+            HStack(spacing: EP.space2) {
+                Image(systemName: "stop.circle")
+                    .font(.title2)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Rehearsal stopped")
+                        .font(.headline)
+                    // No vertical fixedSize here: the split view measures a zero size proposal, and a fixed height
+                    // would wrap this line one character at a time (see wrapsInFull).
+                    Text("Sound, listening and the mascot window are off. Speech stays muted after you resume.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("session.stoppedBanner")
+            Button("Resume preview", systemImage: "play.circle", action: session.resume)
+                .fixedSize()
+                .help("Restore controls and keep speech muted")
+        }
+        .padding(EP.space3)
+        .background(.fill.quaternary, in: .rect(cornerRadius: EP.radiusControl))
     }
 }
 

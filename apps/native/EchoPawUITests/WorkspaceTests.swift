@@ -86,9 +86,25 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Muted speech"].waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertFalse(preview.isEnabled)
-        app.buttons["Emergency stop"].click()
+        // Emergency stop stays in the toolbar, disabled while stopped, and never turns into Resume there.
+        let stop = window.buttons["Emergency stop"]
+        stop.click()
+        let banner = window.descendants(matching: .any).matching(identifier: "session.stoppedBanner").firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        XCTAssertEqual(window.buttons.matching(NSPredicate(format: "label == %@", "Resume preview")).count, 1,
+                       "Only the Rehearsal stopped banner should offer Resume preview")
         XCTAssertFalse(app.buttons["Unmute speech"].isEnabled)
-        app.buttons["Resume preview"].click()
+        sidebar.staticTexts["Character"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the Rehearsal stopped banner")
+        sidebar.staticTexts["Dashboard"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
+        let resume = window.buttons["Resume preview"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        resume.click()
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertFalse(preview.isEnabled)
         app.buttons["Unmute speech"].click()
         sidebar.staticTexts["Character"].click()
