@@ -127,12 +127,12 @@ private struct ProviderKeyRow: View {
             switch keys.state(for: provider) {
             case .saved:
                 Button("Replace…") { editing = true }
-                    .accessibilityLabel("Replace " + provider.title + " key")
+                    .accessibilityLabel(name("Replace key"))
                 Button("Remove…", role: .destructive) { confirmingRemoval = true }
-                    .accessibilityLabel("Remove " + provider.title + " key")
+                    .accessibilityLabel(name("Remove key"))
             case .absent:
                 Button("Add key…") { editing = true }
-                    .accessibilityLabel("Add " + provider.title + " key")
+                    .accessibilityLabel(name("Add key"))
             case .unavailable:
                 Button("Try again") { Task { await keys.reload() } }
             case .checking, .verifying, .saving, .removing:
@@ -157,6 +157,9 @@ private struct ProviderKeyRow: View {
         }
         if let error { Label(error, systemImage: "exclamationmark.triangle") }
     }
+
+    /// Starts with the button's visible words, so Voice Control finds it by what it shows, then names the provider.
+    private func name(_ action: String) -> String { action + " for " + provider.title }
 }
 
 private struct KeyEditor: View {

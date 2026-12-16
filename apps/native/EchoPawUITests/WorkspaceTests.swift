@@ -160,20 +160,20 @@ final class WorkspaceTests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         app.popUpButtons["brain.provider"].click()
         app.menuItems["Gemini"].click()
-        XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Add ElevenLabs key"].exists)
+        XCTAssertTrue(app.buttons["Add key for Google Gemini"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add key for ElevenLabs"].exists)
         XCTAssertFalse(app.buttons["Try a sample reply…"].isEnabled)
         app.terminate()
         app.launch()
         openSidebarPage("API keys", in: app)
-        XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add key for Google Gemini"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Try a sample reply…"].isEnabled)
-        app.buttons["Add Google Gemini key"].click()
+        app.buttons["Add key for Google Gemini"].click()
         let field = app.secureTextFields["Paste API key"]
         field.click()
         field.typeText("ep-ui-test-google")
         app.buttons["Check and save"].click()
-        let remove = app.buttons["Remove Google Gemini key"]
+        let remove = app.buttons["Remove key for Google Gemini"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         keepScreenshot("Gemini Brain and ElevenLabs Voice", of: app.windows["dashboard"])
         app.buttons["Try a sample reply…"].click()
@@ -184,7 +184,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(failure.waitForExistence(timeout: 5))
         remove.click()
         app.windows["dashboard"].buttons["Remove key"].click()
-        XCTAssertTrue(app.buttons["Add Google Gemini key"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add key for Google Gemini"].waitForExistence(timeout: 5))
     }
 
     func testAccountPreferencesAndLocalKeyLifecycle() {
@@ -193,7 +193,7 @@ final class WorkspaceTests: XCTestCase {
         app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES"]
         app.launch()
         openSidebarPage("API keys", in: app)
-        let add = app.buttons["Add OpenAI key"]
+        let add = app.buttons["Add key for OpenAI"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.click()
         XCTAssertTrue(app.secureTextFields["Paste API key"].exists)
@@ -202,7 +202,7 @@ final class WorkspaceTests: XCTestCase {
         field.click()
         field.typeText("ep-test-first")
         app.buttons["Check and save"].click()
-        let replace = app.buttons["Replace OpenAI key"]
+        let replace = app.buttons["Replace key for OpenAI"]
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
         replace.click()
         field.click()
@@ -217,7 +217,7 @@ final class WorkspaceTests: XCTestCase {
         field.click()
         field.typeText("ep-test-replacement")
         app.buttons["Check and save"].click()
-        let remove = app.buttons["Remove OpenAI key"]
+        let remove = app.buttons["Remove key for OpenAI"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.click()
         app.windows["dashboard"].buttons["Remove key"].click()
@@ -226,7 +226,7 @@ final class WorkspaceTests: XCTestCase {
         app.launch()
         openSidebarPage("API keys", in: app)
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Add ElevenLabs key"].exists)
+        XCTAssertTrue(app.buttons["Add key for ElevenLabs"].exists)
         // UI tests ignore the built-in client ID, so without the Twitch fixture this build has none.
         openSidebarPage("Twitch", in: app)
         XCTAssertFalse(app.buttons["Connect broadcaster"].isEnabled)
@@ -543,10 +543,10 @@ final class WorkspaceTests: XCTestCase {
         guide.buttons["Skip setup"].click()
         guide.buttons["Open Dashboard"].click()
         openSidebarPage("API keys", in: app)
-        app.buttons["Add OpenAI key"].click()
+        app.buttons["Add key for OpenAI"].click()
         app.secureTextFields["Paste API key"].typeText("ep-test-reset-fixture")
         app.buttons["Check and save"].click()
-        XCTAssertTrue(app.buttons["Replace OpenAI key"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Replace key for OpenAI"].waitForExistence(timeout: 5))
 
         openSidebarPage("General", in: app)
         app.buttons["Reset EchoPaw…"].click()
@@ -562,7 +562,7 @@ final class WorkspaceTests: XCTestCase {
         guide.buttons["Skip setup"].click()
         guide.buttons["Open Dashboard"].click()
         openSidebarPage("API keys", in: app)
-        XCTAssertTrue(app.buttons["Add OpenAI key"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add key for OpenAI"].waitForExistence(timeout: 5))
     }
 
     /// Output offers the mascot window beside its OBS settings and dims it while stopped, as the Dashboard does. It

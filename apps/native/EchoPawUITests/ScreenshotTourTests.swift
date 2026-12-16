@@ -225,7 +225,7 @@ final class ScreenshotTourTests: XCTestCase {
             )).firstMatch
         case .microphone: window.buttons["Start listening"]
         case .twitch: window.buttons["Connect broadcaster"]
-        case .apiKeys: window.buttons["Add OpenAI key"]
+        case .apiKeys: window.buttons["Add key for OpenAI"]
         case .general: window.buttons["Reset EchoPaw…"]
         }
     }
