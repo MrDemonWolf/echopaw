@@ -175,6 +175,36 @@ struct AppShellTests {
         #expect(asked == 2, "Logout, Reset and power off never asked")
     }
 
+    /// The microphone counts as live from the moment it starts, since the streamer asked for it, and the question
+    /// names only what is on. The capture worker is scripted, so no real microphone opens.
+    @Test("Quitting asks while the microphone starts or listens, and Cancel keeps it listening")
+    func terminateReplyWhileListening() async throws {
+        let fixture = try ShellFixture(listens: true)
+        defer { fixture.remove() }
+        let delegate = EchoPawAppDelegate()
+        delegate.shell = fixture.shell
+        let mic = fixture.shell.mic
+        var questions = [QuitQuestion]()
+        let decline: (QuitQuestion) -> Bool = { questions.append($0); return false }
+
+        mic.startListening(followsVoice: true)
+        try #require(mic.state == .starting)
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateCancel, "Starting already counts")
+
+        try await waitUntil { mic.state == .listening }
+        #expect(!fixture.session.isCaptureVisible)
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateCancel)
+        #expect(questions.count == 2)
+        #expect(questions.allSatisfy { $0.listening && !$0.mascotVisible })
+        #expect(questions.last?.message == "The microphone is listening. Quitting stops it.")
+        #expect(mic.state == .listening, "Cancel leaves the microphone listening")
+        #expect(delegate.terminateReply(for: nil, ask: { _ in true }) == .terminateNow, "Quit quits")
+
+        mic.stop()
+        #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow, "Nothing is live")
+        #expect(questions.count == 2)
+    }
+
     /// A cancelled logout posts no notice of its own, so before this fix the question never asked again in that run.
     @Test("A power-off notice lapses, so the question asks again after a cancelled logout")
     func powerOffNoticeLapses() throws {
@@ -209,6 +239,14 @@ struct AppShellTests {
         #expect(delegate.terminateReply(for: nil, ask: decline) == .terminateNow, "A new notice starts over")
     }
 
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while !condition(), ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        try #require(condition())
+    }
+
     private func perform(_ title: String, in menu: NSMenu) throws {
         let index = try #require(menu.items.firstIndex { $0.title == title })
         menu.performActionForItem(at: index)
@@ -229,20 +267,24 @@ private final class ButtonRecorder: NSObject {
     @objc func press(_ sender: NSButton) { record(sender.title) }
 }
 
-/// A shell around the starter wolf with throwaway preferences. The microphone never starts, and the shortcut never
-/// registers, because nothing calls `start()` on it.
+/// A shell around the starter wolf with throwaway preferences. The microphone never starts unless `listens` gives it
+/// a scripted capture worker, and the shortcut never registers, because nothing calls `start()` on it.
 @MainActor
 private struct ShellFixture {
     let preferences: TestPreferences
     let session: PreviewSession
     let shell: AppShell
 
-    init() throws {
+    init(listens: Bool = false) throws {
         preferences = try TestPreferences()
         preferences.defaults.set(true, forKey: "useSampleCharacter")
         session = PreviewSession(preferences: preferences.defaults,
                                  characterStorage: preferences.folder.appending(path: "Characters"))
-        let mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }, activity: { _ in })
+        let mic = listens
+            ? LocalMicrophone(authorize: { true }, authorizeSpeech: { true }, permissions: { .unknown },
+                              discoverInputs: { [] }, preferences: preferences.defaults,
+                              worker: ScriptedCapture([.ready])) { _ in }
+            : LocalMicrophone(authorize: { false }, authorizeSpeech: { false }, activity: { _ in })
         let session = session
         shell = AppShell(session: session, mic: mic,
                          stopShortcut: StopShortcut(preferences: preferences.defaults) { session.emergencyStop() })
@@ -250,6 +292,7 @@ private struct ShellFixture {
 
     func remove() {
         if session.isCaptureVisible { session.toggleCapture() }
+        shell.mic.stop()
         preferences.remove()
     }
 }
