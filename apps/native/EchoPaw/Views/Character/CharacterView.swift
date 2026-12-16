@@ -83,9 +83,12 @@ struct CharacterView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .layoutPriority(1)
-            // The Playback line above names the state, so this adds only the fix. The banner holds Resume preview.
-            PlaybackReason(session: session, namesState: false, chooseOutput: chooseOutput)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // The Playback line above names the state, so this adds only the fix. The banner holds Resume preview, and
+            // while the still-off row lists speech, its Unmute speech is the one fix on the page.
+            if !session.stillOffAfterResume.contains(.speech) {
+                PlaybackReason(session: session, namesState: false, chooseOutput: chooseOutput)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(StageLayout.margin)
     }
