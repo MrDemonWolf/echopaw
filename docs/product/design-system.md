@@ -8,7 +8,7 @@ The [shared stylesheet](../../design-system/tokens.css) is the source for the do
 
 | Foundation | Use |
 | --- | --- |
-| Color | Navy 900 `#0A1633`, Navy 800 `#0D2A56`, Navy 700 `#0D4D8C`, Blue 600 `#1178B8`, Blue 500 `#1795D2`, Blue 400 `#3AAEE3`. Use darker navy for copy, bright blue as an accent, and off-white surfaces in light appearance. Status colors are functional and carry text labels. |
+| Color | Navy 900 `#0A1633`, Navy 800 `#0D2A56`, Navy 700 `#0D4D8C`, Blue 600 `#1178B8`, Blue 500 `#1795D2`, Blue 400 `#3AAEE3`. Use darker navy for copy, bright blue as an accent, and off-white surfaces in light appearance. The native control accent is Blue 600: white labels on it measure 4.77:1, against 3.35:1 on Blue 500 and 2.52:1 on Blue 400. Status colors are functional and carry text labels. |
 | Typography | Montserrat 600–700 for branded headings, Roboto 400–700 for branded reading and examples. Use system typography for native menus, controls, status items and settings forms. Use tabular numerals for time and costs without changing body font. |
 | Spacing | Base scale 4, 8, 12, 16 and 24. Prefer 8–12 between related controls and 16–24 between sections. Measure native UI in points and the docs in rem relative to the user's base size. Let labels wrap. |
 | Corners | Approximate 8 for controls, 16 for panels and 24 for feature surfaces in branded custom UI. In SwiftUI, use the platform control style for standard controls. |
@@ -21,7 +21,7 @@ The [shared stylesheet](../../design-system/tokens.css) is the source for the do
 | --- | --- |
 | Window, raised surface | Use window and control background roles in ordinary native regions. Apply `--ep-surface` and `--ep-surface-raised` direction to branded content or when a custom view needs controlled contrast. |
 | Text, secondary text | Use primary and secondary system labels for common scenes. For branded surfaces, pair `--ep-text` and `--ep-text-secondary` with the intended surface in each appearance. |
-| Accent, link and focus | Use native accent/selection behavior and visible system focus rings. In custom areas, use `--ep-action-bg` with `--ep-action-text` and `--ep-action-border`; links use `--ep-link` and an underline in prose. Use `--ep-focus` with clear separation from the adjacent surface. |
+| Accent, link and focus | The app sets Blue 600 as its global accent with the `AccentColor` asset, which the token generator writes, so native controls and selection carry it without `.tint` calls. macOS applies an app accent only while the person's accent setting is Multicolor, so their own choice still wins ([Apple color guidance](https://developer.apple.com/design/human-interface-guidelines/color), checked December 16, 2026). Keep visible system focus rings. In custom areas, use `--ep-action-bg` with `--ep-action-text` and `--ep-action-border`; links use `--ep-link` and an underline in prose. Use `--ep-focus` with clear separation from the adjacent surface. |
 | Boundary and state | Use `--ep-border` for essential custom control boundaries. Use `--ep-ready-*`, `--ep-pending-*`, and `--ep-error-*` in text-labelled outcomes. Add icons only when they improve scanning. |
 | Emergency action | Use `--ep-stop-*` in custom branded views. Native app supplies a labelled **Emergency stop** command with a command-menu and optional menu bar path. Keep it separate from ordinary deletion, mute, and AI pause. |
 

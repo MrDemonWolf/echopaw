@@ -1,13 +1,13 @@
 # EchoPaw design system
 
-Edit [tokens.css](tokens.css). The docs import this file directly. Its brand colors, spacing, corners and component dimensions generate the checked-in native [Swift tokens](../apps/native/EchoPaw/Core/DesignSystem/Tokens.generated.swift).
+Edit [tokens.css](tokens.css). The docs import this file directly. Its brand colors, spacing, corners and component dimensions generate the checked-in native [Swift tokens](../apps/native/EchoPaw/Core/DesignSystem/Tokens.generated.swift). Blue 600 also generates the app's [accent color asset](../apps/native/EchoPaw/Resources/Assets.xcassets/AccentColor.colorset/Contents.json).
 
 ```sh
 bun design-system/scripts/native-tokens.ts
 bun design-system/scripts/native-tokens.ts --check
 ```
 
-The generator checks required colors and resolves CSS aliases. The docs check also fails on native token drift. Preserve native control sizes, system accent, focus rings and disabled labels. Branded surfaces use adaptive navy or paper, Montserrat headings and Roboto body. The font licenses travel with the app.
+The generator checks required colors and resolves CSS aliases. The docs check also fails on native token drift. Preserve native control sizes, focus rings and disabled labels. The app accent is Blue 600, and a person's own system accent still wins. Branded surfaces use adaptive navy or paper, Montserrat headings and Roboto body. The font licenses travel with the app.
 
 Dashboard and Character share a resizable workspace with a content size from 864 × 544 to 1440 × 896 points. The workspace, Settings, gallery and mascot panel are windowed.
 
