@@ -73,6 +73,11 @@ final class WorkspaceTests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         app.menuBars.menuBarItems["Session"].click()
         XCTAssertTrue(app.menuItems["Emergency Stop"].exists)
+        // Only look: listening could ask for microphone access, which a UI test must never do.
+        XCTAssertTrue(app.menuItems["Start Listening"].waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+        app.menuBars.menuBarItems["Window"].click()
+        XCTAssertTrue(app.menuItems["Use Green Screen"].waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
         let preview = app.buttons["Play sample line"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
@@ -137,6 +142,10 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(window.title, "Microphone")
         XCTAssertTrue(window.buttons["Start Talk"].exists || window.buttons["Allow microphone and speech access…"].exists)
         XCTAssertFalse(window.buttons["End Talk"].exists)
+        // The View menu numbers the pages in sidebar order, so Command-1 goes back to the Dashboard.
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
+        XCTAssertTrue(window.buttons["Play sample line"].waitForExistence(timeout: 5))
     }
 
     func testBrainProviderPersistsWithoutEnablingVoiceOrGeneration() {
@@ -290,7 +299,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(guide.exists)
         let help = app.menuBars.menuBarItems["Help"]
         help.click()
-        help.menuItems["Quick Start"].click()
+        let quickStart = help.menuItems["Quick Start"]
+        XCTAssertTrue(quickStart.waitForExistence(timeout: 5))
+        // The links open a browser, so only check that they are there.
+        for title in ["EchoPaw Help", "Privacy Policy", "Report an Issue"] {
+            XCTAssertTrue(help.menuItems[title].exists, "Help should offer \(title)")
+        }
+        quickStart.click()
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         guide.buttons["Get started"].click()
         guide.buttons["Continue"].click()
