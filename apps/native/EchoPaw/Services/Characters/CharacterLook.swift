@@ -143,8 +143,10 @@ final class CharacterLookComposer {
         }
 
         let expected = generation
-        let draw = draw
-        let work = Task.detached(priority: .userInitiated) { Result { try draw(recipe) } }
+        // A different name from the property, so the waiting path above still reads the property. Swift 6.3.3 in
+        // Xcode 26.6 rejected `let draw = draw` here as a capture before declaration (CI run 49889525316, 2026-12-16).
+        let drawLook = draw
+        let work = Task.detached(priority: .userInitiated) { Result { try drawLook(recipe) } }
         drawing = Task { [weak self] in
             let drawn = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             guard let self else { return }
