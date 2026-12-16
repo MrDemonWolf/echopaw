@@ -168,9 +168,12 @@ struct QuitQuestion {
         return alert
     }
 
-    /// True when the streamer chose Quit.
+    /// True when the streamer chose Quit. Quit can come from the Dock menu or the menu bar item while OBS is in front,
+    /// and `runModal` does not bring the app forward, so EchoPaw comes forward first or the question would wait behind
+    /// OBS where the streamer cannot see it. Both steps are parameters so a test can check their order.
     @MainActor
-    func ask() -> Bool {
+    func ask(activate: () -> Void = { NSApp.activate() },
+             run: (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }) -> Bool {
         let alert = makeAlert()
         let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard Self.isEscape(event), event.window === alert.window else { return event }
@@ -178,7 +181,8 @@ struct QuitQuestion {
             return nil
         }
         defer { escape.map(NSEvent.removeMonitor) }
-        return alert.runModal() == .alertSecondButtonReturn
+        activate()
+        return run(alert) == .alertSecondButtonReturn
     }
 
     static func isEscape(_ event: NSEvent) -> Bool {

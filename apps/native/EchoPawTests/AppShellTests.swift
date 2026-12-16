@@ -93,6 +93,21 @@ struct AppShellTests {
         #expect(!QuitQuestion.isEscape(try key("q", code: kVK_ANSI_Q)))
     }
 
+    /// Quit from the Dock menu or the menu bar item arrives while OBS is in front, and `runModal` alone leaves the
+    /// question behind it.
+    @Test("The question brings EchoPaw forward before it waits for an answer")
+    func quitQuestionComesForward() {
+        let question = QuitQuestion(mascotVisible: true, listening: false)
+        var steps = [String]()
+        let quit = question.ask(activate: { steps.append("activate") }, run: { alert in
+            steps.append("run " + alert.messageText)
+            return .alertSecondButtonReturn
+        })
+        #expect(steps == ["activate", "run " + QuitQuestion.title])
+        #expect(quit, "The second button is Quit")
+        #expect(!question.ask(activate: {}, run: { _ in .alertFirstButtonReturn }), "Cancel keeps EchoPaw open")
+    }
+
     @Test("Logout, restart, shutdown and Quit All never wait on the question, and Command-Q still does")
     func systemQuitsSkipTheQuestion() {
         func quit(reason: OSType?, asAttribute: Bool = true) -> NSAppleEventDescriptor {
