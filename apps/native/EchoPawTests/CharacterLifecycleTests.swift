@@ -499,6 +499,234 @@ struct CharacterLifecycleTests {
         #expect(session.savedCharacterFailedToLoad)
         #expect(session.characterError == PackError.savedUnavailable.errorDescription)
     }
+
+    @Test("Blink images alone go onto the imported character on screen and keep everything else")
+    func blinkOnlyKeepsTheRest() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Fixture Fox")
+        session.selectOutfit("cozy")
+        session.setAccessory("hat", enabled: true)
+        let red = CGColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1)
+        let blink = try workspace.writePNG("new/eyes-shut.png", width: 16, fill: red)
+        #expect(session.applyImagesBlocker(idle: false, speaking: false, blinks: true) == nil)
+
+        session.importCharacterImages(idle: nil, speaking: nil, blinking: blink)
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.characterError == nil)
+        let character = try #require(session.character)
+        #expect(character.name == "Fixture Fox")
+        let blinking = try #require(character.blinking)
+        let talkingBlinking = try #require(character.talkingBlinking)
+        #expect(try hasVisiblePixels(blinking))
+        #expect(try !hasVisiblePixels(character.idle))
+        #expect(try !hasVisiblePixels(character.talking))
+        #expect(try !hasVisiblePixels(talkingBlinking))
+        #expect(session.outfitID == "cozy")
+        #expect(session.accessoryIDs == ["hat"])
+
+        let saved = try #require(try CharacterPack.saved(storageRoot: workspace.storage))
+        #expect(saved.name == "Fixture Fox")
+        let savedBlinking = try #require(saved.blinking)
+        #expect(try hasVisiblePixels(savedBlinking))
+        #expect(try !hasVisiblePixels(saved.idle))
+        #expect(saved.talkingBlinking != nil)
+        #expect(saved.outfits.map(\.id) == ["cozy"])
+        #expect(saved.accessories.map(\.id) == ["hat"])
+    }
+
+    @Test("A Speaking blink picked with new base art replaces only the talking blink frame")
+    func speakingBlinkWithBaseArt() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Fixture Fox")
+        let red = CGColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1)
+        let idle = try workspace.writePNG("new/quiet.png", width: 16)
+        let speaking = try workspace.writePNG("new/loud.png", width: 16)
+        let blink = try workspace.writePNG("new/talk-shut.png", width: 16, fill: red)
+
+        session.importCharacterImages(idle: idle, speaking: speaking, talkingBlinking: blink)
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.characterError == nil)
+        let talkingBlinking = try #require(session.character?.talkingBlinking)
+        #expect(try hasVisiblePixels(talkingBlinking))
+        let saved = try #require(try CharacterPack.saved(storageRoot: workspace.storage))
+        #expect(saved.blinking != nil)
+        let savedTalkingBlinking = try #require(saved.talkingBlinking)
+        #expect(try hasVisiblePixels(savedTalkingBlinking))
+    }
+
+    @Test("A picked blink frame replaces the saved one, so only art that no longer fits is listed")
+    func pickedBlinkIsNotARemoval() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Fixture Fox")
+        let before = try Data(contentsOf: workspace.savedFile)
+        let idle = try workspace.writePNG("new/quiet.png", width: 24)
+        let speaking = try workspace.writePNG("new/loud.png", width: 24)
+        let blink = try workspace.writePNG("new/eyes-shut.png", width: 24)
+        let talkingBlink = try workspace.writePNG("new/talk-shut.png", width: 24)
+
+        session.importCharacterImages(idle: idle, speaking: speaking, blinking: blink, talkingBlinking: talkingBlink)
+        #expect(session.pendingImageReplacement?.removals == ["the Cozy outfit"])
+        session.isConfirmingImageReplacement = false
+
+        session.importCharacterImages(idle: idle, speaking: speaking, blinking: blink)
+        let pending = try #require(session.pendingImageReplacement)
+        #expect(pending.removals == ["the talking blink frame", "the Cozy outfit"])
+        #expect(pending.hiddenCharacter == nil)
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+        session.isConfirmingImageReplacement = false
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+
+        session.applyImageReplacement(pending)
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.characterError == nil)
+        let character = try #require(session.character)
+        #expect(character.name == "Fixture Fox")
+        #expect(character.blinking?.size == NSSize(width: 24, height: 24))
+        #expect(character.talkingBlinking == nil)
+        #expect(character.outfits.isEmpty)
+    }
+
+    @Test("Blink images alone are refused while the starter wolf shows")
+    func blinkOnlyUnderTheStarterWolf() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        let blink = try workspace.writePNG("new/eyes-shut.png", width: 16)
+        let session = workspace.session()
+        try #require(session.usesStarterWolf && !session.hasSavedCharacter)
+
+        session.importCharacterImages(idle: nil, speaking: nil, blinking: blink)
+        #expect(session.characterError
+            == "The starter wolf is built in. Choose Idle and Speaking too to make your own character.")
+        #expect(session.pendingImageReplacement == nil)
+        #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
+
+        try workspace.writeFoxPack()
+        session.importCharacter(.success(workspace.source))
+        session.useSample()
+        try #require(session.canUseImportedCharacter)
+        let before = try Data(contentsOf: workspace.savedFile)
+        session.importCharacterImages(idle: nil, speaking: nil, talkingBlinking: blink)
+        #expect(session.characterError
+            == "Switch to your imported character to add only blink images, or choose Idle and Speaking too.")
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.character?.name == "Blue wolf")
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+
+        session.useImportedCharacter()
+        #expect(session.applyImagesBlocker(idle: false, speaking: false, blinks: true) == nil)
+    }
+
+    @Test("Idle without Speaking is refused before any file is read")
+    func idleWithoutSpeaking() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        let idle = try workspace.writePNG("new/quiet.png", width: 16)
+        let blink = try workspace.writePNG("new/eyes-shut.png", width: 16)
+        let session = workspace.session()
+
+        session.importCharacterImages(idle: idle, speaking: nil, blinking: blink)
+        #expect(session.characterError == "Choose Idle and Speaking together.")
+        #expect(session.pendingImageReplacement == nil)
+        #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
+    }
+
+    @Test("Four picks with nothing saved make a character that blinks")
+    func fourPicksMakeACharacter() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        let session = workspace.session()
+        let picks = try ["quiet", "loud", "eyes-shut", "talk-shut"].map {
+            try workspace.writePNG("new/\($0).png", width: 16)
+        }
+
+        session.importCharacterImages(idle: picks[0], speaking: picks[1], blinking: picks[2], talkingBlinking: picks[3])
+        #expect(session.pendingImageReplacement == nil)
+        #expect(session.characterError == nil)
+        #expect(!session.usesStarterWolf)
+        let character = try #require(session.character)
+        #expect(character.name == "quiet")
+        #expect(character.blinking != nil && character.talkingBlinking != nil)
+        #expect(session.hasBlinkFrames)
+    }
+
+    @Test("Asking about a hidden character says picked blink frames replace its matching art")
+    func hiddenCharacterMessageWithBlinks() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        session.useSample()
+        try #require(session.usesStarterWolf && session.hasSavedCharacter)
+        let before = try Data(contentsOf: workspace.savedFile)
+        let picks = try ["quiet", "loud", "eyes-shut", "talk-shut"].map {
+            try workspace.writePNG("new/\($0).png", width: 16)
+        }
+
+        session.importCharacterImages(idle: picks[0], speaking: picks[1], blinking: picks[2], talkingBlinking: picks[3])
+        let pending = try #require(session.pendingImageReplacement)
+        #expect(pending.hiddenCharacter == .named("Fixture Fox"))
+        #expect(pending.removals.isEmpty)
+        #expect(pending.message.contains("matching art of Fixture Fox"))
+        #expect(pending.message.contains("Everything else stays."))
+        #expect(pending.message.contains("just these images"))
+        #expect(!pending.message.contains("Idle and Speaking art"))
+        #expect(try Data(contentsOf: workspace.savedFile) == before)
+    }
+
+    @Test("Start new character keeps the picked blink frames")
+    func startNewCharacterWithBlinks() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        session.useSample()
+        let picks = try ["quiet", "loud", "eyes-shut", "talk-shut"].map {
+            try workspace.writePNG("new/\($0).png", width: 24)
+        }
+
+        session.importCharacterImages(idle: picks[0], speaking: picks[1], blinking: picks[2], talkingBlinking: picks[3])
+        let pending = try #require(session.pendingImageReplacement)
+        #expect(pending.hiddenCharacter == .named("Fixture Fox"))
+        #expect(pending.removals == ["the Cozy outfit"])
+
+        session.startCharacter(from: pending)
+        #expect(session.characterError == nil)
+        let saved = try #require(try CharacterPack.saved(storageRoot: workspace.storage))
+        #expect(saved.name == "quiet")
+        #expect(saved.blinking?.size == NSSize(width: 24, height: 24))
+        #expect(saved.talkingBlinking?.size == NSSize(width: 24, height: 24))
+        #expect(saved.outfits.isEmpty && saved.accessories.isEmpty)
+    }
+
+    @Test("Start new character needs Idle and Speaking and writes nothing without them")
+    func startNewCharacterNeedsBaseArt() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        let session = workspace.session()
+        let speaking = try workspace.writePNG("new/loud.png", width: 16)
+        let blink = try workspace.writePNG("new/eyes-shut.png", width: 16)
+        let partial = PreviewSession.ImageReplacement(idle: nil, speaking: speaking, blinking: blink,
+                                                      talkingBlinking: nil, removals: [], hiddenCharacter: .unreadable)
+
+        session.startCharacter(from: partial)
+        #expect(session.characterError == PackError.baseImagesNeeded.errorDescription)
+        #expect(session.usesStarterWolf)
+        #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
+    }
 }
 
 /// Holds no credentials, so Reset can run without touching the Keychain.

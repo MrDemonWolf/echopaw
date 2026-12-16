@@ -322,7 +322,8 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(window.frame.height, 544)
             XCTAssertLessThanOrEqual(window.frame.height, 544 + 96)
 
-            for title in ["Choose idle image", "Choose speaking image", "Play sample line", "Preview blink"] {
+            for title in ["Choose idle image", "Choose speaking image", "Choose idle blink image",
+                          "Choose speaking blink image", "Play sample line", "Preview blink"] {
                 let control = window.buttons[title]
                 XCTAssertTrue(control.isHittable, "\(title) at minimum size in \(appearance) appearance")
                 XCTAssertTrue(window.frame.contains(control.frame), "\(title) should fit inside the window")
@@ -346,10 +347,28 @@ final class WorkspaceTests: XCTestCase {
             keepScreenshot("Pending long filename " + appearance, of: window)
             XCTAssertTrue(window.buttons["Choose speaking image"].isHittable)
             XCTAssertFalse(window.buttons["Apply images"].isEnabled)
+            XCTAssertTrue(window.staticTexts["character.applyReason"].exists)
             window.buttons["Cancel"].click()
             XCTAssertFalse(window.buttons["Apply images"].exists)
             XCTAssertNotEqual(idlePicker.value as? String, filename)
             keepScreenshot("Character inspector " + appearance, of: window)
+
+            // A blink image alone cannot apply while the starter wolf shows, and the reason stays visible.
+            let blinkPicker = window.buttons["Choose idle blink image"]
+            blinkPicker.click()
+            let pickedBlink = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", filename),
+                                                        object: blinkPicker)
+            XCTAssertEqual(XCTWaiter.wait(for: [pickedBlink], timeout: 5), .completed)
+            XCTAssertFalse(window.buttons["Apply images"].isEnabled)
+            XCTAssertTrue(window.staticTexts["character.applyReason"].exists)
+            for title in ["Choose idle image", "Choose speaking image", "Choose speaking blink image"] {
+                window.buttons[title].click()
+            }
+            XCTAssertTrue(window.buttons["Apply images"].isEnabled)
+            XCTAssertTrue(window.buttons["Apply images"].isHittable)
+            keepScreenshot("Four pending images " + appearance, of: window)
+            window.buttons["Cancel"].click()
+            XCTAssertNotEqual(blinkPicker.value as? String, filename)
 
             window.outlines.firstMatch.staticTexts["Dashboard"].click()
             for title in ["Play sample line", "Mute speech", "Show mascot window", "Emergency stop"] {

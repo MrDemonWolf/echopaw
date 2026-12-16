@@ -1084,3 +1084,249 @@ private func writeSavedPackXML(to url: URL, pose: Data, nameBytes: Int) throws {
     }
     try handle.write(contentsOf: Data("</string></dict></plist>".utf8))
 }
+
+// MARK: - Blink images picked on the Character page
+
+/// The blink frame a test picks on the Character page.
+enum BlinkSlot: CaseIterable, Sendable {
+    case blinking, talkingBlinking
+
+    /// The name PackGuard reports for this frame, the same one a folder pack uses.
+    var packName: String { self == .blinking ? "blinking.png" : "talking-blinking.png" }
+
+    @MainActor func frame(in pack: CharacterPack) -> NSImage? {
+        self == .blinking ? pack.blinking : pack.talkingBlinking
+    }
+}
+
+/// Whether a picked blink comes with new Idle and Speaking art or goes onto the saved character alone.
+enum ApplyMode: CaseIterable, Sendable {
+    case withBaseArt, blinkOnly
+}
+
+/// A picked blink frame takes every PackGuard check that Idle and Speaking take, with the same errors,
+/// whether it comes with new base art or goes onto the saved character alone. Each rejection leaves the
+/// saved character byte for byte as it was.
+@MainActor
+@Suite("Blink images picked on the Character page", .timeLimit(.minutes(1)))
+struct PickedBlinkImageTests {
+    @Test("A blink on another canvas is rejected", arguments: BlinkSlot.allCases, ApplyMode.allCases)
+    func canvasMismatch(slot: BlinkSlot, mode: ApplyMode) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let before = try saveBasePack(in: files)
+        let pick = files.root.appending(path: "eyes-shut.png")
+
+        for (width, height) in [(24, 24), (16, 17)] {
+            try makePNG(width: width, height: height, at: pick)
+            #expect(throws: PackError.canvasMismatch(slot.packName)) { try apply(pick, as: slot, mode, in: files) }
+            #expect(try Data(contentsOf: files.savedFile) == before)
+        }
+    }
+
+    @Test("An animated PNG or another format named .png is rejected",
+          arguments: BlinkSlot.allCases, ApplyMode.allCases)
+    func notAStaticPNG(slot: BlinkSlot, mode: ApplyMode) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let before = try saveBasePack(in: files)
+        let pick = files.root.appending(path: "eyes-shut.png")
+        let animated = try imageData(width: 16, frameCount: 2)
+        let source = try #require(CGImageSourceCreateWithData(animated as CFData, nil))
+        try #require(CGImageSourceGetCount(source) == 2)
+        let others = try ["public.jpeg", "com.compuserve.gif", "public.tiff", "com.microsoft.bmp"].map {
+            try imageData(width: 16, type: $0)
+        }
+
+        for data in [animated] + others {
+            try data.write(to: pick)
+            #expect(throws: PackError.invalidPNG(slot.packName)) { try apply(pick, as: slot, mode, in: files) }
+            #expect(try Data(contentsOf: files.savedFile) == before)
+        }
+    }
+
+    @Test("A blink over 2048 px is rejected", arguments: BlinkSlot.allCases, ApplyMode.allCases)
+    func oversizedBlink(slot: BlinkSlot, mode: ApplyMode) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let before = try saveBasePack(in: files)
+        let pick = files.root.appending(path: "eyes-shut.png")
+        try makePNG(width: PackLimit.side + 1, height: 16, at: pick)
+
+        #expect(throws: PackError.canvasTooLarge(slot.packName)) { try apply(pick, as: slot, mode, in: files) }
+        #expect(try Data(contentsOf: files.savedFile) == before)
+    }
+
+    @Test("A picked blink can use exactly 16 MiB, and one more byte is rejected",
+          arguments: BlinkSlot.allCases, ApplyMode.allCases)
+    func blinkByteCap(slot: BlinkSlot, mode: ApplyMode) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        _ = try saveBasePack(in: files)
+        let pick = files.root.appending(path: "eyes-shut.png")
+        try makePNG(width: 16, at: pick)
+
+        // Zeros after IEND still decode, so the padded PNG is valid and only the cap is under test.
+        try setSize(of: pick, to: PackLimit.fileBytes)
+        let pack = try apply(pick, as: slot, mode, in: files)
+        #expect(slot.frame(in: pack) != nil)
+        let before = try Data(contentsOf: files.savedFile)
+        try setSize(of: pick, to: PackLimit.fileBytes + 1)
+        #expect(throws: PackError.fileTooLarge("eyes-shut.png")) { try apply(pick, as: slot, mode, in: files) }
+        #expect(try Data(contentsOf: files.savedFile) == before)
+    }
+
+    @Test("A picked blink is never read through a symlink, FIFO, folder or empty file",
+          arguments: BlinkSlot.allCases, ApplyMode.allCases)
+    func hostileBlink(slot: BlinkSlot, mode: ApplyMode) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let before = try saveBasePack(in: files)
+
+        for entry in HostileEntry.allCases {
+            let pick = files.root.appending(path: "eyes-shut-\(entry).png")
+            try makePNG(width: 16, at: pick)
+            try entry.replace(pick, outside: files.root.appending(path: "outside-\(entry).png"))
+            #expect(throws: PackError.sourceUnavailable(pick.lastPathComponent)) {
+                try apply(pick, as: slot, mode, in: files)
+            }
+            #expect(try Data(contentsOf: files.savedFile) == before)
+        }
+    }
+
+    @Test("A blink alone cannot push a saved pack past 16 Mi decoded pixels", arguments: BlinkSlot.allCases)
+    func blinkOnlyPixelBudget(slot: BlinkSlot) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: PackLimit.side, height: PackLimit.side, at: files.idle)
+        try FileManager.default.copyItem(at: files.idle, to: files.talking)
+        let pick = files.root.appending(path: "eyes-shut.png")
+        try FileManager.default.copyItem(at: files.idle, to: pick)
+
+        // Without an outfit, the base poses and the blink decode 12 Mi pixels, so the blink fits.
+        _ = try files.importPack()
+        let pack = try apply(pick, as: slot, .blinkOnly, in: files)
+        #expect(slot.frame(in: pack) != nil)
+
+        // The base poses plus one outfit that reuses them already decode exactly 16 Mi pixels.
+        try files.writeManifest(["version": 1, "outfits": ["twin": ["idle": "idle.png", "talking": "talking.png"]]])
+        #expect(try files.importPack().outfits.map(\.id) == ["twin"])
+        let before = try Data(contentsOf: files.savedFile)
+        #expect(throws: PackError.packTooLarge) { try apply(pick, as: slot, .blinkOnly, in: files) }
+        #expect(try Data(contentsOf: files.savedFile) == before)
+    }
+
+    @Test("Blink images alone refuse a pack the saved size cap would reject")
+    func blinkOnlySavedSizeCap() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        try FileManager.default.createDirectory(at: files.file("art"), withIntermediateDirectories: false)
+        let poses = ["idle", "talking", "blinking", "talkingBlinking"]
+        try files.writeManifest(["version": 1, "outfits": ["a": Dictionary(uniqueKeysWithValues: poses.map {
+            ($0, "art/a-\($0).png")
+        })]])
+        let blink = files.root.appending(path: "eyes-shut.png")
+        let talkingBlink = files.root.appending(path: "talk-shut.png")
+        // About 64 MiB of saved outfit frames plus two blinks near the 16 MiB file cap. Each file is padded
+        // to its own size, so no two PNGs are identical and the saved file holds every byte.
+        for (index, url) in (poses.map { files.file("art/a-\($0).png") } + [blink, talkingBlink]).enumerated() {
+            try makePNG(width: 16, at: url)
+            try setSize(of: url, to: PackLimit.fileBytes - index)
+        }
+        _ = try files.importPack()
+        let before = try Data(contentsOf: files.savedFile)
+
+        #expect(throws: PackError.packTooLarge) {
+            try CharacterPack.importImages(idle: nil, speaking: nil, blinking: blink, talkingBlinking: talkingBlink,
+                                           storageRoot: files.storage)
+        }
+        #expect(try Data(contentsOf: files.savedFile) == before)
+
+        try makePNG(width: 16, at: blink)
+        try makePNG(width: 16, at: talkingBlink)
+        let pack = try CharacterPack.importImages(idle: nil, speaking: nil, blinking: blink,
+                                                  talkingBlinking: talkingBlink, storageRoot: files.storage)
+        #expect(pack.blinking != nil && pack.talkingBlinking != nil)
+        #expect(pack.outfits.map(\.id) == ["a"])
+    }
+
+    @Test("Blink images alone need a saved character, and Idle and Speaking only apply together")
+    func baseImagesNeeded() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        let idle = files.file("quiet.png")
+        let speaking = files.file("loud.png")
+        let blink = files.file("eyes-shut.png")
+        for url in [idle, speaking, blink] {
+            try makePNG(width: 16, at: url)
+        }
+        let picks: [(idle: URL?, speaking: URL?, blinking: URL?, talkingBlinking: URL?)] = [
+            (nil, nil, blink, nil), (nil, nil, nil, blink), (nil, nil, blink, blink),
+            (idle, nil, nil, nil), (nil, speaking, nil, nil), (idle, nil, blink, nil), (nil, speaking, nil, blink),
+            (nil, nil, nil, nil),
+        ]
+
+        for pick in picks {
+            #expect(throws: PackError.baseImagesNeeded) {
+                try CharacterPack.importImages(idle: pick.idle, speaking: pick.speaking, blinking: pick.blinking,
+                                               talkingBlinking: pick.talkingBlinking, storageRoot: files.storage)
+            }
+            #expect(!FileManager.default.fileExists(atPath: files.savedFile.path))
+        }
+    }
+
+    @Test("Blink images alone refuse a saved character that will not open or fails PackGuard",
+          arguments: [false, true])
+    func blinkOnlyNeedsAWorkingSavedCharacter(failsPackGuard: Bool) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        if failsPackGuard {
+            // The plist decodes, but nine props break the wardrobe limit, so launch would refuse it.
+            let lens = try imageData(width: 4, height: 4)
+            let glasses = CharacterWardrobeAssets.Accessory(name: "Glasses", image: lens, anchor: nil, scale: 1,
+                                                            rotationDegrees: 0)
+            let props = Dictionary(uniqueKeysWithValues: (1...9).map { ("glasses\($0)", glasses) })
+            let pose = try imageData(width: 16)
+            try writeSavedPack(SavedPackFixture(idle: pose, talking: pose, wardrobe: CharacterWardrobeAssets(
+                outfits: [:], props: props, anchors: [:]
+            )), to: files.savedFile)
+        } else {
+            try FileManager.default.createDirectory(at: files.storage, withIntermediateDirectories: true)
+            try Data("invalid pack".utf8).write(to: files.savedFile)
+        }
+        let before = try Data(contentsOf: files.savedFile)
+        let pick = files.file("eyes-shut.png")
+        try makePNG(width: 16, at: pick)
+
+        for slot in BlinkSlot.allCases {
+            #expect(throws: PackError.savedUnavailable) { try apply(pick, as: slot, .blinkOnly, in: files) }
+            #expect(try Data(contentsOf: files.savedFile) == before)
+        }
+    }
+
+    /// Saves a 16 px pack without blink frames and writes 16 px Idle and Speaking picks beside it.
+    /// Returns the saved bytes, so a test can show that a rejection left them alone.
+    private func saveBasePack(in files: Folders) throws -> Data {
+        for url in [files.idle, files.talking, files.root.appending(path: "quiet.png"),
+                    files.root.appending(path: "loud.png")] {
+            try makePNG(width: 16, at: url)
+        }
+        _ = try files.importPack()
+        return try Data(contentsOf: files.savedFile)
+    }
+
+    /// Applies `pick` in `slot`, together with the Idle and Speaking picks in `withBaseArt` mode.
+    @discardableResult
+    private func apply(_ pick: URL, as slot: BlinkSlot, _ mode: ApplyMode, in files: Folders) throws -> CharacterPack {
+        let base = mode == .withBaseArt
+        return try CharacterPack.importImages(
+            idle: base ? files.root.appending(path: "quiet.png") : nil,
+            speaking: base ? files.root.appending(path: "loud.png") : nil,
+            blinking: slot == .blinking ? pick : nil,
+            talkingBlinking: slot == .talkingBlinking ? pick : nil,
+            storageRoot: files.storage
+        )
+    }
+}
