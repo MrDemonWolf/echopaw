@@ -37,6 +37,8 @@ struct GeneralPreferences: View {
     let isResetting: Bool
     let resetApp: () async throws -> Void
     @AppStorage("windowAppearance") private var appearance = "system"
+    /// The app always provides it. A view built without it, such as a layout test, leaves the section out.
+    @Environment(StopShortcut.self) private var stopShortcut: StopShortcut?
     @State private var confirmingReset = false
     @State private var confirmation = ""
     @State private var resetError: String?
@@ -49,6 +51,9 @@ struct GeneralPreferences: View {
                     Text("Light").tag("light")
                     Text("Dark").tag("dark")
                 }
+            }
+            if let stopShortcut {
+                StopShortcutSection(shortcut: stopShortcut)
             }
             Section {
                 LabeledContent("Reset EchoPaw") {
@@ -96,6 +101,33 @@ struct GeneralPreferences: View {
             }
             .padding(EP.space6)
             .frame(width: 400)
+        }
+    }
+}
+
+/// Turns on the system-wide Emergency stop shortcut and picks its chord. It only ever stops.
+private struct StopShortcutSection: View {
+    @Bindable var shortcut: StopShortcut
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $shortcut.isEnabled) {
+                Text("Stop from any app")
+                Text("Runs Emergency stop while OBS or a game is in front.")
+            }
+            Picker("Shortcut", selection: $shortcut.choice) {
+                ForEach(StopShortcut.Choice.allCases) { Text($0.title).tag($0) }
+            }
+            .accessibilityIdentifier("general.stopShortcut.choice")
+            if let problem = shortcut.problem {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("general.stopShortcut.problem")
+            }
+        } header: {
+            Text("Emergency stop shortcut")
+        } footer: {
+            Text("Off until you turn it on. It never resumes or unmutes. Inside EchoPaw, Shift-Command-K still stops.")
         }
     }
 }
