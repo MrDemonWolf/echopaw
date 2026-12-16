@@ -25,12 +25,12 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 | Blink on demand | **Character > Preview Blink** when the pack has closed-eye art | Shift–Command–B |
 | Toggle speech mute | **Session > Mute Speech** or **Unmute Speech** | Shift–Command–M |
 | Use a green background for OBS Chroma Key | **Window > Use Green Screen**, or right-click the mascot window | None |
-| Start or stop microphone listening | **Session > Start Listening** or **Stop Listening**, or the menu bar item | None |
+| Start or stop microphone listening | **Start listening** on the Dashboard or Microphone page, **Session > Start Listening** or **Stop Listening**, or the menu bar item | None |
 | Stop and latch the session | **Emergency stop** in the toolbar or **Session > Emergency Stop** | Shift–Command–K |
 | Stop from any app | Turn on **General > Stop from any app** first | Control–Option–Command–K, S or Period, as you choose |
 | Get help | **Help > EchoPaw Help**, **Quick Start**, **Privacy Policy** or **Report an Issue** | Command–? for EchoPaw Help |
 
-Drag the mascot window by its image to reposition it on the Mac. It first opens beside the workspace, and EchoPaw remembers where you leave it. The mascot window never takes the keyboard, so Escape and typing stay with the app in front. Right-click it to hide it or to turn the green screen on or off. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume Preview** to restore controls after a stop, then unmute and reopen the mascot window when ready.
+Drag the mascot window by its image to reposition it on the Mac. It first opens beside the workspace, and EchoPaw remembers where you leave it. The mascot window never takes the keyboard, so Escape and typing stay with the app in front. Right-click it to hide it or to turn the green screen on or off. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume Preview** to restore controls after a stop. The **Still off after the stop** list then shows what is still off, with a button to turn each one back on when ready.
 
 ### Dock, menu bar and quitting
 

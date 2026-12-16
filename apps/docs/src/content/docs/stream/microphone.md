@@ -2,7 +2,7 @@
 title: Mouth movement and Talk
 ---
 
-Listening starts off each time EchoPaw opens. Your character’s mouth follows your voice only while EchoPaw is listening.
+Listening starts off each time EchoPaw opens. Your character’s mouth follows your voice only while EchoPaw is listening. The Dashboard has the same **Start listening** button beside **Mute speech**, and the line under the character name shows whether the microphone is on.
 
 ## Mouth movement
 
