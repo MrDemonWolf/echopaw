@@ -51,6 +51,9 @@ struct TwitchSignInCodeRow: View {
                 codeText
             }
             .accessibilityElement(children: .ignore)
+            // Measured 2026-12-16: without a role this group reaches macOS as AXUnknown with no AXValue, so
+            // VoiceOver and XCUITest never get "Hidden". As static text, the value comes through.
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel("Sign-in code")
             .accessibilityValue(display.accessibilityValue)
             .accessibilityIdentifier("twitch.signInCode")
