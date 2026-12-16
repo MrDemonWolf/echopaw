@@ -1,6 +1,6 @@
 # Decisions and open questions
 
-Status reviewed November 18, 2026. The project brief and its three project pages are the product sources. This register captures public decisions and research changes. The personal character, voice design and stream information are maintained outside the public repository.
+Status reviewed December 15, 2026. The project brief and its three project pages are the product sources. This register captures public decisions and research changes. The personal character, voice design and stream information are maintained outside the public repository.
 
 ## Locked
 
@@ -10,6 +10,12 @@ Status reviewed November 18, 2026. The project brief and its three project pages
 - Twitch primary, with distinct broadcaster and user-controlled bot credentials. OBS is the primary broadcast target. Balanced and always-on PackGuard are defaults, with PG-13 as the default rating.
 - Require idle and talking PNGs for a talking character. Other states, microphone features, viewer memory and Stream Deck are optional. Default audio route is System Default. Support explicit output selection.
 - EchoPaw stays a working name. Follow MrDemonWolf Brand System v6. The creator's personal character remains separate from the app icon and any public sample art.
+- Content rating and personality, approved by the owner on December 15, 2026 in a written brief kept outside the repository. The [handoff](handoff.md) does not cover it yet. Only these five rules are locked:
+  - PG-13 is the default rating.
+  - Swearing stays sparse and aimed at the situation.
+  - Mild, non-explicit innuendo starts off. It needs an explicit opt-in from the creator, and only for a Mature stream.
+  - A character's personality describes delivery only. EchoPaw owns the rating and the innuendo setting.
+  - PackGuard checks outgoing speech and chat against the active policy, including applicable platform rules.
 
 ## Proposed for the first build
 
@@ -31,5 +37,25 @@ Status reviewed November 18, 2026. The project brief and its three project pages
 | OBS alpha and device-loss recovery | Record evidence on macOS 15 and a current macOS release. Check capture and routing at normal stream load. |
 | Voice plan, model and rights | Confirm actual account entitlement, compatible voice and broadcast license. Check metering and format support before choosing the production profile. |
 | Controls, speech and IPC | Verify VoiceOver, reduced motion and background shortcuts. Prove local wake reliability, then test Elgato hardware and packaging before promising it. |
+| License for the character skill and prompts | They ship in the repository under GPL-3.0 today, which is awkward for text that streamers paste into chats and adapt. Recommendation: CC0-1.0 for `apps/docs/src/skills/` and the prompt text, stated in the skill's `license` field and on the page, plus a plain line that EchoPaw claims nothing in the characters people make, beside the dated copyright caveat. [Character tools research](../research/ai-character-tools.md) |
+
+### Mild innuendo opt-in
+
+The owner suggested an **Allow mild innuendo** control under PackGuard, available only for Mature and reset to off for each stream, and one rephrase after a rejected line. Both are suggestions, not decisions. Every row below is a recommendation until the owner approves it. The design that follows these recommendations is in [PackGuard](../architecture/packguard.md#mild-innuendo-opt-in-proposed).
+
+| Decision | Recommendation and evidence to close it |
+| --- | --- |
+| Where the control lives | One control: a checkbox in the arming step, shown only for a Mature session. The PackGuard screen shows its state read-only. When it is unavailable, the reason sits beside it ([design system](design-system.md), Unavailable state). One copy of the state leaves one way for it to carry over. |
+| What "one stream" means | An armed EchoPaw session, sharing one session ID with the per-stream budget caps ([scheduler](../architecture/reaction-scheduler.md#budget-proposals), [budgets](budgets.md)). The opt-in is derived, not stored: it is on only while the rating is Mature, its recorded session ID equals the current armed session, less than 12 hours have passed and the Mac has not slept or re-armed. Disarm, Emergency stop, leaving Mature, relaunch, Reset and a reliable Twitch offline report are tests of that rule. Resume never restores it. |
+| Rehearsal preview | Allow the same checkbox when arming a rehearsal, so the streamer hears it privately first. A rehearsal has its own session ID, so a live session can never read a rehearsal opt-in. Add a test. Rehearsal and live are already separate sessions ([scheduler](../architecture/reaction-scheduler.md#presets)). |
+| Twitch labels | Fail closed. Keep the opt-in unavailable until a dated manual recheck of Twitch's Content Classification Guidelines. If the recheck shows the Sexual Themes label is required, read the labels with Helix Get Channel Information and deny when they are missing or unreadable. The confirmation names the scope, asks the creator to confirm the stream is on Twitch and carries the right labels, and states that labels are the streamer's duty. [Content Classification Guidelines](https://safety.twitch.tv/s/article/Content-Classification-Guidelines?language=en_US) · [Get Channel Information](https://dev.twitch.tv/docs/api/reference/#get-channel-information) |
+| Speech only, or chat too | Speech only in v1. Chat text persists and a sent message cannot be retracted. |
+| Innuendo aimed at a viewer or a real person | Always deny, opt-in or not. |
+| After a rejected line | No retry in v1; use a silent animation. A rephrase needs a second generation, and the scheduler allows one AI request per accepted event ([scheduler](../architecture/reaction-scheduler.md#balanced-defaults)). Reconcile with **Rewrite safely** once budgets are measured. |
+| Input or output | Output only. Viewer input keeps the normal rating rules, so viewers cannot use the opt-in to steer content. |
+| Preset name | "Mature" in the UI, with a footer saying it stays within the safety floor and Twitch rules. The approved rules say Mature, so the PackGuard design now uses that name instead of "Twitch-safe Mature". |
+| Does Mature itself reset each stream? | No. The rating persists like other settings. Only the opt-in resets. |
+| Destinations EchoPaw cannot see | Speech goes to the voice provider and then through OBS to wherever the streamer broadcasts, which EchoPaw cannot observe. Check speech against Twitch rules as the baseline. Any chat destination without a reviewed rule set stays closed, with the opt-in off there. |
+| When the control lands | Docs now. The policy model lands with the PackGuard contract (handoff item 3). The visible control lands with live arming (item 5) and the first generated speech route (item 6). |
 
 See the [risk matrix](../research/feasibility.md) for release gates and the [roadmap](roadmap.md) for sequencing.

@@ -81,6 +81,19 @@ The November 30 artwork shows a howling wolf inside a blue speech bubble. The ra
 - [ ] Check the icon in Finder, the Dock and the menu bar on macOS 15 and the current release. Check the mounted installer and deployed docs when those artifacts are available.
 - [ ] Resolve the working-name clearance and durable distribution identifiers before public brand launch. [Naming review](../research/naming.md) · [Apple Icon Composer](https://developer.apple.com/icon-composer/)
 
+### P2 · Character creation
+
+Planned December 15, 2026. The [character guide](../../apps/docs/src/content/docs/character/create.mdx), prompts and skill ship in the docs now. These app items would make the same path easier. [Character tools research](../research/ai-character-tools.md)
+
+- [ ] Offer a starter folder download generated from the kit source: the soul.md template, the folder layout and a 1024 × 1024 framing guide PNG with a name the importer ignores.
+- [ ] Add import warnings for opaque art and for visible bounds that shift between poses ([character packs](../architecture/character-packs.md#import-and-export)). AI art hits both most often.
+- [ ] Budget decoded memory by bit depth so 16-bit PNGs stay within the working-art target (audit L31).
+- [ ] Add an in-app **New character** sheet: a name field, two image wells, an onion-skin overlay, a framing guide and an **Open the character guide** help link.
+- [ ] Import soul.md into The Brain after the PackGuard text contract (handoff item 3), following [personality imports](../architecture/packguard.md#personality-imports).
+- [ ] Exclude soul.md and Brain profiles from pack export.
+- [ ] Build the content rating model and the mild innuendo opt-in with live arming, once the open decisions close ([PackGuard](../architecture/packguard.md#mild-innuendo-opt-in-proposed)).
+- [ ] Work the recheck list in the character tools research before the guide is promoted.
+
 ### P2 · Public release and later additions
 
 - [ ] Walk through one signed beta from clean installation and OBS rehearsal to deliberate stop. Validate macOS audio device loss, recoverable configuration, notarization, and a genuine Sparkle update across signed builds. Publish setup, replacement, disconnect, privacy and troubleshooting guidance with synthetic screenshots. [Distribution](../architecture/distribution.md)

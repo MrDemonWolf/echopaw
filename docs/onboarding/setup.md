@@ -34,10 +34,10 @@ Document one area at a time. Keep the corresponding test and recovery controls o
 | Voice & AI | Connect separately. Show where provider data goes, which actions can cost money, selected model, license status, and an explicit local-only alternative. Ask whether the intended output is monetized. | Keep pasted keys masked. Invalid key offers Replace key. Rate limit shows when retry is available. Unsupported or unlicensed selections stay unavailable with a direct explanation. |
 | Twitch | Connect broadcaster and bot on separate rows. Explain scopes on the relevant feature only. Keep Twitch-to-cloud gated pending provider and platform clearance. | Show the authenticated identity before confirming. An expired code offers **Get a new code**. A mismatch offers **Switch account**. Passive authorization never posts chat. |
 | OBS and Audio Output | Use separate capture and sound checks. System Default with verified OBS per-app capture is the simple starting route. | Show which app needs the macOS permission. Offer a one-source recording check for missing or doubled audio, and the advanced virtual route only when needed. |
-| Reactions and PackGuard | Balanced and PG-13. Preview a mention and a redeem using safe fixtures. Explain why a moderation failure silences output. | Link the blocked action to a safe decision reason and offer a canned demo or silent animation without exposing rejected input. |
+| Reactions and PackGuard | Balanced, PG-13 and mild innuendo off. Preview a mention and a redeem using safe fixtures. Explain why a moderation failure silences output. | Link the blocked action to a safe decision reason and offer a canned demo or silent animation without exposing rejected input. |
 | Microphone | Activity and keyword listening both off. Ask only on the explicit toggle. Preview the local input level and allow push-to-talk where available. | Denied access links to System Settings. Lost hardware shows **Microphone disconnected** and pauses that feature. A missing keyword backend leaves the listening mode unavailable. |
 | Stream Deck | Optional connection after core setup. Keep controls usable with native menus and keyboard. | Show disconnected state and connection instructions. Failure never changes a streaming control. |
-| Review | Show Preview, credentials status, selected sound route, budget and **Emergency stop**. Optionally test in a local OBS recording. | Each incomplete requirement links back to its exact setting. Live remains inactive until separately armed. |
+| Review | Show Preview, credentials status, selected sound route, budget, content rating and **Emergency stop**. Proposed: show whether mild innuendo is on for this session. Optionally test in a local OBS recording. | Each incomplete requirement links back to its exact setting. Live remains inactive until separately armed. |
 
 Example recovery copy:
 
@@ -45,6 +45,7 @@ Example recovery copy:
 - **Microphone access is off.** Enable EchoPaw in System Settings to use voice reactions. You can continue without a microphone.
 - **Headphones disconnected.** Speech is paused. Reconnect your headphones or choose another output.
 - **Safety check unavailable.** Speech and chat responses are paused. You can still preview character states.
+- Proposed, pending the open decision in [decisions](../product/decisions.md#mild-innuendo-opt-in): **Mild innuendo turned off.** The stream ended. Turn it on again when you arm your next Mature stream.
 
 ## Acceptance checks
 
