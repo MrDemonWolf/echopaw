@@ -65,12 +65,14 @@ struct CharacterView: View {
             PreviewSurface(session: session)
                 .padding(.horizontal, EP.space4)
                 .frame(maxHeight: .infinity)
-            if session.isMuted || !session.audio.isSelectedOutputAvailable {
-                Label(session.playbackLabel, systemImage: session.isStopped ? "stop.circle" : "speaker.slash")
-                    .font(.callout)
-                    .padding(.horizontal, EP.space4)
-                    .padding(.top, EP.space2)
-            }
+            // The same status as on Dashboard, shown in every state, so the reason sits beside any dimmed button.
+            Text(session.playbackLabel)
+                .font(.callout)
+                .foregroundStyle(blocksPlayback ? .primary : .secondary)
+                .accessibilityLabel("Playback")
+                .accessibilityValue(session.playbackLabel)
+                .padding(.horizontal, EP.space4)
+                .padding(.top, EP.space2)
             ViewThatFits(in: .horizontal) {
                 HStack { previewButtons }.fixedSize(horizontal: true, vertical: false)
                 VStack { previewButtons }
@@ -88,15 +90,29 @@ struct CharacterView: View {
         }
     }
 
+    /// Stopped, Muted and a missing output keep the sample line from playing, so they read in the primary color.
+    private var blocksPlayback: Bool {
+        session.isStopped || session.isMuted || !session.audio.isSelectedOutputAvailable
+    }
+
     /// Keeps import and load errors beside Change character, so they stay visible with the inspector hidden.
     private var header: some View {
         VStack(alignment: .leading, spacing: EP.space2) {
             HStack(spacing: EP.space3) {
-                Text(session.character?.name ?? "Choose a character")
-                    .font(BrandType.heading)
-                    .accessibilityAddTraits(.isHeader)
-                    .lineLimit(2)
-                    .help(session.character?.name ?? "Choose a character")
+                VStack(alignment: .leading, spacing: EP.space1) {
+                    // Says which character is live. Dashboard puts its mode line in the same place, so both titles
+                    // sit at the same height.
+                    if session.character != nil {
+                        Label(session.usesStarterWolf ? "Starter wolf" : "Imported character",
+                              systemImage: session.usesStarterWolf ? "pawprint" : "photo.artframe")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(session.character?.name ?? "Choose a character")
+                        .font(BrandType.heading)
+                        .accessibilityAddTraits(.isHeader)
+                        .lineLimit(2)
+                }
                 Spacer(minLength: 0)
                 Menu("Change character") {
                     Button("Import folder…", systemImage: "folder") { choosingFolder = true }
@@ -164,13 +180,15 @@ struct CharacterView: View {
                         set: { session.setMirrored($0) }
                     ))
                     if session.hasBlinkFrames {
-                        // A second label line is the switch's secondary text, so VoiceOver reads it with the switch.
+                        // The second label line draws as the switch's secondary text, but the 2026-12-16 review
+                        // measured the switch with the title "Auto-blink" and no help, so the note is also its hint.
                         Toggle(isOn: $session.blinksAutomatically) {
                             Text("Auto-blink")
                             if session.reducesMotion {
-                                Text("Paused here while Reduce Motion is on. The mascot window follows only this switch.")
+                                Text(Self.reduceMotionNote)
                             }
                         }
+                        .accessibilityHint(session.reducesMotion ? Self.reduceMotionNote : "")
                     } else {
                         Label("No blink artwork supplied", systemImage: "eye.slash")
                             .font(.callout)
@@ -184,6 +202,9 @@ struct CharacterView: View {
             pickedImage(result, for: choosingSlot)
         }
     }
+
+    private static let reduceMotionNote = "Paused in this preview while Reduce Motion is on. "
+        + "The mascot window blinks whenever this is on."
 
     /// Why Apply images cannot use the current picks yet, or nil when it can.
     private var applyBlocker: String? {
