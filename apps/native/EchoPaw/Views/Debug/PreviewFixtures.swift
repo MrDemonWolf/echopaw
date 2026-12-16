@@ -12,8 +12,8 @@ import SwiftUI
 
 /// A session in a fixed state for `#Preview` canvases and the Component Gallery, so a design pass can see each state
 /// without clicking through the app (design review round 2, B20). Each one uses the starter wolf, its own preferences
-/// in the temporary folder, a blink timer that never fires, so the eyes stay open, and a microphone that never asks for
-/// access or captures sound. Nothing here touches the live session.
+/// in the temporary folder, a blink timer that never fires, so the eyes stay open, a microphone that never asks for
+/// access or captures sound, and no mascot window. Nothing here touches the live session.
 @MainActor
 struct PreviewFixture {
     enum State: String, CaseIterable, Identifiable {
@@ -56,6 +56,9 @@ struct PreviewFixture {
         let storage = folder.appending(path: "Characters", directoryHint: .isDirectory)
         try? FileManager.default.removeItem(at: storage)
         session = PreviewSession(preferences: preferences, characterStorage: storage, schedule: { _, _ in Task {} })
+        // A fixture's Show mascot window does nothing, so neither a canvas nor a VoiceOver press in the gallery can
+        // open a real mascot window.
+        session.opensMascotWindow = false
         mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }, discoverInputs: { [] },
                               preferences: preferences, worker: SilentMicrophone(), activity: { _ in })
 

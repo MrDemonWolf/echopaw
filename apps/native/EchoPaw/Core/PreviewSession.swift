@@ -95,6 +95,12 @@ final class PreviewSession {
     /// The Character page's pending picks and folder chooser, shared with the Character menu.
     @ObservationIgnored private(set) lazy var characterImport = CharacterImport(session: self)
     private let capture = MascotWindow()
+    #if DEBUG
+    /// False for `PreviewFixture` sessions, so Show mascot window does nothing there. The Component Gallery's fixture
+    /// components ignore clicks but stay in the accessibility tree, and a VoiceOver press on a fixture's Show mascot
+    /// window would otherwise open a second real EchoPaw Mascot panel, one that OBS could list beside the live one.
+    @ObservationIgnored var opensMascotWindow = true
+    #endif
     /// Draws outfit, accessory and mirror looks off the main actor.
     @ObservationIgnored private let looks: CharacterLookComposer
     private let preferences: UserDefaults
@@ -681,6 +687,9 @@ final class PreviewSession {
         if isCaptureVisible {
             capture.hide()
         } else if let captureImage {
+            #if DEBUG
+            guard opensMascotWindow else { return }
+            #endif
             capture.show(image: captureImage, chromaKey: usesChromaKey)
         }
     }

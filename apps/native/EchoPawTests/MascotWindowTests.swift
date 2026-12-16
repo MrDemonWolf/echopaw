@@ -84,4 +84,25 @@ struct MascotWindowTests {
         #expect(!panel.isVisible)
         #expect(reported == [true, false])
     }
+
+    /// The Component Gallery's fixtures ignore clicks but stay in the accessibility tree, so VoiceOver can press a
+    /// fixture's Show mascot window. That must not open a second real panel that OBS could list beside the live one.
+    @Test("A preview fixture's Show mascot window opens no panel",
+          arguments: PreviewFixture.State.allCases.filter { $0 != .stopped })
+    func previewFixtureOpensNoPanel(state: PreviewFixture.State) {
+        let fixture = PreviewFixture(state)
+        defer { fixture.stop() }
+        let session = fixture.session
+        let panels = { NSApp.windows.filter { $0.title == MascotWindow.title }.count }
+        let before = panels()
+
+        session.toggleCapture()
+        #expect(!session.isCaptureVisible)
+        #expect(panels() == before)
+
+        // The same session opens the panel once allowed, so the refusal above is the fixture's and not a missing image.
+        session.opensMascotWindow = true
+        session.toggleCapture()
+        #expect(session.isCaptureVisible)
+    }
 }

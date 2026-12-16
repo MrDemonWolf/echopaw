@@ -12,7 +12,9 @@ import SwiftUI
 /// Window > Show Component Gallery, in Debug builds only. The first sections use the live session. The rest show the
 /// design-pass components in fixed states from `PreviewFixture`, for a design pass. Those only show: clicks pass
 /// through them, and every fixture turns off when the live session stops and when the gallery closes, so nothing the
-/// gallery holds can stay on past Emergency stop.
+/// gallery holds can stay on past Emergency stop. They stay in the accessibility tree, so a design pass can read their
+/// labels, and VoiceOver can still press them. A fixture's Show mascot window does nothing, so that press cannot open
+/// a real mascot window.
 struct ComponentGallery: View {
     let session: PreviewSession
     /// Made when the gallery opens rather than with the view, which SwiftUI may create many times.
