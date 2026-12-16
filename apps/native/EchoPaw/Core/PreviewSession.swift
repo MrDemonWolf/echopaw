@@ -134,7 +134,7 @@ final class PreviewSession {
     var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         didSet {
             // Reduce Motion pauses automatic blinks in the in-app preview alone, so the timer only
-            // changes while the preview shows the mascot without the OBS mascot window.
+            // changes while the preview shows the character without the OBS mascot window.
             if reducesMotion != oldValue, previewVisible, !isCaptureVisible { scheduleBlinking() }
         }
     }
@@ -151,7 +151,7 @@ final class PreviewSession {
         renderedPoses?.blinking != nil || renderedPoses?.talkingBlinking != nil
     }
 
-    /// Stays steady while the mascot talks. Without a talking blink frame, the talking
+    /// Stays steady while the character talks. Without a talking blink frame, the talking
     /// pose keeps its eyes open, just like auto-blink.
     var canPreviewBlink: Bool {
         hasBlinkFrames && !isStopped && (previewVisible || isCaptureVisible)
@@ -580,8 +580,8 @@ final class PreviewSession {
     /// and Reduce Motion pauses them in the in-app preview.
     private var showsAutomaticBlinks: Bool { isCaptureVisible || (previewVisible && !reducesMotion) }
 
-    /// Restarts blinking only when a change alters where the mascot or its automatic blinks show, so
-    /// reopening a view or moving the mascot between surfaces keeps a blink in progress.
+    /// Restarts blinking only when a change alters where the character or its automatic blinks show, so
+    /// reopening a view or moving the character between surfaces keeps a blink in progress.
     private func updateBlinkSurfaces(_ change: () -> Void) {
         let before = (previewVisible || isCaptureVisible, showsAutomaticBlinks)
         change()

@@ -1,6 +1,6 @@
 # EchoPaw for macOS
 
-EchoPaw is a Swift 6 and SwiftUI offline mascot preview. It requires a Mac with Apple silicon running macOS 15 or later. Both Debug and Release build for `arm64` only.
+EchoPaw is a Swift 6 and SwiftUI offline character preview. It requires a Mac with Apple silicon running macOS 15 or later. Both Debug and Release build for `arm64` only.
 
 ## Build and run
 
@@ -10,7 +10,7 @@ EchoPaw is a Swift 6 and SwiftUI offline mascot preview. It requires a Mac with 
 
 Quit a running older build first. This script builds the shared Xcode scheme and opens the local app. The default signature is ad hoc. If you use a stable development identity for microphone and Keychain testing, place your Xcode signing overrides in the ignored `apps/native/Config/LocalSigning.xcconfig` file.
 
-## Try the wolf
+## Try the preview
 
 1. In **Dashboard**, choose **Play sample line**. A bundled sound drives the mouth. **Mute speech** stops the sound while idle blinking continues.
 2. In **Character**, choose **Preview blink**. In the inspector, select Idle and Talking PNGs plus optional Idle blink and Talking blink PNGs, or use **Change character → Import folder…** for a pack with `idle.png` and `talking.png`. Add `blinking.png` and `talking-blinking.png` to a folder pack for closed eyes. Reduce Motion pauses automatic blinks in the app preview. The mascot window follows only **Auto-blink**.

@@ -23,7 +23,7 @@ struct ProviderPreferences: View {
     #if DEBUG
     private var rehearsalStatus: String? {
         if keys.brainCheck == .running { return "Waiting for \(provider.title)…" }
-        if session.isStopped { return "Resume the session to try a reply." }
+        if session.isStopped { return "Resume preview to try a reply." }
         if !keys.isSaved(provider.keyProvider) { return "Add your \(provider.title) key to try a reply." }
         return nil
     }
@@ -80,7 +80,7 @@ struct ProviderPreferences: View {
                     if let rehearsalStatus { Text(rehearsalStatus) }
                 }
                 switch keys.brainCheck {
-                case .reply(let line): LabeledContent("Wolf’s rehearsal line", value: line)
+                case .reply(let line): LabeledContent("Rehearsal line", value: line)
                 case .failed(let message):
                     Label(message, systemImage: "exclamationmark.triangle")
                         .accessibilityElement(children: .combine)

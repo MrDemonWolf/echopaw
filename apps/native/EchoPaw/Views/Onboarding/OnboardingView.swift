@@ -14,7 +14,7 @@ struct OnboardingView: View {
 
     private static let welcomeFlow = [
         (title: "You talk", symbol: "mic", status: "Ready now"),
-        (title: "Wolf replies", symbol: "bubble.left", status: "Coming soon"),
+        (title: "Your character replies", symbol: "bubble.left", status: "Coming soon"),
         (title: "Picture and sound", symbol: "macwindow.on.rectangle", status: "You check it in OBS")
     ]
 
@@ -24,7 +24,7 @@ struct OnboardingView: View {
         var name: String {
             switch self {
             case .welcome: "Welcome"
-            case .rehearsal: "Hear the wolf"
+            case .rehearsal: "Hear your character"
             case .obs: "Check OBS"
             }
         }
@@ -32,7 +32,7 @@ struct OnboardingView: View {
         var title: String {
             switch self {
             case .welcome: "Welcome to EchoPaw"
-            case .rehearsal: "Try your mascot"
+            case .rehearsal: "Try your character"
             case .obs: "Check your OBS output"
             }
         }
@@ -142,7 +142,7 @@ struct OnboardingView: View {
                         .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Skip OBS") { finishSetup() }
-                    Button("I saw and heard the mascot") { finishSetup(obsChecked: true) }
+                    Button("I saw and heard my character") { finishSetup(obsChecked: true) }
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -151,7 +151,7 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: EP.space3) {
-            Text("EchoPaw brings a wolf mascot to your stream.")
+            Text("EchoPaw puts your character on your stream.")
             Text("About 2 minutes. Skip any step.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -186,7 +186,7 @@ struct OnboardingView: View {
 
     private var rehearsal: some View {
         VStack(alignment: .leading, spacing: EP.space4) {
-            Text("Choose your audio output, then hear the wolf’s short sample line. Your mascot moves as it speaks. This step works offline.")
+            Text("Choose your audio output, then play the short sample line. Your character moves as it speaks. This step works offline.")
             HStack(spacing: EP.space6) {
                 PreviewSurface(session: session)
                     .frame(width: 132, height: 152)
@@ -211,8 +211,8 @@ struct OnboardingView: View {
             Text("Use a local OBS test scene. In macOS Screen Capture, choose Window Capture and select EchoPaw Mascot.")
             Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
                 .disabled(session.character == nil || session.isStopped)
-            Text("Add a macOS Audio Capture source for EchoPaw. Use a single source for the mascot’s audio to avoid doubling it.")
-            Text("Play the sample line while recording and watch the mascot’s mixer meter. Play back the recording to check that you see the mascot and hear its line once.")
+            Text("Add a macOS Audio Capture source for EchoPaw. Use a single source for your character’s audio to avoid doubling it.")
+            Text("Play the sample line while recording and watch the EchoPaw meter in the OBS mixer. Play back the recording to check that you see your character and hear the line once.")
             testSoundButton
             playbackHelp
             Link("OBS audio capture guide", destination: URL(string: "https://obsproject.com/kb/macos-desktop-audio-capture-guide")!)
@@ -225,7 +225,7 @@ struct OnboardingView: View {
                 Image(systemName: completion.wolfPlayed ? "checkmark.circle.fill" : "minus.circle")
                     .foregroundStyle(completion.wolfPlayed ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
-                Text(completion.wolfPlayed ? "Wolf played" : "Wolf sample skipped")
+                Text(completion.wolfPlayed ? "Sample line played" : "Sample line skipped")
             }
             HStack {
                 Image(systemName: completion.obsChecked ? "checkmark.circle.fill" : "minus.circle")

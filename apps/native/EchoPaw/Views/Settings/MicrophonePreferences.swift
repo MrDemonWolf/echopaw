@@ -45,7 +45,7 @@ struct MicrophonePreferences: View {
                     Text("Saved input").tag(input)
                 }
             }
-            Toggle("Move the mascot’s mouth when I speak", isOn: $followsVoice)
+            Toggle("Move my character’s mouth when I speak", isOn: $followsVoice)
         }
         .disabled(mic.state != .off || session.isStopped)
         Section {

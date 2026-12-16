@@ -80,7 +80,7 @@ final class MascotWindow: NSObject, NSWindowDelegate {
         return panel
     }
 
-    /// Opens the panel beside the workspace, so its wolf does not sit on the Dashboard preview. When neither side
+    /// Opens the panel beside the workspace, so its character does not sit on the Dashboard preview. When neither side
     /// has room, it overlaps the side with more room as little as the screen allows. Its bottom lines up with the
     /// workspace's, whose content is always taller than the panel, so the toolbar with Emergency stop stays clear.
     /// Both are normal windows, so a click on the workspace still brings it forward. Without a visible workspace,

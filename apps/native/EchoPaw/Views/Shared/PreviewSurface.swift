@@ -31,7 +31,7 @@ struct PreviewSurface: View {
                 Image(nsImage: image)
                     .resizable().scaledToFit()
                     .padding(EP.space3)
-                    .accessibilityLabel(session.isTalking ? "Talking mascot" : "Idle mascot")
+                    .accessibilityLabel(session.isTalking ? "Talking character" : "Idle character")
             } else {
                 ContentUnavailableView("Choose a character", systemImage: "pawprint")
             }

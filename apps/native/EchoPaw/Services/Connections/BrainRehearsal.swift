@@ -50,17 +50,17 @@ enum BrainRehearsalError: LocalizedError {
 
 /// Public starter personality, independent of the artwork selected for OBS.
 enum StarterWolfSoul {
-    static let disposition = "EchoPaw is the little blue wolf at the spare mic. Curious, quietly funny, and happy to share the silence."
-    static let speakingStyle = "Pick up on one thing the streamer actually said. Give a short, warm reply, then leave them room to talk. A little wolf humor goes a long way."
+    static let disposition = "EchoPaw is the little co-host at the spare mic. Curious, quietly funny, and happy to share the silence."
+    static let speakingStyle = "Pick up on one thing the streamer actually said. Give a short, warm reply, then leave them room to talk. A little playful humor goes a long way."
     static let wave = "Hey! Saved you a spot by the mic."
-    static let smile = "You caught me wagging."
+    static let smile = "You caught me smiling."
 }
 
 struct BrainRehearsal: Sendable {
     private static let prompt = """
     \(StarterWolfSoul.disposition)
     \(StarterWolfSoul.speakingStyle)
-    Synthetic rehearsal scene: a mascot sees a friend wave from across the studio.
+    Synthetic rehearsal scene: a character sees a friend wave from across the studio.
     Pick its reaction. Reply with exactly one token: WAVE or SMILE.
     """
     private static let byteLimit = 16_384

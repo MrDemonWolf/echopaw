@@ -217,7 +217,7 @@ struct SessionDashboard: View {
                     Label("Offline rehearsal", systemImage: "headphones")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Text(session.character?.name ?? "Mascot preview")
+                    Text(session.character?.name ?? "Character preview")
                         .font(BrandType.heading)
                         .lineLimit(2)
                         .accessibilityAddTraits(.isHeader)
