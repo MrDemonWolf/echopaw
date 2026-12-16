@@ -145,10 +145,12 @@ struct CharacterView: View {
                         set: { session.setMirrored($0) }
                     ))
                     if session.hasBlinkFrames {
-                        Toggle("Auto-blink", isOn: $session.blinksAutomatically)
-                        if session.reducesMotion {
-                            Text("Paused here while Reduce Motion is on. The mascot window follows only this switch.")
-                                .font(.callout)
+                        // A second label line is the switch's secondary text, so VoiceOver reads it with the switch.
+                        Toggle(isOn: $session.blinksAutomatically) {
+                            Text("Auto-blink")
+                            if session.reducesMotion {
+                                Text("Paused here while Reduce Motion is on. The mascot window follows only this switch.")
+                            }
                         }
                     } else {
                         Label("No blink artwork supplied", systemImage: "eye.slash")
@@ -170,19 +172,22 @@ struct CharacterView: View {
                                    blinks: picks[.idleBlink] != nil || picks[.speakingBlink] != nil)
     }
 
+    /// Cancel, then the prominent Apply images on the trailing side, as in a dialog.
     private var applyImages: some View {
         VStack(alignment: .leading, spacing: EP.space1) {
             HStack {
+                Spacer(minLength: 0)
+                Button("Cancel") { picks = [:] }
+                    .help("Discard the pending PNG selections")
                 Button("Apply images") {
                     session.importCharacterImages(idle: picks[.idle], speaking: picks[.speaking],
                                                   blinking: picks[.idleBlink], talkingBlinking: picks[.speakingBlink])
                     clearDraftAfterImport()
                 }
+                .buttonStyle(.borderedProminent)
                 .disabled(applyBlocker != nil)
                 .help(applyBlocker ?? "")
                 .accessibilityHint(applyBlocker ?? "")
-                Button("Cancel") { picks = [:] }
-                    .help("Discard the pending PNG selections")
             }
             if let applyBlocker {
                 Text(applyBlocker)
@@ -238,47 +243,49 @@ struct CharacterView: View {
     private func imagePicker(_ slot: Slot) -> some View {
         let selection = picks[slot]
         let pose = slot.pose(in: session.character)
-        return VStack(alignment: .leading, spacing: EP.space1) {
-            HStack(spacing: EP.space2) {
-                Group {
-                    if selection != nil {
-                        Image(systemName: "doc")
-                    } else if let pose {
-                        Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
-                    } else {
-                        Image(systemName: slot.emptySymbol)
-                    }
+        return HStack(spacing: EP.space2) {
+            Group {
+                if selection != nil {
+                    Image(systemName: "doc")
+                } else if let pose {
+                    Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
+                } else {
+                    Image(systemName: slot.emptySymbol)
                 }
-                .frame(width: 32, height: 32)
-                .accessibilityHidden(true)
+            }
+            .frame(width: 32, height: 32)
+            .accessibilityHidden(true)
+            // The pending file name sits under the pose label, not under the thumbnail.
+            VStack(alignment: .leading, spacing: 0) {
                 Text(slot.label)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Button("Choose…") {
-                    #if DEBUG
-                    if let testImage {
-                        pickedImage(.success(testImage), for: slot)
-                        return
-                    }
-                    #endif
-                    choosingSlot = slot
-                    choosingImage = true
+                if let selection {
+                    Text(selection.lastPathComponent)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(selection.lastPathComponent)
+                        .accessibilityHidden(true)
                 }
-                .fixedSize()
-                .help(slot.help)
-                .accessibilityLabel(slot.title)
-                .accessibilityValue(selection?.lastPathComponent
-                    ?? (pose == nil ? "None supplied" : "No replacement selected"))
             }
-            if let selection {
-                Text(selection.lastPathComponent)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(selection.lastPathComponent)
-                    .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Choose…") {
+                #if DEBUG
+                if let testImage {
+                    pickedImage(.success(testImage), for: slot)
+                    return
+                }
+                #endif
+                choosingSlot = slot
+                choosingImage = true
             }
+            .controlSize(.small)
+            .fixedSize()
+            .help(slot.help)
+            .accessibilityLabel(slot.title)
+            .accessibilityValue(selection?.lastPathComponent
+                ?? (pose == nil ? "None supplied" : "No replacement selected"))
         }
     }
 
