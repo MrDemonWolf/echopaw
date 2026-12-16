@@ -293,10 +293,12 @@ final class WorkspaceTests: XCTestCase {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+            // 2026-12-15: XCUITest could not see the open panel on the hosted macOS 26 runner
+            // (run 49707422970), so a debug-only hook picks the fixture through the panel's completion.
+            app.launchEnvironment["ECHOPAW_TEST_CHOOSE_PNG"] = fixture.path
             app.launchArguments = [
                 "-ApplePersistenceIgnoreState", "YES", "-onboardingCompleted", "YES",
-                "-useSampleCharacter", "YES", "-windowAppearance", appearance,
-                "-NSNavLastRootDirectory", fixtureFolder.path
+                "-useSampleCharacter", "YES", "-windowAppearance", appearance
             ]
             app.launch()
             defer { app.terminate() }
@@ -330,23 +332,9 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
 
             idlePicker.click()
-            let open = app.sheets.buttons["Open"]
-            XCTAssertTrue(open.waitForExistence(timeout: 5))
-            let stem = fixture.deletingPathExtension().lastPathComponent
-            let imageFile = app.sheets.descendants(matching: .any)
-                .matching(NSPredicate(format: "label IN %@ OR value IN %@ OR title IN %@",
-                                      [filename, stem], [filename, stem], [filename, stem]))
-                .firstMatch
-            if !imageFile.waitForExistence(timeout: 1) {
-                // Some macOS versions restore the panel's previous directory.
-                app.typeKey("g", modifierFlags: [.command, .shift])
-                app.typeText(fixtureFolder.path + "/")
-                app.typeKey(.return, modifierFlags: [])
-            }
-            XCTAssertTrue(imageFile.waitForExistence(timeout: 5))
-            imageFile.click()
-            open.click()
-            XCTAssertTrue(open.waitForNonExistence(timeout: 5))
+            let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", filename),
+                                                   object: idlePicker)
+            XCTAssertEqual(XCTWaiter.wait(for: [picked], timeout: 5), .completed)
             XCTAssertEqual(idlePicker.value as? String, filename)
             app.typeKey("i", modifierFlags: [.command, .control])
             XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))

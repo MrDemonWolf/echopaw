@@ -111,12 +111,10 @@ struct CharacterView: View {
     private var imageSettings: some View {
         Form {
             Section("Character images") {
-                imagePicker("Idle", title: "Choose idle image", selection: idleImage, pose: session.character?.idle) {
-                    choosingSpeaking = false
-                }
-                imagePicker("Speaking", title: "Choose speaking image", selection: speakingImage, pose: session.character?.talking) {
-                    choosingSpeaking = true
-                }
+                imagePicker("Idle", title: "Choose idle image", selection: idleImage,
+                            pose: session.character?.idle, speaking: false)
+                imagePicker("Speaking", title: "Choose speaking image", selection: speakingImage,
+                            pose: session.character?.talking, speaking: true)
                 if idleImage != nil || speakingImage != nil {
                     HStack {
                         Button("Apply images") {
@@ -172,12 +170,7 @@ struct CharacterView: View {
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png]) { result in
-            switch result {
-            case .success(let url):
-                if choosingSpeaking { speakingImage = url } else { idleImage = url }
-            case .failure(let error):
-                if (error as NSError).code != NSUserCancelledError { session.importCharacter(.failure(error)) }
-            }
+            pickedImage(result, speaking: choosingSpeaking)
         }
     }
 
@@ -206,8 +199,25 @@ struct CharacterView: View {
         speakingImage = nil
     }
 
+    /// Holds a picked PNG until Apply images, which checks it with PackGuard.
+    private func pickedImage(_ result: Result<URL, any Error>, speaking: Bool) {
+        switch result {
+        case .success(let url):
+            if speaking { speakingImage = url } else { idleImage = url }
+        case .failure(let error):
+            if (error as NSError).code != NSUserCancelledError { session.importCharacter(.failure(error)) }
+        }
+    }
+
+    #if DEBUG
+    /// Lets UI tests pick a PNG, since XCUITest could not see the open panel on hosted macOS 26 runners (2026-12-15).
+    private var testImage: URL? {
+        ProcessInfo.processInfo.environment["ECHOPAW_TEST_CHOOSE_PNG"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
+    }
+    #endif
+
     private func imagePicker(_ role: String, title: String, selection: URL?, pose: NSImage?,
-                             prepare: @escaping () -> Void) -> some View {
+                             speaking: Bool) -> some View {
         VStack(alignment: .leading, spacing: EP.space1) {
             HStack(spacing: EP.space2) {
                 Group {
@@ -224,7 +234,13 @@ struct CharacterView: View {
                 Text(role)
                 Spacer(minLength: 0)
                 Button("Choose…") {
-                    prepare()
+                    #if DEBUG
+                    if let testImage {
+                        pickedImage(.success(testImage), speaking: speaking)
+                        return
+                    }
+                    #endif
+                    choosingSpeaking = speaking
                     choosingImage = true
                 }
                 .fixedSize()

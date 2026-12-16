@@ -11,7 +11,7 @@ For the documentation site, follow [the site’s local build instructions](apps/
 
 ## Continuous integration and test builds
 
-Pull requests and pushes to `main` run the docs checks, native unit tests and workspace UI tests. GitHub runs the native tests on Apple silicon with Xcode 26.6. One macOS job builds once, then runs the unit tests and the UI tests. Test credentials are synthetic. A failing native job keeps its XCTest result bundles for three days. A new push to a pull request cancels its older run. CI never cancels a `main` run once it starts.
+Pull requests and pushes to `main` run the docs checks, native unit tests and workspace UI tests. GitHub runs the native tests on Apple silicon with Xcode 26.6. One macOS job builds once, then runs the unit tests and the UI tests. Test credentials are synthetic. Debug builds read `ECHOPAW_TEST_CHOOSE_PNG` so UI tests can pick a PNG without the open panel. XCUITest could not see that panel on the hosted macOS 26 runner in run 49707422970 (2026-12-15). A failing native job keeps its XCTest result bundles for three days. A new push to a pull request cancels its older run. CI never cancels a `main` run once it starts.
 
 After the checks pass, the Release job verifies the binary architecture, minimum macOS version and bundle signature. Successful main runs offer a seven-day ad hoc test build and a static docs artifact in [Actions](https://github.com/MrDemonWolf/echopaw/actions/workflows/ci.yml). Unzip the native artifact twice to reach the app. Production DMGs, Sparkle feeds and the public docs domain follow the [release gates](docs/architecture/distribution.md).
 
