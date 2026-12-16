@@ -20,18 +20,28 @@ enum BrandType {
     static let heading = Font.custom(EP.headingFamily, size: EP.headingSize, relativeTo: .title2).weight(.semibold)
 }
 
+/// An approved pose the streamer holds on the Character stage by pressing its inspector thumbnail.
+struct HeldPose {
+    let image: NSImage
+    /// The pose's inspector label, such as Idle blink.
+    let name: String
+}
+
 struct PreviewSurface: View {
     let session: PreviewSession
+    /// Shown in place of the live pose while set. Only this preview changes, never the OBS mascot window.
+    var heldPose: HeldPose? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Group {
-            if let image = session.image {
+            if let image = heldPose?.image ?? session.image {
                 Image(nsImage: image)
                     .resizable().scaledToFit()
                     .padding(EP.space3)
-                    .accessibilityLabel(session.isTalking ? "Talking character" : "Idle character")
+                    .accessibilityLabel(heldPose.map { "\($0.name) pose" }
+                        ?? (session.isTalking ? "Talking character" : "Idle character"))
             } else {
                 ContentUnavailableView("Choose a character", systemImage: "pawprint")
             }

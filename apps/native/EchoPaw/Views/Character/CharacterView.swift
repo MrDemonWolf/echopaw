@@ -18,6 +18,8 @@ struct CharacterView: View {
     @State private var choosingSlot = Slot.idle
     @State private var stageTargeted = false
     @State private var targetedSlot: Slot?
+    /// The pose whose thumbnail is pressed, shown on the stage until release.
+    @State private var heldSlot: Slot?
 
     private typealias Slot = CharacterImport.Slot
     private var characterImport: CharacterImport { session.characterImport }
@@ -60,7 +62,7 @@ struct CharacterView: View {
                     .padding(.horizontal, EP.space4)
                     .padding(.bottom, EP.space3)
             }
-            PreviewSurface(session: session)
+            PreviewSurface(session: session, heldPose: heldPose)
                 .overlay { DropHighlight(isTargeted: stageTargeted, cornerRadius: EP.radiusPanel) }
                 // One folder imports through PackGuard, the same as Import Character Folder.
                 .dropDestination(for: URL.self) { urls, _ in
@@ -91,6 +93,11 @@ struct CharacterView: View {
                 .frame(maxWidth: .infinity)
                 .padding([.horizontal, .bottom], EP.space3)
         }
+    }
+
+    private var heldPose: HeldPose? {
+        guard let heldSlot, let image = heldSlot.pose(in: session.character) else { return nil }
+        return HeldPose(image: image, name: heldSlot.label)
     }
 
     /// Stopped, Muted and a missing output keep the sample line from playing, so they read in the primary color.
@@ -249,11 +256,21 @@ struct CharacterView: View {
         let selection = characterImport.picks[slot]
         let pose = slot.pose(in: session.character)
         return HStack(spacing: EP.space2) {
+            // A pending pick keeps the document icon, because PackGuard has not opened it yet. Only an approved pose
+            // can be held on the stage. Like Hold to Talk, the hold is for the pointer and stays out of the
+            // accessibility tree. The four thumbnails differ by a few pixels, so this is how to check each frame.
             Group {
                 if selection != nil {
                     Image(systemName: "doc")
                 } else if let pose {
-                    Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
+                    Button {} label: {
+                        Image(nsImage: pose).resizable().interpolation(.high).scaledToFit()
+                    }
+                    .buttonStyle(HoldToShowStyle { pressed in
+                        if pressed { heldSlot = slot } else if heldSlot == slot { heldSlot = nil }
+                    })
+                    .focusable(false)
+                    .help("Hold to show \(slot.label) on the stage")
                 } else {
                     Image(systemName: slot.emptySymbol)
                 }
@@ -298,6 +315,18 @@ struct CharacterView: View {
             characterImport.dropOnPose(urls, slot: slot)
         } isTargeted: { targeted in
             if targeted { targetedSlot = slot } else if targetedSlot == slot { targetedSlot = nil }
+        }
+    }
+
+    /// Reports press and release, so a thumbnail holds its pose on the stage only while the pointer is down on it.
+    private struct HoldToShowStyle: ButtonStyle {
+        let onPress: (Bool) -> Void
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .contentShape(.rect)
+                .onChange(of: configuration.isPressed) { _, pressed in onPress(pressed) }
         }
     }
 
