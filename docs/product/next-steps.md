@@ -86,7 +86,7 @@ The November 30 artwork shows a howling wolf inside a blue speech bubble. The ra
 Planned December 15, 2026. The [character guide](../../apps/docs/src/content/docs/character/create.mdx), prompts and skill ship in the docs now. These app items would make the same path easier. [Character tools research](../research/ai-character-tools.md)
 
 - [ ] Offer a starter folder download generated from the kit source: the soul.md template, the folder layout and a 1024 × 1024 framing guide PNG with a name the importer ignores.
-- [ ] Add import warnings for opaque art and for visible bounds that shift between poses ([character packs](../architecture/character-packs.md#import-and-export)). AI art hits both most often.
+- [ ] Add an import warning for visible bounds that shift between poses ([character packs](../architecture/character-packs.md#import-and-export)). AI art hits it most often. The opaque art warning shipped on December 16, 2026 (design review round 2, B19).
 - [ ] Budget decoded memory by bit depth so 16-bit PNGs stay within the working-art target (audit L31).
 - [ ] Add an in-app **New character** sheet: a name field, two image wells, an onion-skin overlay, a framing guide and an **Open the character guide** help link.
 - [ ] Import soul.md into The Brain after the PackGuard text contract (handoff item 3), following [personality imports](../architecture/packguard.md#personality-imports).

@@ -8,8 +8,9 @@
 
 import SwiftUI
 
-/// Shows on Dashboard and Character while Emergency stop is latched. It carries the only in-window Resume, away
-/// from the toolbar Emergency stop, so stopping and resuming are separate actions in separate places.
+/// Shows on Dashboard and Character, and in the Quick Start practice, while Emergency stop is latched. It carries the
+/// only in-window Resume, away from the toolbar Emergency stop, so stopping and resuming are separate actions in
+/// separate places.
 ///
 /// Stopped is a safe state the streamer chose, so the banner stays neutral rather than an error color. On
 /// 2026-12-16 its quaternary fill measured about 1.06:1 against the window in light and 1.07:1 in dark on the CI tour,
