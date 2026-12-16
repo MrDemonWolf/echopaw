@@ -393,7 +393,9 @@ private final class SnapshotWindow: NSWindow {
 private final class SnapshotFixture {
     let root = FileManager.default.temporaryDirectory
         .appending(path: "EchoPawSnapshots-" + UUID().uuidString, directoryHint: .isDirectory)
-    let suite = "com.mrdemonwolf.echopaw.tests.snapshots." + UUID().uuidString
+    /// One fixed name, emptied before and after each screen, so reruns leave at most one empty file in
+    /// ~/Library/Preferences instead of one per screen.
+    let suite = "com.mrdemonwolf.echopaw.tests.snapshots"
     let preferences: UserDefaults
     let session: PreviewSession
     let mic: LocalMicrophone
@@ -402,13 +404,14 @@ private final class SnapshotFixture {
 
     private init(api: TwitchOAuth, now: @escaping () -> Date) throws {
         preferences = try #require(UserDefaults(suiteName: suite))
+        preferences.removePersistentDomain(forName: suite)
+        try #require((preferences.persistentDomain(forName: suite) ?? [:]).isEmpty, "An earlier screen left state")
         preferences.set(true, forKey: "useSampleCharacter")
-        // Automatic blinks run on a timer, so turn them off and every shot shows open eyes.
-        preferences.set(false, forKey: "blinkAutomatically")
         preferences.set(true, forKey: "onboardingCompleted")
         let storage = root.appending(path: "Characters", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
-        session = PreviewSession(preferences: preferences, characterStorage: storage)
+        // Auto-blink keeps its default, on, but its timer never fires, so every shot shows open eyes.
+        session = PreviewSession(preferences: preferences, characterStorage: storage, schedule: { _, _ in Task {} })
         mic = LocalMicrophone(
             authorize: {
                 Issue.record("A snapshot asked for microphone access")
