@@ -6,8 +6,8 @@ Audited 2026-12-02 at commit `7641109`, covering the work from 2026-11-18 to 202
 
 | ID | Status | Commits on `main` |
 | --- | --- | --- |
-| M1 | Fixed in CI config. Closes when a `main` run passes with the UI suite. Run 49707422970 passed docs and every unit test, then one UI test failed because XCUITest could not see the hosted open panel. | `fc1f444`, `29af288`, `4de4df8` |
-| M2 | Fixed. `main` runs finish, and one macOS job runs both suites. A ruleset that requires CI is still open. | `fc1f444` |
+| M1 | Fixed. Run 49714834046 on `b4afee7` (2026-12-15) passed docs, every unit test and all 10 UI tests, and published the arm64 test build. Two earlier runs failed in one UI test each: 49707422970 because XCUITest could not see the hosted open panel, and 49713351285 because the test clicked the Character inspector before it drew. | `fc1f444`, `29af288`, `4de4df8`, `b4afee7` |
+| M2 | Fixed. A `main` run that has started finishes, and one macOS job runs both suites. A `main` run still waiting to start is replaced by a newer push. A ruleset that requires CI is still open. | `fc1f444` |
 | M3 | Fixed | `44a8670` |
 | M4 | Fixed. Apply images keeps the pack's name, blinks and wardrobe, and asks first when the starter wolf hides a saved character. | `0c6d9e2`, `f483768` |
 | M5 | Fixed | `af6d476`, `858cbb2`, `6de5cd6` |
@@ -20,7 +20,7 @@ Audited 2026-12-02 at commit `7641109`, covering the work from 2026-11-18 to 202
 | L30 | Fixed. The sidebar button title follows the AppKit split item, and the UI test asserts it. | `69e41c1` |
 | L48 | Superseded. The long-filename UI test picks its PNG through a Debug-only hook instead of the open panel. | `29af288` |
 
-The 66 other low findings and 19 nits are still open.
+The 66 other low findings and the 19 nits shown here are still open.
 
 ## Verdict
 
@@ -42,7 +42,7 @@ The 66 other low findings and 19 nits are still open.
 | Disputed | 0 |
 | Refuted | 8 |
 
-(P) marks a finding the verifier rated "plausible": the code path is real, but it was not proven by running the app. There are 19 of these.
+(P) marks a finding the verifier rated "plausible": the code path is real, but it was not proven by running the app. This copy shows 18 of these.
 
 ## Baseline checks
 
@@ -246,9 +246,9 @@ App paths are relative to `apps/native/EchoPaw/`. Docs paths shortened from `app
 
 ## Disputed findings
 
-None. No finding was rejected by the second refuter.
+None. No finding was left disputed. The second reviewer refuted 8 findings, and the appendix lists the 6 this copy shows.
 
-Lower confidence instead: 19 items are marked (P). Their code paths are real, but the impact needs a live run, hardware or a real account to confirm. The most important is **M6**, the Twitch empty-scope gate.
+Lower confidence instead: 18 items shown here are marked (P). Their code paths are real, but the impact needs a live run, hardware or a real account to confirm. The most important is **M6**, the Twitch empty-scope gate.
 
 ## Progress claims
 
