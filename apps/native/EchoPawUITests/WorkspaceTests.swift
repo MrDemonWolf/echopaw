@@ -387,10 +387,13 @@ final class WorkspaceTests: XCTestCase {
             window.buttons["Cancel"].click()
             XCTAssertNotEqual(blinkPicker.value as? String, filename)
 
-            window.outlines.firstMatch.staticTexts["Dashboard"].click()
+            openSidebarPage("Dashboard", in: app)
             for title in ["Play sample line", "Mute speech", "Show mascot window", "Emergency stop"] {
                 let control = window.buttons[title]
-                XCTAssertTrue(control.isHittable, "\(title) at minimum size in \(appearance) appearance")
+                // The detail column swaps pages after the click, so wait instead of reading one snapshot. Run
+                // 49784165689 (2026-12-16) read Play sample line as not hittable mid-swap in light only.
+                XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5),
+                              "\(title) at minimum size in \(appearance) appearance")
                 XCTAssertTrue(window.frame.contains(control.frame), "\(title) should fit inside the window")
             }
 
