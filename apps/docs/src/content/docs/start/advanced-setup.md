@@ -42,6 +42,6 @@ While the mascot window is open or the microphone is listening, EchoPaw asks bef
 
 ## Reset EchoPaw
 
-Go to **General → Reset EchoPaw…** and type `RESET` to confirm. EchoPaw stops the session, clears preferences and removes local copies of provider keys and Twitch tokens, then quits. Reopen EchoPaw to run Quick Start again with the starter wolf. Your imported character stays on the Mac. To use it again, choose **Character → Change character → Use imported character**. To delete it, choose **Character → Change character → Remove imported character…**.
+Go to **General → Reset EchoPaw…** and type `RESET` to confirm. EchoPaw stops the session, clears preferences and removes local copies of provider keys and Twitch tokens, then quits. Reopen EchoPaw to run Quick Start again with the starter wolf. Your imported character stays on the Mac. To use it again, choose **Character → Change character → Use Imported Character**. To delete it, choose **Character → Change character → Remove Imported Character…**.
 
 Manage online access separately in [Twitch Connections](https://www.twitch.tv/settings/connections) and in the API key settings for OpenAI and ElevenLabs.

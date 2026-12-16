@@ -156,7 +156,7 @@ Leave out the blinking lines when there is no blink art. Keys use camelCase; fil
 [ ] Every image counts toward 16,777,216 pixels per pack, including outfit frames, props and files listed twice: 16 images at 1024 x 1024, or 64 at 512 x 512. The whole pack is 80 MiB or smaller.
 [ ] One bad file fails the whole import, even an optional blink. Leave out blink files that do not line up.
 [ ] soul.md sits beside the pack folder. EchoPaw ignores it today.
-[ ] In EchoPaw: Character > Change character > Import folder. Then Play sample line and Preview blink.
+[ ] In EchoPaw: Character > Change character > Import Character Folder. Then Play sample line and Preview blink.
 ```
 
 ### soul.md template
