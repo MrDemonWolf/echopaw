@@ -228,8 +228,10 @@ struct SessionDashboard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: StageLayout.spacing) {
             StageHeader(title: session.character?.name ?? "Character preview") {
-                // The stopped banner below reports a stop, so this line keeps naming what is off.
-                Label(PreviewSession.modeLabel, systemImage: "headphones")
+                // The stopped banner below reports a stop, so this line keeps naming what is off. The chat symbol is
+                // the one the Twitch page uses; SF Symbols has no slashed chat bubble, so the words say off. The
+                // system catalog lists it from macOS 10.15 (checked 2026-12-16). VoiceOver reads only the words.
+                Label(PreviewSession.modeLabel, systemImage: "bubble.left.and.bubble.right")
             } trailing: {
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle",
                        action: DoubleClickGuard.guarded(session.toggleCapture))

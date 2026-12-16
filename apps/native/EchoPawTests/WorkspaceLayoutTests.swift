@@ -107,7 +107,7 @@ struct WorkspaceLayoutTests {
         let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
         defer { fixture.remove() }
         let filled = StageHeader(title: "Blue wolf") {
-            Label(PreviewSession.modeLabel, systemImage: "headphones")
+            Label(PreviewSession.modeLabel, systemImage: "bubble.left.and.bubble.right")
         } trailing: {
             Button("Show mascot window", systemImage: "macwindow.on.rectangle") {}
         } detail: {
