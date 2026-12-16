@@ -85,6 +85,7 @@ final class ScreenshotTourTests: XCTestCase {
         for page in Page.allCases {
             show(page, in: window)
             keepWorkspace(window, as: "tour-\(appearance)-default-\(page.slug)")
+            if page == .twitch { keepTwitchSignIn(in: window, as: "tour-\(appearance)-default-05-twitch-waiting") }
         }
 
         // Last, because opening the mascot window adds Recent activity to the Dashboard.
@@ -152,6 +153,8 @@ final class ScreenshotTourTests: XCTestCase {
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
         // Opening a page must not ask for microphone access, so a request stops the app instead of showing a prompt.
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
+        // Twitch sign-in gets a synthetic device code from the Debug app and never contacts Twitch.
+        app.launchEnvironment["ECHOPAW_TEST_TWITCH_WAITING"] = "1"
         if let image {
             // 2026-12-15: XCUITest could not see the open panel on the hosted macOS 26 runner (run 49707422970).
             app.launchEnvironment["ECHOPAW_TEST_CHOOSE_PNG"] = image.path
@@ -188,10 +191,57 @@ final class ScreenshotTourTests: XCTestCase {
                 format: "label == %@ OR title == %@ OR value == %@", "Use green screen", "Use green screen", "Use green screen"
             )).firstMatch
         case .microphone: window.buttons["Start listening"]
-        case .twitch: window.textFields["Public client ID"]
+        case .twitch: window.textFields["Client ID"]
         case .apiKeys: window.buttons["Add OpenAI key"]
         case .general: window.buttons["Reset EchoPaw…"]
         }
+    }
+
+    /// The broadcaster sign-in waiting for approval, shot with its code hidden as every new sign-in starts. Then it
+    /// checks Show code, Hide code and Copy code, and cancels so the later pages are unchanged. The Debug app hands
+    /// out the synthetic code TESTCODE, so this never contacts Twitch.
+    private func keepTwitchSignIn(in window: XCUIElement, as name: String) {
+        let field = window.textFields["Client ID"]
+        XCTAssertTrue(field.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        field.click()
+        field.typeText("eptestclient")
+        let save = window.buttons["Save Twitch client ID"]
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        save.click()
+        let connect = window.buttons["Connect broadcaster"]
+        XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        connect.click()
+
+        let code = window.descendants(matching: .any).matching(identifier: "twitch.signInCode").firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 5), "The sign-in should wait for approval")
+        XCTAssertEqual(code.label, "Sign-in code")
+        XCTAssertTrue(waitForValue("Hidden", of: code), "A new sign-in code starts hidden")
+        let shown = window.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@", "TESTCODE", "TESTCODE"))
+        XCTAssertEqual(shown.count, 0, "No label or title shows the hidden code")
+        keepWorkspace(window, as: name)
+
+        let show = window.buttons["Show code"]
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        show.click()
+        XCTAssertTrue(waitForValue("T E S T C O D E", of: code), "Show code reveals the code, spelled out")
+        let hide = window.buttons["Hide code"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5))
+        hide.click()
+        XCTAssertTrue(waitForValue("Hidden", of: code), "Hide code masks it again")
+        let copy = window.buttons["Copy code"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.click()
+        XCTAssertTrue(window.buttons["Copied"].waitForExistence(timeout: 5))
+        XCTAssertEqual(code.value as? String, "Hidden", "Copy code keeps the code hidden")
+        window.buttons["Cancel sign-in"].click()
+        XCTAssertTrue(code.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(connect.waitForExistence(timeout: 5))
+    }
+
+    private func waitForValue(_ value: String, of element: XCUIElement) -> Bool {
+        let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        return XCTWaiter.wait(for: [matches], timeout: 5) == .completed
     }
 
     /// The primary screen's visible area in XCUITest coordinates, which start at its top-left corner.
