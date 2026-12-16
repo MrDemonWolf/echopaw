@@ -155,7 +155,7 @@ struct EchoPawApp: App {
             }
         }
 
-        Window("Onboarding", id: OnboardingView.windowID) {
+        Window("Quick Start", id: OnboardingView.windowID) {
             OnboardingView(session: session, destination: $destination)
                 .defaultAppStorage(preferences)
                 .preferredColorScheme(scheme)

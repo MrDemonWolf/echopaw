@@ -24,7 +24,7 @@ EchoPaw has a starter wolf, two-PNG import, a local audio test, a dedicated OBS 
 
 ## First-run flow
 
-Use the [five-minute setup](../../apps/docs/src/content/docs/start/five-minute-setup.mdx) for the current steps and the [onboarding specification](../onboarding/setup.md) for future recovery and accessibility requirements. Keep the progress and footer stable. **Help > Onboarding** opens the wizard, and closing it early saves the current step.
+Use the [five-minute setup](../../apps/docs/src/content/docs/start/five-minute-setup.mdx) for the current steps and the [onboarding specification](../onboarding/setup.md) for future recovery and accessibility requirements. Keep the progress and footer stable. **Help > Quick Start** opens the wizard, and closing it early saves the current step.
 
 ## Optional setup checklist
 

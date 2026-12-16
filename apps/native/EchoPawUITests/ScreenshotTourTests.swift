@@ -66,7 +66,7 @@ final class ScreenshotTourTests: XCTestCase {
         let app = launch(appearance)
         defer { app.terminate() }
 
-        let guide = app.windows["Onboarding"]
+        let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 10))
         XCTAssertTrue(guide.buttons["Get started"].waitForExistence(timeout: 5))
         keep(guide, as: "tour-\(appearance)-default-08-onboarding-welcome")

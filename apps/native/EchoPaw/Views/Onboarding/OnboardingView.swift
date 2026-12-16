@@ -232,7 +232,7 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
                 Text(completion.obsChecked ? "You confirmed picture and sound in OBS" : "OBS picture and sound check skipped")
             }
-            Text("Play the sample from Dashboard anytime. To run these steps again, choose Onboarding from Help or the EchoPaw menu bar item.")
+            Text("Play the sample from Dashboard anytime. To run these steps again, choose Quick Start from Help or the EchoPaw menu bar item.")
         }
     }
 
@@ -292,7 +292,7 @@ struct OpenOnboardingButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Onboarding") {
+        Button("Quick Start") {
             openWindow(id: OnboardingView.windowID)
             NSApp.activate()
         }

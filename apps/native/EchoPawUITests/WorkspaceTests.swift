@@ -214,7 +214,7 @@ final class WorkspaceTests: XCTestCase {
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         app.launchArguments = ["-useSampleCharacter", "YES"]
         app.launch()
-        let guide = app.windows["Onboarding"]
+        let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         let progress = guide.descendants(matching: .any).matching(identifier: "onboarding.progress").firstMatch
         XCTAssertEqual(progress.label, "Setup progress. Step 1 of 3: Welcome")
@@ -253,7 +253,7 @@ final class WorkspaceTests: XCTestCase {
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         app.launchArguments = ["-useSampleCharacter", "YES"]
         app.launch()
-        let guide = app.windows["Onboarding"]
+        let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.buttons["Skip setup"].waitForExistence(timeout: 5))
         guide.buttons["Skip setup"].click()
         XCTAssertTrue(guide.staticTexts["Setup skipped"].exists)
@@ -266,7 +266,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(guide.exists)
         let help = app.menuBars.menuBarItems["Help"]
         help.click()
-        help.menuItems["Onboarding"].click()
+        help.menuItems["Quick Start"].click()
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         guide.buttons["Get started"].click()
         guide.buttons["Continue"].click()
@@ -481,7 +481,7 @@ final class WorkspaceTests: XCTestCase {
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
         app.launchArguments = ["-useSampleCharacter", "YES"]
         app.launch()
-        let guide = app.windows["Onboarding"]
+        let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.buttons["Skip setup"].waitForExistence(timeout: 5))
         guide.buttons["Skip setup"].click()
         guide.buttons["Open Dashboard"].click()

@@ -20,7 +20,7 @@ The pilot can link Twitch accounts. Live chat reactions are planned. Before they
 
 ### Will EchoPaw ship with the creator's personal character?
 
-Onboarding includes a starter wolf. You can also [import your own character](/character/import/). The wolf in the app icon is the EchoPaw logo.
+Quick Start includes a starter wolf. You can also [import your own character](/character/import/). The wolf in the app icon is the EchoPaw logo.
 
 ### Can I use AI to make my character?
 
