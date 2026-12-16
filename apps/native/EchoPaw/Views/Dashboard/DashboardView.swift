@@ -135,6 +135,13 @@ struct DashboardView: View {
                     }
                 }
         }
+        // Experiment, design review round 2, B1: on the 2026-12-16 tour, switches and the sidebar selection drew Blue
+        // 600 but Play sample line drew system blue (0,122,255) in light and dark. The control accent follows the
+        // person's own accent choice, so this never forces Blue 600 on anyone. Two offscreen probes on macOS 27.0.1
+        // disagreed on what it returns under Multicolor, so the next CI tour samples Play sample line at (190, 584)
+        // before Quick Start and the gallery get the same tint. A headless render on macOS 27.0.1 (2026-12-16) also
+        // drew every bordered button's label in Blue 600 on a tinted fill, 3.37:1 in dark, so check those as well.
+        .tint(Color(nsColor: .controlAccentColor))
         .frame(minWidth: EP.workspaceMinWidth, maxWidth: EP.workspaceMaxWidth,
                minHeight: EP.workspaceMinHeight, maxHeight: EP.workspaceMaxHeight)
         .focusedSceneValue(\.workspacePanes, WorkspacePanes(
