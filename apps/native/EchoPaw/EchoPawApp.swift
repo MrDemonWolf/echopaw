@@ -163,7 +163,8 @@ struct EchoPawApp: App {
                 .windowFullScreenBehavior(.disabled)
         }
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 560, height: 420)
+        // At 420 points tall the welcome step scrolled and cut off its last line in the 2026-12-16 tour.
+        .defaultSize(width: 560, height: 480)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
 
