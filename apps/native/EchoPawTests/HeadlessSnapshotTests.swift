@@ -423,6 +423,7 @@ private final class SnapshotFixture {
                 Issue.record("A snapshot asked for speech recognition access")
                 return false
             },
+            preferences: preferences,
             worker: SilentCapture(),
             activity: { _ in }
         )
