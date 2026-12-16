@@ -1,6 +1,16 @@
 # EchoPaw design review, 2026-12-16
 
-Status: proposals for owner approval. Nothing here is built yet.
+Status: Approved by the owner on December 16, 2026 with every recommendation; built in `2345b31` (C1 and A2), `07d8afa` (A1), `2c97d0c` (A3), `bce2191` (A4 and B5), `4dcfadf` (A5), `c06463a`, `acd19cd`, `1ead207`, `6f1fd7f`, `24aab52`, `2abfbeb` and `3bf9e4c` (A6), `405c01a` (B1), `9cc1f40` (B2), `9e75882` and `c682c09` (B3), `bcd8af5`, `be79086`, `bda27a7`, `1883e58` and `ff045af` (B4, with the A6 menu bar divider), and `6536288` with `f48e8c1` (B6). The tour gained a Twitch waiting shot (`dadb577`) and two stopped shots per appearance (`9cc1f40`). The owner decisions are in the [decision register](../product/decisions.md).
+
+Deviations from the text below:
+
+- C1: a shown code reaches VoiceOver as spaced characters, such as "T E S T C O D E", instead of a spell-out speech attribute, because a plain string reads the same in VoiceOver and XCUITest.
+- A1: the General reset box has the header "Saved data", which the review did not name.
+- A2: the Twitch application box is a plain section. The `DisclosureGroup` is gone.
+- A3: Control-Command-S and Control-Command-I belong to the new View menu items. The toolbar buttons keep them in their help text.
+- A4 with B5: one 0.04 tile opacity serves both appearances, about 1.08:1 on paper in light and 1.10:1 in dark, so dark sits near the B5 light target rather than at 1.13:1.
+- B1: the 176-point sidebar draws about 148 points on the hosted macOS 26 runner. The cause is not confirmed and the token is unchanged ([design system](../product/design-system.md)).
+- B2: the menu bar extra still shows Emergency Stop or Resume Preview in one slot, now after a divider. A menu closes after each choice, so one double click cannot reach both.
 
 Scope: main at `126cd2b`. Evidence is the 26 tour screenshots from CI run 49732677810 (hosted macOS 26, 1x, default window 940 x 674) and the Swift sources. Screens that were not captured are judged from code only: menu bar extra, sheets, dialogs, other onboarding steps, Twitch waiting state, stopped state.
 

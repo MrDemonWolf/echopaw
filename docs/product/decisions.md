@@ -1,6 +1,6 @@
 # Decisions and open questions
 
-Status reviewed December 15, 2026. The project brief and its three project pages are the product sources. This register captures public decisions and research changes. The personal character, voice design and stream information are maintained outside the public repository.
+Status reviewed December 16, 2026. The project brief and its three project pages are the product sources. This register captures public decisions and research changes. The personal character, voice design and stream information are maintained outside the public repository.
 
 ## Locked
 
@@ -18,6 +18,13 @@ Status reviewed December 15, 2026. The project brief and its three project pages
   - PackGuard checks outgoing speech and chat against the active policy, including applicable platform rules.
 - Personality file name, approved by the owner on December 15, 2026. The file is `soul.md` in lowercase, following the SOUL.md convention other agent tools use for voice and personality. When EchoPaw reads it, `SOUL.md` is accepted too, a folder with both spellings is rejected, and the app labels it Personality. The template opens by saying no file can change EchoPaw's settings or PackGuard. [Write a soul.md](../../apps/docs/src/content/docs/character/soul.mdx)
 - Character skill and prompt license, approved by the owner on December 15, 2026. The character skill with its image prompts and soul.md template (`apps/docs/src/skills/`) and the page prompts (`apps/docs/src/character-kit/page-prompts.md`) are dedicated to the public domain under CC0-1.0, so streamers can paste and adapt them freely. The skill's `license` field, the README and the character pages say so. Make your own character adds, beside the dated copyright caveat, that EchoPaw claims nothing in the characters people make. The app, the docs site code and the rest of the repository stay GPL-3.0. [CC0-1.0 legal code](../../LICENSES/CC0-1.0.txt) · [Make your own character](../../apps/docs/src/content/docs/character/create.mdx)
+- Native design pass, approved by the owner on December 16, 2026 with every recommendation in the [design review](../research/design-review-2026-12-16.md). A1 to A6 and C1 are built. One line per owner call:
+  - B1: the sidebar page Audio & capture is now Output, and API Keys is API keys. The 176-point sidebar token stays while the narrower drawn width is investigated.
+  - B2: the toolbar always shows Emergency stop, disabled while stopped. A Rehearsal stopped banner on Dashboard and Character carries Resume preview, and the Session menu keeps its separate items.
+  - B3: Blue 600 `#1178B8` is the app's global accent. Native body text uses the system font, Montserrat stays for display headings, and the app bundles no Roboto. Roboto stays the docs and web body face.
+  - B4: the setup window and Help item are Quick Start, the welcome strip reads Ready now, Coming soon and You check it in OBS, the pose is Talking, the Character section is Look, menu and menu bar items use Title Case while in-window buttons keep sentence case, and I saw and heard the mascot is the default button.
+  - B5: in light appearance the preview stage uses the off-white `EP.paper` base, with 16-point tiles at about 1.08:1.
+  - B6: Reduce Motion pauses automatic blinks in the in-app preview only. The OBS mascot window follows only the Auto-blink switch.
 
 ## Proposed for the first build
 
