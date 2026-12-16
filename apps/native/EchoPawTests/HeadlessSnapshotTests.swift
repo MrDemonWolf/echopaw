@@ -21,9 +21,10 @@ private enum SnapshotOutput {
     }
 }
 
-/// Renders every workspace page and Quick Start step into windows that are never ordered on screen, so a design
-/// review can look at the app without XCUITest taking over the pointer and the screen. Each screen is drawn in light
-/// and dark, at the default and minimum window sizes, at 2x, from the starter wolf and throwaway storage.
+/// Renders every workspace page, each Quick Start step and the Quick Start finish screen, before and during a
+/// practice stop, into windows that are never ordered on screen, so a design review can look at the app without
+/// XCUITest taking over the pointer and the screen. Each screen is drawn in light and dark, at the default and
+/// minimum window sizes, at 2x, from the starter wolf and throwaway storage.
 @MainActor
 @Suite("Headless snapshots", .enabled(if: SnapshotOutput.directory != nil, "Set ECHOPAW_SNAPSHOT_DIR to render them"))
 struct HeadlessSnapshotTests {
@@ -41,6 +42,7 @@ struct HeadlessSnapshotTests {
         case twitch, twitchWaiting
         case apiKeys, general
         case quickStartWelcome, quickStartHearYourCharacter, quickStartCheckOBS
+        case quickStartFinish, quickStartFinishStopped
 
         /// Numbered in sidebar order like the CI tour, so the two sets line up page by page.
         var slug: String {
@@ -58,6 +60,8 @@ struct HeadlessSnapshotTests {
             case .quickStartWelcome: "08-quick-start-welcome"
             case .quickStartHearYourCharacter: "08-quick-start-hear-your-character"
             case .quickStartCheckOBS: "08-quick-start-check-obs"
+            case .quickStartFinish: "08-quick-start-finish"
+            case .quickStartFinishStopped: "08-quick-start-finish-stopped"
             }
         }
 
@@ -71,6 +75,7 @@ struct HeadlessSnapshotTests {
             case .apiKeys: .apiKeys
             case .general: .general
             case .quickStartWelcome, .quickStartHearYourCharacter, .quickStartCheckOBS: nil
+            case .quickStartFinish, .quickStartFinishStopped: nil
             }
         }
 
@@ -160,7 +165,7 @@ struct HeadlessSnapshotTests {
     private func render(_ screen: Screen, appearance: Appearance, size: CGSize) async throws -> NSBitmapImageRep {
         let fixture = try await SnapshotFixture(waitingForTwitch: screen == .twitchWaiting)
         defer { fixture.remove() }
-        if screen == .dashboardStopped || screen == .characterStopped {
+        if [.dashboardStopped, .characterStopped, .quickStartFinishStopped].contains(screen) {
             fixture.session.emergencyStop()
             try #require(fixture.session.isStopped)
         }
@@ -193,6 +198,11 @@ struct HeadlessSnapshotTests {
                     // Never started, so it registers no system-wide shortcut. It only draws the General section.
                     .environment(StopShortcut(preferences: fixture.preferences) {})
             )
+        } else if screen == .quickStartFinish || screen == .quickStartFinishStopped {
+            // One step done and one skipped, so the finish screen shows both result symbols.
+            let finished = OnboardingView.Completion(wolfPlayed: true, obsChecked: false, skippedSetup: false)
+            root = AnyView(OnboardingView(session: fixture.session, destination: .constant(.dashboard),
+                                          finished: finished))
         } else {
             root = AnyView(OnboardingView(session: fixture.session, destination: .constant(.dashboard)))
         }

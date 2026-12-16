@@ -31,7 +31,7 @@ struct OnboardingView: View {
         }
     }
 
-    private struct Completion {
+    struct Completion {
         let wolfPlayed: Bool
         let obsChecked: Bool
         let skippedSetup: Bool
@@ -47,6 +47,19 @@ struct OnboardingView: View {
     @State private var completion: Completion?
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
+
+    init(session: PreviewSession, destination: Binding<WorkspacePage>) {
+        self.session = session
+        _destination = destination
+    }
+
+    #if DEBUG
+    /// Opens on the finish screen, so the headless snapshots can draw it without clicking through the steps.
+    init(session: PreviewSession, destination: Binding<WorkspacePage>, finished: Completion) {
+        self.init(session: session, destination: destination)
+        _completion = State(initialValue: finished)
+    }
+    #endif
 
     private static let progressName = "Setup progress"
     private var progressText: String { "Step \(step.rawValue + 1) of \(Step.allCases.count)" }
