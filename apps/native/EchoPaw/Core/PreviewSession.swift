@@ -69,6 +69,16 @@ final class PreviewSession {
         }
     }
 
+    /// What closed the eyes.
+    private enum Blink {
+        /// Auto-blink. The OBS mascot window always shows it, and the in-app preview pauses it under Reduce Motion.
+        case automatic
+        /// Preview blink. Both surfaces show it, because the streamer asked for it.
+        case manual
+
+        var closedFor: Duration { self == .automatic ? .milliseconds(150) : .milliseconds(300) }
+    }
+
     let audio: PreviewAudio
     private let capture = MascotWindow()
     private let preferences: UserDefaults
@@ -83,7 +93,9 @@ final class PreviewSession {
     @ObservationIgnored var onEmergencyStop: (() -> Void)?
     @ObservationIgnored var onPlaybackChange: ((Bool) -> Void)?
 
-    private(set) var isBlinking = false
+    /// Set while the eyes are closed, and why.
+    private var closedBlink: Blink?
+    var isBlinking: Bool { closedBlink != nil }
     private(set) var character: CharacterPack?
     private var renderedPoses: CharacterPoses?
     private(set) var outfitID: String?
@@ -121,7 +133,9 @@ final class PreviewSession {
 
     var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         didSet {
-            if reducesMotion != oldValue { scheduleBlinking() }
+            // Reduce Motion pauses automatic blinks in the in-app preview alone, so the timer only
+            // changes while the preview shows the mascot without the OBS mascot window.
+            if reducesMotion != oldValue, previewVisible, !isCaptureVisible { scheduleBlinking() }
         }
     }
 
@@ -161,7 +175,16 @@ final class PreviewSession {
     var testOutputActionTitle: String { audio.isPlaying ? "Stop sample line" : "Play sample line" }
     var captureActionTitle: String { isCaptureVisible ? "Hide mascot window" : "Show mascot window" }
 
+    /// The pose the in-app preview shows. Reduce Motion keeps its eyes open through automatic blinks,
+    /// while Preview blink still closes them.
     var image: NSImage? {
+        renderedPoses?.image(isTalking: isTalking,
+                             isBlinking: closedBlink == .manual || (closedBlink == .automatic && !reducesMotion))
+    }
+
+    /// The pose the OBS mascot window shows. It is broadcast content, not interface, so it blinks whenever
+    /// Auto-blink is on, whatever Reduce Motion is set to on the streamer's Mac.
+    var captureImage: NSImage? {
         renderedPoses?.image(isTalking: isTalking, isBlinking: isBlinking)
     }
 
@@ -214,9 +237,7 @@ final class PreviewSession {
         }
         capture.onVisibilityChange = { [weak self] visible in
             guard let self else { return }
-            let wasRendering = previewVisible || isCaptureVisible
-            isCaptureVisible = visible
-            if wasRendering != (previewVisible || visible) { scheduleBlinking() }
+            updateBlinkSurfaces { isCaptureVisible = visible }
             record(visible ? "Opened mascot window" : "Closed mascot window")
         }
         displayOptionsObserver = NSWorkspace.shared.notificationCenter
@@ -258,8 +279,7 @@ final class PreviewSession {
 
     func setPreviewVisible(_ visible: Bool) {
         guard previewVisible != visible else { return }
-        previewVisible = visible
-        if !isCaptureVisible { scheduleBlinking() }
+        updateBlinkSurfaces { previewVisible = visible }
     }
 
     func setMicrophoneActivity(_ active: Bool) {
@@ -272,7 +292,7 @@ final class PreviewSession {
 
     func previewBlink() {
         guard canPreviewBlink else { return }
-        scheduleBlinking(closedFor: .milliseconds(300))
+        scheduleBlinking(closing: .manual)
     }
 
     func importCharacter(_ result: Result<URL, Error>) {
@@ -547,28 +567,40 @@ final class PreviewSession {
         guard !isStopped else { return }
         if isCaptureVisible {
             capture.hide()
-        } else if let image {
-            capture.show(image: image, chromaKey: usesChromaKey)
+        } else if let captureImage {
+            capture.show(image: captureImage, chromaKey: usesChromaKey)
         }
     }
 
     private func updateCapture() {
-        if isCaptureVisible, let image { capture.update(image: image, chromaKey: usesChromaKey) }
+        if isCaptureVisible, let captureImage { capture.update(image: captureImage, chromaKey: usesChromaKey) }
     }
 
-    private func scheduleBlinking(closedFor: Duration? = nil) {
+    /// Whether a surface shows automatic blinks. The OBS mascot window follows only the Auto-blink switch,
+    /// and Reduce Motion pauses them in the in-app preview.
+    private var showsAutomaticBlinks: Bool { isCaptureVisible || (previewVisible && !reducesMotion) }
+
+    /// Restarts blinking only when a change alters where the mascot or its automatic blinks show, so
+    /// reopening a view or moving the mascot between surfaces keeps a blink in progress.
+    private func updateBlinkSurfaces(_ change: () -> Void) {
+        let before = (previewVisible || isCaptureVisible, showsAutomaticBlinks)
+        change()
+        if (previewVisible || isCaptureVisible, showsAutomaticBlinks) != before { scheduleBlinking() }
+    }
+
+    private func scheduleBlinking(closing blink: Blink? = nil) {
         blinkTask?.cancel()
         blinkTask = nil
         blinkRevision += 1
-        isBlinking = closedFor != nil
+        closedBlink = blink
         updateCapture()
         guard previewVisible || isCaptureVisible, hasBlinkFrames, !isStopped else { return }
-        guard closedFor != nil || (blinksAutomatically && !reducesMotion) else { return }
+        guard blink != nil || (blinksAutomatically && showsAutomaticBlinks) else { return }
 
         let revision = blinkRevision
-        blinkTask = schedule(closedFor ?? blinkInterval()) { [weak self] in
+        blinkTask = schedule(blink?.closedFor ?? blinkInterval()) { [weak self] in
             guard let self, blinkRevision == revision else { return }
-            scheduleBlinking(closedFor: closedFor == nil ? .milliseconds(150) : nil)
+            scheduleBlinking(closing: blink == nil ? .automatic : nil)
         }
     }
 

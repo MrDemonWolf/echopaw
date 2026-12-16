@@ -13,7 +13,7 @@ Quit a running older build first. This script builds the shared Xcode scheme and
 ## Try the wolf
 
 1. In **Dashboard**, choose **Play sample line**. A bundled sound drives the mouth. **Mute speech** stops the sound while idle blinking continues.
-2. In **Character**, choose **Preview blink**. In the inspector, select Idle and Speaking PNGs plus optional Idle blink and Speaking blink PNGs, or use **Change character → Import folder…** for a pack with `idle.png` and `talking.png`. Add `blinking.png` and `talking-blinking.png` to a folder pack for closed eyes. Reduce Motion pauses automatic blinks.
+2. In **Character**, choose **Preview blink**. In the inspector, select Idle and Speaking PNGs plus optional Idle blink and Speaking blink PNGs, or use **Change character → Import folder…** for a pack with `idle.png` and `talking.png`. Add `blinking.png` and `talking-blinking.png` to a folder pack for closed eyes. Reduce Motion pauses automatic blinks in the app preview. The mascot window follows only **Auto-blink**.
 3. Click **Audio output** on the dashboard for System Default or an explicit device. A missing selection blocks playback until you choose a usable output.
 4. **Show mascot window** opens the sprite-only panel. Choose it in OBS window capture. **Emergency stop** closes it, stops sound and mic listening, and latches speech mute. Resume and unmute deliberately.
 

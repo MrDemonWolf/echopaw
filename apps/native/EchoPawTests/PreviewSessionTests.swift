@@ -50,11 +50,12 @@ struct PreviewSessionTests {
         #expect(session.image === pack.idle)
     }
 
-    @Test("Reduce Motion cancels automatic blinks and keeps the manual pose preview available")
+    @Test("Reduce Motion pauses automatic blinks in the in-app preview and keeps Preview blink")
     func reduceMotionAndManualPreview() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let session = fixture.session
+        let pack = try #require(session.character)
         session.setPreviewVisible(true)
         let stale = try #require(fixture.clock.next)
         session.reducesMotion = true
@@ -63,12 +64,85 @@ struct PreviewSessionTests {
         #expect(!session.isBlinking)
         session.previewBlink()
         #expect(session.isBlinking)
+        #expect(session.image === pack.blinking)
         let reopen = try #require(fixture.clock.next)
         #expect(reopen.delay == .milliseconds(300))
         reopen.fire()
         #expect(!session.isBlinking)
+        #expect(session.image === pack.idle)
         #expect(reopen.task.isCancelled)
         #expect(fixture.clock.scheduled == 2)
+
+        session.reducesMotion = false
+        #expect(fixture.clock.next?.delay == .seconds(4))
+        #expect(fixture.clock.scheduled == 3)
+    }
+
+    @Test("Under Reduce Motion the OBS mascot window still follows the Auto-blink switch")
+    func reduceMotionKeepsCaptureBlinking() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        let pack = try #require(session.character)
+        session.reducesMotion = true
+        let mascot = try showCapture(session)
+        let blink = try #require(fixture.clock.next)
+        #expect(blink.delay == .seconds(4))
+        blink.fire()
+        #expect(session.isBlinking)
+        #expect(mascot.image === pack.blinking)
+        let reopen = try #require(fixture.clock.next)
+        #expect(reopen.delay == .milliseconds(150))
+        reopen.fire()
+        #expect(mascot.image === pack.idle)
+        #expect(fixture.clock.next?.delay == .seconds(4))
+        #expect(fixture.clock.scheduled == 3)
+
+        let next = try #require(fixture.clock.next)
+        session.blinksAutomatically = false
+        #expect(next.task.isCancelled)
+        #expect(fixture.clock.scheduled == 3)
+    }
+
+    @Test("Under Reduce Motion the in-app preview keeps its eyes open while the OBS mascot window blinks")
+    func reduceMotionSplitsPreviewAndCapture() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        let pack = try #require(session.character)
+        session.reducesMotion = true
+        session.setPreviewVisible(true)
+        #expect(fixture.clock.scheduled == 0)
+        let mascot = try showCapture(session)
+        #expect(fixture.clock.scheduled == 1)
+        try #require(fixture.clock.next).fire()
+        #expect(session.isBlinking)
+        #expect(session.image === pack.idle)
+        #expect(mascot.image === pack.blinking)
+
+        // Changing Reduce Motion while the OBS window shows changes only the preview, so its blink carries on.
+        let reopen = try #require(fixture.clock.next)
+        session.reducesMotion = false
+        #expect(session.image === pack.blinking)
+        session.reducesMotion = true
+        #expect(!reopen.task.isCancelled)
+        #expect(session.image === pack.idle)
+        reopen.fire()
+        #expect(mascot.image === pack.idle)
+
+        session.previewBlink()
+        #expect(session.image === pack.blinking)
+        #expect(mascot.image === pack.blinking)
+
+        // Hiding the OBS window leaves only the paused preview, so blinking stops there.
+        let scheduled = fixture.clock.scheduled
+        let pending = try #require(fixture.clock.next)
+        session.toggleCapture()
+        #expect(!session.isCaptureVisible)
+        #expect(pending.task.isCancelled)
+        #expect(!session.isBlinking)
+        #expect(session.image === pack.idle)
+        #expect(fixture.clock.scheduled == scheduled)
     }
 
     @Test("Changing packs supersedes old callbacks and reopening the same view does not start extra timers")
@@ -196,6 +270,17 @@ struct PreviewSessionTests {
         #expect(!session.canTestOutput)
         session.toggleMute()
         #expect(session.canTestOutput)
+    }
+
+    /// Shows the OBS mascot window and returns its image view, so a test reads what viewers see.
+    private func showCapture(_ session: PreviewSession) throws -> NSImageView {
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+        session.toggleCapture()
+        try #require(session.isCaptureVisible)
+        let panel = try #require(NSApp.windows.first {
+            !before.contains(ObjectIdentifier($0)) && $0.title == MascotWindow.title
+        })
+        return try #require(panel.contentView as? NSImageView)
     }
 
     @MainActor
