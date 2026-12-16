@@ -205,7 +205,7 @@ final class WorkspaceTests: XCTestCase {
         openSidebarPage("Twitch", in: app)
         XCTAssertFalse(app.buttons["Connect broadcaster"].isEnabled)
         XCTAssertFalse(app.buttons["Connect bot"].isEnabled)
-        XCTAssertTrue(app.textFields["Public client ID"].exists)
+        XCTAssertTrue(app.textFields["Client ID"].exists)
     }
 
     func testOnboardingRehearsalAndResume() {
@@ -379,7 +379,7 @@ final class WorkspaceTests: XCTestCase {
 
             keepScreenshot("Dashboard " + appearance, of: window)
             openSidebarPage("Twitch", in: app)
-            XCTAssertTrue(window.textFields["Public client ID"].isHittable)
+            XCTAssertTrue(window.textFields["Client ID"].isHittable)
             XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
         }
     }
