@@ -69,7 +69,12 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(window.wait(for: \.title, toEqual: "General", timeout: 5))
         sidebar.staticTexts["Dashboard"].click()
         app.menuBars.menuBarItems["Character"].click()
-        XCTAssertTrue(app.menuItems["Preview Blink"].exists)
+        XCTAssertTrue(app.menuItems["Preview Blink"].waitForExistence(timeout: 5))
+        // Disabled items still exist, so Use Imported Character is listed with only the starter wolf saved.
+        for title in ["Use Starter Wolf", "Use Imported Character", "Import Character Folder…",
+                      "Mirror Horizontally", "Auto-blink", "Remove Imported Character…"] {
+            XCTAssertTrue(app.menuItems[title].exists, "The Character menu should offer \(title)")
+        }
         app.typeKey(.escape, modifierFlags: [])
         app.menuBars.menuBarItems["Session"].click()
         XCTAssertTrue(app.menuItems["Emergency Stop"].exists)
