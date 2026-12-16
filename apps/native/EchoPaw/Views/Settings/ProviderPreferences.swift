@@ -63,7 +63,7 @@ struct ProviderPreferences: View {
             } header: {
                 Text("Brain")
             } footer: {
-                Text("Choose who handles text. EchoPaw checks read access before saving a key in this Mac’s Keychain.")
+                Text("The Brain is the AI model that writes your character’s replies. Replies are not available yet. Saving a key only checks that it works.")
             }
             #if DEBUG
             Section("Private Brain rehearsal") {
@@ -94,7 +94,7 @@ struct ProviderPreferences: View {
             } header: {
                 Text("Voice")
             } footer: {
-                Text("The Dashboard plays a bundled sample offline. Saving an ElevenLabs key checks access to your voice list.")
+                Text("Voice is the service that speaks your character’s replies. Spoken replies are not available yet, so the Dashboard plays a bundled sample offline. Saving a key only checks that it works.")
             }
         }
         .task { await keys.reload() }

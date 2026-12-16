@@ -11,4 +11,4 @@ description: Choose Google for text replies and check a key on this Mac.
 
 Choose **Try a sample reply…**. **Send sample** sends one made-up scene to the selected model and may incur an API charge. The model picks between two built-in reactions. The resulting line appears only in this window. Closing the page discards the result. Google's paid and unpaid services have different data use terms. [Gemini terms](https://aistudio.google.com/docs/terms)
 
-To hear your character, use **Dashboard > Play sample line**. This plays the bundled recording offline. Live conversation and Google voice synthesis are pending.
+To hear your character, use **Dashboard > Play sample line**. This plays the bundled recording offline. Replies and Google voice synthesis are not available yet.

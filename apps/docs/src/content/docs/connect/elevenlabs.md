@@ -8,4 +8,4 @@ title: Save an ElevenLabs key
 
 **Replace…** updates the key in this Mac’s Keychain. **Remove…** deletes the local copy. Revoke it in the ElevenLabs dashboard to invalidate it everywhere.
 
-Cloud speech and voice selection are pending. Use ElevenLabs Free only for private noncommercial testing unless ElevenLabs grants you other rights. Before a monetized stream, confirm commercial rights for your plan and selected voice. [Plans and commercial licensing](https://elevenlabs.io/pricing)
+Spoken replies and voice selection are not available yet. Use ElevenLabs Free only for private noncommercial testing unless ElevenLabs grants you other rights. Before a monetized stream, confirm commercial rights for your plan and selected voice. [Plans and commercial licensing](https://elevenlabs.io/pricing)
