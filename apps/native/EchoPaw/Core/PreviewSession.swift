@@ -216,7 +216,8 @@ final class PreviewSession {
         if !audio.isSelectedOutputAvailable { return PreviewAudio.notConnectedStatus }
         if isMuted { return "Muted" }
         if audio.isPlaying { return "Playing sample line" }
-        if isMicrophoneActive { return "Microphone activity" }
+        // The one feature name the Microphone page uses (design review round 2, C11).
+        if isMicrophoneActive { return MicrophonePreferences.featureName }
         return "Idle"
     }
 

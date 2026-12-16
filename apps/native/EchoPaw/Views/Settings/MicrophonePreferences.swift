@@ -11,7 +11,7 @@ import SwiftUI
 
 struct MicrophonePreferences: View {
     /// One name for the feature that moves the character's mouth with the microphone (design review round 2, C11).
-    /// Proposed for the copy pass, which settles it for the Dashboard status and the docs too.
+    /// Proposed for the copy pass. The Playback status on Dashboard and Character reads it too.
     static let featureName = "Mouth movement"
     static let followsVoiceTitle = "Move my character’s mouth when I speak"
     static let stoppedReason = "Rehearsal stopped. Resume preview to use the microphone."

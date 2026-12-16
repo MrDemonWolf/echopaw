@@ -12,7 +12,7 @@ EchoPaw runs only on Macs with Apple silicon and macOS 15 or later. You can [che
 
 ### Does EchoPaw automatically capture my microphone?
 
-Both mic features start off and require independent opt-in. Use the dashboard or menu bar to stop listening. See [microphone activity](/stream/microphone/).
+Both mic features start off and require independent opt-in. Use the dashboard or menu bar to stop listening. See [mouth movement and Talk](/stream/microphone/).
 
 ### Can it read every chat message aloud?
 
