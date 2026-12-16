@@ -34,17 +34,17 @@ enum TwitchAuthError: LocalizedError, Equatable {
     /// The message the Settings screen shows for this error.
     var rawValue: String {
         switch self {
-        case .clientID: "Twitch did not accept this build’s client ID. Use a build from GitHub, or check Config.xcconfig."
-        case .pending: "Waiting for Twitch authorization."
-        case .slowDown: "Twitch requested a longer polling interval."
-        case .expired: "The sign-in code expired. Start a new sign-in."
+        case .clientID: "Twitch did not accept this build of EchoPaw. Use a newer build from GitHub."
+        case .pending: "Waiting for you to approve on Twitch."
+        case .slowDown: "Twitch asked EchoPaw to check less often."
+        case .expired: "The sign-in code expired. Connect again to get a new one."
         case .denied: "Twitch sign-in was declined. You can try again."
-        case .unauthorized: "The Twitch access token is no longer valid."
-        case .invalidRefresh: "The Twitch session expired or was revoked. Sign in again."
-        case .invalidGrant: "Twitch returned a different identity, app, or permission set. Sign in again."
-        case .duplicate: "This account is already linked to the other role. Choose a different Twitch account."
-        case .service: "Could not complete the request to Twitch. Check your connection and try again."
-        case .storage: "Could not access the Twitch account in Keychain. Check Keychain access and retry."
+        case .unauthorized: "Twitch no longer accepts this sign-in. Sign in again."
+        case .invalidRefresh: "Your Twitch sign-in expired or was removed. Sign in again."
+        case .invalidGrant: "Twitch sent back a different account or permissions than EchoPaw asked for. Sign in again."
+        case .duplicate: "This Twitch account is already connected as your other account. Use a different one."
+        case .service: "EchoPaw couldn’t reach Twitch. Check your connection and try again."
+        case .storage: "EchoPaw couldn’t reach this Twitch sign-in in the login Keychain. Check that it is unlocked and try again."
         case .rejected(_, let reason?): "Twitch rejected the request: “\(reason)”."
         case .rejected(let status, nil): "Twitch rejected the request with status \(status)."
         }

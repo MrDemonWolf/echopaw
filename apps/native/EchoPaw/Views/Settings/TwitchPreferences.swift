@@ -13,7 +13,7 @@ extension TwitchConnectionState {
         switch self {
         case .disconnected: "Not connected"
         case .checking: "Checking account…"
-        case .requestingCode: "Requesting code…"
+        case .requestingCode: "Getting a sign-in code…"
         case .waiting: "Waiting for approval"
         case .connected(let login): "Connected as " + login
         case .problem: "Needs attention"
@@ -40,7 +40,7 @@ enum TwitchConnectBlocker: Equatable {
 
     var reason: String {
         switch self {
-        case .notConfigured: "This build has no Twitch client ID. Use a build from GitHub, or add one to Config.xcconfig."
+        case .notConfigured: "Twitch sign-in is not set up in this build. Use a build from GitHub to connect."
         case .otherSignIn: "Finish or cancel the other sign-in first."
         }
     }
@@ -64,10 +64,10 @@ private struct TwitchAccountSection: View {
     let twitch: TwitchConnections
     @State private var confirmingRemoval = false
 
-    /// The waiting row's label: when the code expires, and a reminder to check the account.
-    static func approveBy(_ expiry: Date) -> String {
+    /// The waiting row's label: when the code expires, and which account the browser should show.
+    static func approveBy(_ expiry: Date, role: TwitchRole) -> String {
         "Approve in your browser by \(expiry.formatted(date: .omitted, time: .shortened)). "
-            + "Check which Twitch account is signed in."
+            + "Check that Twitch shows your \(role.rawValue) account."
     }
 
     var body: some View {
@@ -85,14 +85,14 @@ private struct TwitchAccountSection: View {
                 LabeledContent {
                     cancel
                 } label: {
-                    Text(Self.approveBy(expiry))
+                    Text(Self.approveBy(expiry, role: role))
                         .accessibilityIdentifier("twitch.approveBy")
                 }
             case .requestingCode:
                 status(state) { cancel }
             case .checking:
                 status(state) {
-                    ProgressView().controlSize(.small).accessibilityLabel("Checking " + role.rawValue)
+                    ProgressView().controlSize(.small).accessibilityLabel("Checking " + role.rawValue + " account")
                 }
             case .connected:
                 status(state) { disconnect }
@@ -113,12 +113,14 @@ private struct TwitchAccountSection: View {
             Text(role == .broadcaster ? "Broadcaster account" : "Bot account")
         } footer: {
             Text(role == .broadcaster
-                 ? "Sign in as the channel owner to identify your channel."
-                 : "Sign in as a different Twitch user for your bot. EchoPaw requests read-only chat access. Live chat is off.")
+                 ? "Sign in with the account that owns your channel. EchoPaw uses it only to know which channel is yours."
+                 : "Sign in with a different Twitch account for your bot. EchoPaw asks only to read chat, and does not read or send chat yet.")
         }
         .confirmationDialog("Disconnect the Twitch " + role.rawValue + " account?", isPresented: $confirmingRemoval) {
             Button("Disconnect", role: .destructive) { twitch.disconnect(role) }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("EchoPaw signs out of this account and removes it from this Mac.")
         }
     }
 

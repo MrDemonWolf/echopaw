@@ -309,7 +309,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(app.textFields["Client ID"].exists)
         XCTAssertFalse(app.links["Open Twitch developer console"].exists)
         // The reason sits under Not connected. Match it whether the row reads its texts apart or joined.
-        let reason = "This build has no Twitch client ID. Use a build from GitHub, or add one to Config.xcconfig."
+        let reason = "Twitch sign-in is not set up in this build. Use a build from GitHub to connect."
         let reasonLine = app.windows["dashboard"].descendants(matching: .any).matching(NSPredicate(
             format: "label CONTAINS %@ OR title CONTAINS %@ OR value == %@", reason, reason, reason
         )).firstMatch

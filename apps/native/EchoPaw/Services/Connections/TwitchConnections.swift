@@ -39,7 +39,7 @@ final class TwitchConnections {
     private let now: () -> Date
     private let pollSleep: (TimeInterval) async throws -> Void
     @ObservationIgnored private var removing = Set<TwitchRole>()
-    private static let unconfirmedRevoke = "Removed from this Mac. Check Twitch Settings > Connections to confirm revocation."
+    private static let unconfirmedRevoke = "Removed from this Mac. To be sure Twitch removed it too, check Connections in your Twitch settings."
 
     /// `clientID` has no default. The app passes `TwitchClientID.bundled`, and tests pass a synthetic ID, because
     /// unit tests run hosted in the app and would otherwise pick up a developer's own ID.

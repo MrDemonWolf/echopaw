@@ -101,7 +101,7 @@ struct TwitchConnectBlockerTests {
         #expect(TwitchConnectBlocker(hasClientID: false, otherSignInActive: false) == .notConfigured)
         #expect(TwitchConnectBlocker(hasClientID: false, otherSignInActive: true) == .notConfigured)
         #expect(TwitchConnectBlocker.notConfigured.reason
-                == "This build has no Twitch client ID. Use a build from GitHub, or add one to Config.xcconfig.")
+                == "Twitch sign-in is not set up in this build. Use a build from GitHub to connect.")
     }
 
     @Test("With a client ID, the other role's sign-in is the reason")
