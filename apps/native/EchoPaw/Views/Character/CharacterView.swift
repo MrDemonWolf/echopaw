@@ -385,7 +385,9 @@ struct CharacterView: View {
             }
             .help("Hold to show \(name) on the stage")
             .accessibilityRepresentation {
-                Toggle(Self.switchTitle(for: name), isOn: Binding(get: { isShown }, set: show))
+                // The setter wraps `show` in a closure. Passing `show` itself crashed the Swift 6.3.3 compiler in
+                // Xcode 26.6 while it converted the main actor function for Binding (CI run 49878683756, 2026-12-16).
+                Toggle(Self.switchTitle(for: name), isOn: Binding(get: { isShown }, set: { show($0) }))
             }
         }
     }
