@@ -67,7 +67,10 @@ jobs:
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "$RUNNER_TEMP/build" build-for-testing
+      # Step timeouts fail only the hung step, so the UI suite still runs and failure() still
+      # uploads the result bundles. A job timeout would cancel the job and skip both.
       - name: Run EchoPawTests
+        timeout-minutes: 10
         run: |
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
@@ -76,11 +79,13 @@ jobs:
       - name: Run EchoPawUITests
         # Run the UI suite even when unit tests fail, as long as the build worked.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        # Keep the UI test count times the 150 second allowance under this limit (11 tests: 27.5 minutes).
+        timeout-minutes: 30
         run: |
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
             -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawUITests.xcresult" \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 150 \
             -only-testing:EchoPawUITests test-without-building
       - name: Save failure diagnostics
         if: failure()
