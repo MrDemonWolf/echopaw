@@ -1,0 +1,285 @@
+//
+//  ScreenshotTourTests.swift
+//  EchoPaw
+//
+//  Created by Nathanial Henniges on 2026-12-16.
+//  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
+//
+
+import AppKit
+import XCTest
+
+/// Captures every workspace page, the onboarding welcome and the OBS mascot window in light and dark, so design
+/// reviews can see the app without running it. Shots are named tour-<appearance>-<size>-<page> with pages
+/// numbered in sidebar order, and CI uploads them as the ui-tour-screenshots artifact. The tour uses the starter
+/// wolf and a synthetic PNG, and it never signs in or calls a provider.
+@MainActor
+final class ScreenshotTourTests: XCTestCase {
+    private enum Page: String, CaseIterable {
+        case dashboard = "Dashboard"
+        case character = "Character"
+        case audio = "Audio & capture"
+        case microphone = "Microphone"
+        case twitch = "Twitch"
+        case apiKeys = "API Keys"
+        case general = "General"
+
+        var slug: String {
+            switch self {
+            case .dashboard: "01-dashboard"
+            case .character: "02-character"
+            case .audio: "03-audio-capture"
+            case .microphone: "04-microphone"
+            case .twitch: "05-twitch"
+            case .apiKeys: "06-api-keys"
+            case .general: "07-general"
+            }
+        }
+    }
+
+    private static let defaultWidth: CGFloat = 940
+    private static let defaultHeight: CGFloat = 710
+    private static let minimumWidth: CGFloat = 864
+    private static let minimumHeight: CGFloat = 544
+    private static let fixtureName = "sample-pose.png"
+    private static let imagePickers = ["Choose idle image", "Choose speaking image",
+                                       "Choose idle blink image", "Choose speaking blink image"]
+
+    func testDarkDefaultSize() {
+        tourAtDefaultSize("dark")
+    }
+
+    func testDarkMinimumSize() throws {
+        try tourAtMinimumSize("dark")
+    }
+
+    func testLightDefaultSize() {
+        tourAtDefaultSize("light")
+    }
+
+    func testLightMinimumSize() throws {
+        try tourAtMinimumSize("light")
+    }
+
+    /// The onboarding welcome, every sidebar page at the default window size, then the mascot window.
+    private func tourAtDefaultSize(_ appearance: String) {
+        let app = launch(appearance)
+        defer { app.terminate() }
+
+        let guide = app.windows["Onboarding"]
+        XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 10))
+        XCTAssertTrue(guide.buttons["Get started"].waitForExistence(timeout: 5))
+        keep(guide, as: "tour-\(appearance)-default-08-onboarding-welcome")
+        guide.buttons["Skip setup"].click()
+        let openDashboard = guide.buttons["Open Dashboard"]
+        XCTAssertTrue(openDashboard.waitForExistence(timeout: 5))
+        openDashboard.click()
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+
+        let window = app.windows["dashboard"]
+        XCTAssertTrue(window.wait(for: \.title, toEqual: Page.dashboard.rawValue, timeout: 5))
+        moveToTop(window)
+        let chrome = shrinkToMinimum(window)
+        growToDefault(window, chrome: chrome)
+        for page in Page.allCases {
+            show(page, in: window)
+            keepWorkspace(window, as: "tour-\(appearance)-default-\(page.slug)")
+        }
+
+        // Last, because opening the mascot window adds Recent activity to the Dashboard.
+        show(.dashboard, in: window)
+        window.buttons["Show mascot window"].click()
+        XCTAssertTrue(window.buttons["Hide mascot window"].waitForExistence(timeout: 5))
+        restPointer(in: window)
+        keepMascot(of: app, as: "tour-\(appearance)-default-09-obs-mascot")
+    }
+
+    /// Dashboard and Character at the minimum size, with the inspector shown, holding four picks and hidden.
+    private func tourAtMinimumSize(_ appearance: String) throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fixture = folder.appending(path: Self.fixtureName)
+        let sample = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "EchoPaw/Resources/SampleCharacter/idle.png")
+        try FileManager.default.copyItem(at: sample, to: fixture)
+
+        let app = launch(appearance, onboardingCompleted: true, choosing: fixture)
+        defer { app.terminate() }
+
+        let window = app.windows["dashboard"]
+        XCTAssertTrue(window.wait(for: \.title, toEqual: Page.dashboard.rawValue, timeout: 10))
+        moveToTop(window)
+        let chrome = shrinkToMinimum(window)
+        show(.dashboard, in: window)
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard")
+        show(.character, in: window)
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-inspector-shown")
+
+        // The debug hook picks the same PNG for every slot, so all four rows show a pending filename.
+        for title in Self.imagePickers {
+            let picker = window.buttons[title]
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            picker.click()
+            let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", Self.fixtureName),
+                                                   object: picker)
+            XCTAssertEqual(XCTWaiter.wait(for: [picked], timeout: 5), .completed, "\(title) should hold the pick")
+        }
+        let apply = window.buttons["Apply images"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        XCTAssertTrue(apply.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-images-pending")
+        window.buttons["Cancel"].click()
+        XCTAssertTrue(apply.waitForNonExistence(timeout: 5))
+
+        let idlePicker = window.buttons[Self.imagePickers[0]]
+        app.typeKey("i", modifierFlags: [.command, .control])
+        XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-inspector-hidden")
+
+        // SwiftUI saves the window frame for the next launch, so leave the inspector and size as a fresh run has them.
+        app.typeKey("i", modifierFlags: [.command, .control])
+        XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
+        growToDefault(window, chrome: chrome)
+        settle()
+    }
+
+    private func launch(_ appearance: String, onboardingCompleted: Bool = false,
+                        choosing image: URL? = nil) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        // Opening a page must not ask for microphone access, so a request stops the app instead of showing a prompt.
+        app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
+        if let image {
+            // 2026-12-15: XCUITest could not see the open panel on the hosted macOS 26 runner (run 49707422970).
+            app.launchEnvironment["ECHOPAW_TEST_CHOOSE_PNG"] = image.path
+        }
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-useSampleCharacter", "YES",
+                               "-blinkAutomatically", "NO", "-windowAppearance", appearance]
+        if onboardingCompleted {
+            app.launchArguments += ["-onboardingCompleted", "YES"]
+        }
+        app.launch()
+        return app
+    }
+
+    private func show(_ page: Page, in window: XCUIElement) {
+        let row = window.outlines.firstMatch.staticTexts[page.rawValue]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "\(page.rawValue) should be in the sidebar")
+        row.click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: page.rawValue, timeout: 5))
+        if page == .character {
+            // CI run 49713351285 (2026-12-15) read the inspector before it drew, so wait before toggling it.
+            let idlePicker = window.buttons[Self.imagePickers[0]]
+            if !idlePicker.waitForExistence(timeout: 2) { window.buttons["Character inspector"].click() }
+        }
+        XCTAssertTrue(anchor(of: page, in: window).waitForExistence(timeout: 5), "\(page.rawValue) should draw")
+    }
+
+    /// A control that shows the page has drawn.
+    private func anchor(of page: Page, in window: XCUIElement) -> XCUIElement {
+        switch page {
+        case .dashboard: window.buttons["Play sample line"]
+        case .character: window.buttons[Self.imagePickers[0]]
+        case .audio:
+            window.descendants(matching: .any).matching(NSPredicate(
+                format: "label == %@ OR title == %@ OR value == %@", "Use green screen", "Use green screen", "Use green screen"
+            )).firstMatch
+        case .microphone: window.buttons["Start listening"]
+        case .twitch: window.textFields["Public client ID"]
+        case .apiKeys: window.buttons["Add OpenAI key"]
+        case .general: window.buttons["Reset EchoPaw…"]
+        }
+    }
+
+    /// The primary screen's visible area in XCUITest coordinates, which start at its top-left corner.
+    private var visibleScreen: CGRect {
+        guard let screen = NSScreen.screens.first else { return CGRect(x: 0, y: 0, width: 1024, height: 768) }
+        let visible = screen.visibleFrame
+        return CGRect(x: visible.minX, y: screen.frame.maxY - visible.maxY, width: visible.width, height: visible.height)
+    }
+
+    /// Puts the window where a fresh launch does: centered for the default width, just under the menu bar.
+    private func moveToTop(_ window: XCUIElement) {
+        let screen = visibleScreen
+        let target = CGPoint(x: (screen.midX - Self.defaultWidth / 2).rounded(), y: screen.minY)
+        let frame = window.frame
+        guard abs(frame.minX - target.x) > 2 || abs(frame.minY - target.y) > 2 else { return }
+        // Grab the empty toolbar beside the Dashboard title, as WorkspaceTests does.
+        let titleBar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: 22))
+        titleBar.click(forDuration: 0.1, thenDragTo: titleBar.withOffset(
+            CGVector(dx: target.x - frame.minX, dy: target.y - frame.minY)
+        ))
+    }
+
+    /// Returns the title bar and toolbar height, which the minimum frame adds to the minimum content height.
+    private func shrinkToMinimum(_ window: XCUIElement) -> CGFloat {
+        dragCorner(of: window, by: CGVector(dx: -700, dy: -500))
+        XCTAssertEqual(window.frame.width, Self.minimumWidth, accuracy: 4)
+        let chrome = window.frame.height - Self.minimumHeight
+        XCTAssertTrue((0...96).contains(chrome), "The minimum frame should add only the title bar and toolbar")
+        return chrome
+    }
+
+    /// SwiftUI restores the last frame at launch, so a default-size shot cannot rely on the window opening at it.
+    /// 2026-12-15: the hosted macOS 26 runner screen is 1024 x 768 (run 49719650693), where AppKit fits the
+    /// 940 x 710 default into a 940 x 674 frame. Grow only as far as the visible screen, as a fresh launch does.
+    private func growToDefault(_ window: XCUIElement, chrome: CGFloat) {
+        let height = min(Self.defaultHeight + chrome, visibleScreen.maxY - window.frame.minY)
+        dragCorner(of: window, by: CGVector(dx: Self.defaultWidth - window.frame.width,
+                                            dy: height - window.frame.height))
+        XCTAssertEqual(window.frame.width, Self.defaultWidth, accuracy: 4)
+        XCTAssertEqual(window.frame.height, height, accuracy: 8)
+    }
+
+    private func dragCorner(of window: XCUIElement, by offset: CGVector) {
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+            .withOffset(CGVector(dx: -3, dy: -3))
+        corner.click(forDuration: 0.1, thenDragTo: corner.withOffset(offset))
+    }
+
+    /// The capture panel is borderless. If XCUITest does not list it, keep the screen so the tour still shows it.
+    private func keepMascot(of app: XCUIApplication, as name: String) {
+        let panel = app.windows.matching(NSPredicate(format: "title == %@", "EchoPaw Mascot")).firstMatch
+        let image = app.images.matching(identifier: "Mascot image").firstMatch
+        if panel.waitForExistence(timeout: 5) {
+            keep(panel, as: name)
+        } else if image.waitForExistence(timeout: 2) {
+            keep(image, as: name)
+        } else {
+            XCTContext.runActivity(named: "The mascot panel was not in the accessibility tree, so keep the screen") { _ in
+                settle()
+                add(attachment(XCUIScreen.main.screenshot(), named: name))
+            }
+        }
+    }
+
+    private func keepWorkspace(_ window: XCUIElement, as name: String) {
+        restPointer(in: window)
+        keep(window, as: name)
+    }
+
+    /// Moves the pointer to the empty sidebar below the pages, so no hover state or help tag shows in a shot.
+    private func restPointer(in window: XCUIElement) {
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 60, dy: -24)).hover()
+    }
+
+    private func keep(_ element: XCUIElement, as name: String) {
+        settle()
+        XCTAssertTrue(element.exists, "\(name) needs its window on screen")
+        guard element.exists else { return }
+        add(attachment(element.screenshot(), named: name))
+    }
+
+    private func attachment(_ screenshot: XCUIScreenshot, named name: String) -> XCTAttachment {
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        return attachment
+    }
+
+    /// Lets window animations and late layout finish, because a wait only proves that an element exists.
+    private func settle() {
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Let the screen settle")], timeout: 0.5)
+    }
+}
