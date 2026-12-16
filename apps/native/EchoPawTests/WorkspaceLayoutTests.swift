@@ -126,6 +126,60 @@ struct WorkspaceLayoutTests {
         #expect(abs(filledHeight - Self.height(of: empty, width: width, in: fixture)) < 0.5)
     }
 
+    /// Renders both pages at the detail size of the minimum window, then finds the heading, the first row of primary
+    /// text, and the stage top, the first row of the light paper stage. Both must match across the two pages.
+    @Test("The heading and the stage top sit at the same height on Dashboard and Character")
+    func headingAndStageTopMatch() throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        let session = fixture.session
+        let size = CGSize(width: Self.detailWidth, height: EP.workspaceMinHeight)
+        let dashboard = try Self.render(SessionDashboard(session: session, chooseOutput: {}, tryTalk: {},
+                                                         openCharacter: {}), size: size, in: fixture)
+        let character = try Self.render(CharacterView(session: session, inspector: .constant(false)), size: size,
+                                        in: fixture)
+
+        let margin = Int(StageLayout.margin)
+        let dashboardHeading = try #require(Self.firstRow(in: dashboard, columns: margin..<(margin + 60), where: Self.isInk))
+        let characterHeading = try #require(Self.firstRow(in: character, columns: margin..<(margin + 60), where: Self.isInk))
+        #expect(dashboardHeading == characterHeading)
+        let dashboardStage = try #require(Self.firstRow(in: dashboard, columns: 60..<61, where: Self.isPaper))
+        let characterStage = try #require(Self.firstRow(in: character, columns: 60..<61, where: Self.isPaper))
+        #expect(dashboardStage == characterStage)
+        #expect(dashboardStage > dashboardHeading)
+    }
+
+    private static func render(_ view: some View, size: CGSize, in fixture: Fixture) throws -> NSBitmapImageRep {
+        let renderer = ImageRenderer(content: view
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, .light)
+            .environment(fixture.mic)
+            .defaultAppStorage(fixture.preferences))
+        renderer.scale = 1
+        return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+    }
+
+    /// The first row, from the top, with a pixel in `columns` that matches.
+    private static func firstRow(in bitmap: NSBitmapImageRep, columns: Range<Int>,
+                                 where matches: (NSColor) -> Bool) -> Int? {
+        (0..<bitmap.pixelsHigh).first { y in
+            columns.contains { x in bitmap.colorAt(x: x, y: y).map(matches) ?? false }
+        }
+    }
+
+    /// Primary label text in light appearance: nearly opaque and nearly black. Secondary text, such as the eyebrow
+    /// line, draws at about half opacity and does not match.
+    private static func isInk(_ color: NSColor) -> Bool {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return false }
+        return rgb.alphaComponent > 0.7 && max(rgb.redComponent, rgb.greenComponent, rgb.blueComponent) < 0.3
+    }
+
+    /// The light stage: `EP.paper` and its quiet tiles, both opaque and blue-tinted.
+    private static func isPaper(_ color: NSColor) -> Bool {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return false }
+        return rgb.alphaComponent > 0.9 && rgb.blueComponent > 0.92 && rgb.blueComponent - rgb.redComponent > 0.03
+    }
+
     private static func height(of view: some View, width: CGFloat, in fixture: Fixture) -> CGFloat {
         NSHostingController(rootView: view.environment(fixture.mic).defaultAppStorage(fixture.preferences))
             .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height

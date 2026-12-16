@@ -52,16 +52,14 @@ struct CharacterView: View {
         }
     }
 
+    /// Uses the Dashboard's header, margin and spacing, so the heading and the stage top stay put between the two pages,
+    /// and left-aligns the transport as the Dashboard does (design review round 2, B10).
     private var preview: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: StageLayout.spacing) {
             header
-                .padding(.horizontal, EP.space4)
-                .padding(.vertical, EP.space3)
             // The stopped banner, then after Resume the row that lists what is still off.
             if session.isStopped || !session.stillOffAfterResume.isEmpty {
                 StopNotices(session: session)
-                    .padding(.horizontal, EP.space4)
-                    .padding(.bottom, EP.space3)
             }
             PreviewSurface(session: session, heldPose: heldPose)
                 .overlay { DropHighlight(isTargeted: stageTargeted, cornerRadius: EP.radiusPanel) }
@@ -69,31 +67,27 @@ struct CharacterView: View {
                 .dropDestination(for: URL.self) { urls, _ in
                     characterImport.dropOnStage(urls)
                 } isTargeted: { stageTargeted = $0 }
-                .padding(.horizontal, EP.space4)
                 .frame(maxHeight: .infinity)
             // The same status as on Dashboard, shown in every state, so the reason sits beside any dimmed button.
             Text(session.playbackLabel)
                 .font(.callout)
-                .foregroundStyle(blocksPlayback ? .primary : .secondary)
+                .foregroundStyle(session.playbackIsBlocked ? HierarchicalShapeStyle.primary : .secondary)
                 .accessibilityLabel("Playback")
                 .accessibilityValue(session.playbackLabel)
-                .padding(.horizontal, EP.space4)
-                .padding(.top, EP.space2)
             ViewThatFits(in: .horizontal) {
                 HStack { previewButtons }.fixedSize(horizontal: true, vertical: false)
-                VStack { previewButtons }
+                VStack(alignment: .leading) { previewButtons }
             }
             // Same size as the Dashboard transport, which shares Play sample line.
             .controlSize(.large)
-            .frame(maxWidth: .infinity)
-            .padding(EP.space3)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .layoutPriority(1)
             // The Playback line above names the state, so this adds only the fix. The banner holds Resume preview.
             PlaybackReason(session: session, namesState: false, chooseOutput: chooseOutput)
-                .frame(maxWidth: .infinity)
-                .padding([.horizontal, .bottom], EP.space3)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(StageLayout.margin)
     }
 
     private var heldPose: HeldPose? {
@@ -101,45 +95,33 @@ struct CharacterView: View {
         return HeldPose(image: image, name: heldSlot.label)
     }
 
-    /// Stopped, Muted and a missing output keep the sample line from playing, so they read in the primary color.
-    private var blocksPlayback: Bool {
-        session.isStopped || session.isMuted || !session.audio.isSelectedOutputAvailable
-    }
-
-    /// Keeps import and load errors beside Change character, so they stay visible with the inspector hidden.
+    /// Keeps import and load errors beside Change character, so they stay visible with the inspector hidden. The
+    /// eyebrow says which character is live, where the Dashboard names its mode, so the name sits where the
+    /// Dashboard's does.
     private var header: some View {
-        VStack(alignment: .leading, spacing: EP.space2) {
-            HStack(spacing: EP.space3) {
-                VStack(alignment: .leading, spacing: EP.space1) {
-                    // Says which character is live. Dashboard puts its mode line in the same place, so both titles
-                    // sit at the same height.
-                    if session.character != nil {
-                        Label(session.usesStarterWolf ? "Starter wolf" : "Imported character",
-                              systemImage: session.usesStarterWolf ? "pawprint" : "photo.artframe")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(session.character?.name ?? "Choose a character")
-                        .font(BrandType.heading)
-                        .accessibilityAddTraits(.isHeader)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
-                Menu("Change character") {
-                    ChangeCharacterMenuItems(session: session)
-                    Divider()
-                    RemoveImportedCharacterButton(session: session)
-                }
-                .fixedSize()
+        StageHeader(title: session.character?.name ?? "Choose a character") {
+            if session.character != nil {
+                Label(session.usesStarterWolf ? "Starter wolf" : "Imported character",
+                      systemImage: session.usesStarterWolf ? "pawprint" : "photo.artframe")
             }
-            if let error = session.characterError {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .wrapsInFull()
-                    .accessibilityIdentifier("character.error")
+        } trailing: {
+            Menu("Change character") {
+                ChangeCharacterMenuItems(session: session)
+                Divider()
+                RemoveImportedCharacterButton(session: session)
             }
-            if session.character?.idleHasOpaqueBorder == true {
-                OpaqueArtNotice()
+            .fixedSize()
+        } detail: {
+            // The detail slot stacks its views, so the error and the art notice share one column.
+            VStack(alignment: .leading, spacing: EP.space2) {
+                if let error = session.characterError {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .wrapsInFull()
+                        .accessibilityIdentifier("character.error")
+                }
+                if session.character?.idleHasOpaqueBorder == true {
+                    OpaqueArtNotice()
+                }
             }
         }
         .onChange(of: session.characterError) { _, error in
