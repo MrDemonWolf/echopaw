@@ -13,6 +13,8 @@ final class MascotWindow: NSObject, NSWindowDelegate {
     static let title = "EchoPaw Mascot"
     private static let canvasSize = NSSize(width: 512, height: 512)
     private static let keyColor = NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)
+    /// AppKit saves the panel's place under this name once the streamer moves it, so it reopens there.
+    private static let frameName = "EchoPaw Mascot"
 
     private let imageView = CaptureImageView()
     private var panel: CapturePanel?
@@ -69,9 +71,42 @@ final class MascotWindow: NSObject, NSWindowDelegate {
         imageView.imageScaling = .scaleProportionallyUpOrDown
         imageView.setAccessibilityLabel("Mascot image")
         panel.contentView = imageView
-        panel.center()
+        // The panel is not resizable, so a saved frame restores only its place and the canvas keeps its size.
+        if !panel.setFrameUsingName(Self.frameName) {
+            placeBesideWorkspace(panel)
+        }
+        panel.setFrameAutosaveName(Self.frameName)
         assert(panel.contentLayoutRect.size == Self.canvasSize)
         return panel
+    }
+
+    /// Opens the panel beside the workspace, so its wolf does not sit on the Dashboard preview. When neither side
+    /// has room, it overlaps the side with more room as little as the screen allows. Its bottom lines up with the
+    /// workspace's, whose content is always taller than the panel, so the toolbar with Emergency stop stays clear.
+    /// Both are normal windows, so a click on the workspace still brings it forward. Without a visible workspace,
+    /// the panel opens beside the key window, or centered. It gets no chrome, because OBS captures all of it.
+    private func placeBesideWorkspace(_ panel: NSPanel) {
+        let workspace = NSApp.windows.first { $0.identifier?.rawValue == DashboardView.windowID && $0.isVisible }
+            ?? NSApp.keyWindow
+        guard let workspace, let visible = workspace.screen?.visibleFrame else {
+            panel.center()
+            return
+        }
+        let size = panel.frame.size
+        let area = workspace.frame
+        let roomAfter = visible.maxX - area.maxX
+        let roomBefore = area.minX - visible.minX
+        let x = if roomAfter >= size.width + EP.space4 {
+            area.maxX + EP.space4
+        } else if roomBefore >= size.width + EP.space4 {
+            area.minX - EP.space4 - size.width
+        } else if roomAfter >= roomBefore {
+            max(visible.minX, visible.maxX - size.width)
+        } else {
+            visible.minX
+        }
+        let y = min(max(area.minY, visible.minY), visible.maxY - size.height)
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
 }
 
