@@ -2,17 +2,11 @@
 title: Connect the Twitch broadcaster
 ---
 
-## Set the public client ID once
-
-This source build needs a Twitch application registered as a **Public** client. Both the broadcaster and bot use its client ID. Use an EchoPaw registration you control.
-
-1. Sign in to the [Twitch developer console](https://dev.twitch.tv/console/apps) with two-factor authentication enabled. Register an application or manage an existing public client.
-2. If the registration form requests a redirect URL, Twitch’s example uses `http://localhost:3000`. Device sign-in completes on Twitch’s activation page and does not start a local web server.
-3. Copy the **Client ID**. Under **Connections** in the EchoPaw sidebar, select **Twitch**. In the **Twitch application** box, paste the ID into **Client ID** and choose **Save client ID**. **Open Twitch developer console** below the box opens the same console. EchoPaw needs no client secret. [App registration](https://dev.twitch.tv/docs/authentication/register-app/) · [Device Code Grant](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow)
+EchoPaw signs in through Twitch’s activation page. Its public client ID is built into the app, so there is nothing to register or paste, and EchoPaw needs no client secret. Built from source? Add a client ID as described in [Twitch client ID](/develop/installation/#twitch-client-id). [Device Code Grant](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow)
 
 ## Sign in as the channel owner
 
-1. Choose **Connect broadcaster**. The status changes to **Waiting for approval**. If the button is unavailable, the line under **Not connected** says why, such as saving a client ID first.
+1. Under **Connections** in the sidebar, select **Twitch** and choose **Connect broadcaster**. The status changes to **Waiting for approval**. If the button is unavailable, the line under **Not connected** says why.
 2. Choose **Open Twitch to approve**. The link already includes your short-lived sign-in code. Check the account in your browser and approve.
 3. Return to the **Twitch** page in EchoPaw and look for **Connected as** with your channel login. **Cancel sign-in** ends a pending attempt. If the code expires, start again.
 

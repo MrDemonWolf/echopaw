@@ -26,6 +26,13 @@ Status reviewed December 16, 2026. The project brief and its three project pages
   - B5: in light appearance the preview stage uses the off-white `EP.paper` base, with 16-point tiles at about 1.08:1.
   - B6: Reduce Motion pauses automatic blinks in the in-app preview only. The OBS mascot window follows only the Auto-blink switch.
 - Character-neutral copy, directed by the owner on December 16, 2026. The streamer can bring any character, so app and docs copy says your character and never assumes a wolf. Only the built-in starter is a wolf: starter wolf names it, and Blue wolf is its sample name. Mascot window names only the OBS capture window. The starter personality is written for any character. This renames the B4 default button to I saw and heard my character.
+- Twitch sign-in, approved by the owner on December 16, 2026. EchoPaw uses WolfWave's model:
+  - One EchoPaw Twitch application, registered as a Public client.
+  - Its client ID is built into the app from an ignored Config.xcconfig. CI writes that file from the TWITCH_CLIENT_ID secret.
+  - Device Code Grant with no client secret and no EchoPaw auth server.
+  - Streamers never enter a client ID. A build without one keeps Connect off and says why.
+  - Tokens from another client ID are removed and the role shows Not connected.
+  - [Twitch architecture](../architecture/twitch.md)
 
 ## Proposed for the first build
 

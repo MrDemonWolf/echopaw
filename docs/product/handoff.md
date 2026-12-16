@@ -19,7 +19,7 @@ An Apple Silicon streamer can privately preview a two-PNG mascot, record it in O
 
 ## Implemented offline workspace
 
-The working checkout includes Dashboard, Character, Settings, the starter wolf pack and the capture panel. Settings accepts Keychain-backed provider keys and separate Twitch device sign-ins. The public client ID is supplied at setup. Connecting accounts leaves live events, chat sends and paid provider calls off. With permission, microphone activity can move the mascot’s mouth, and Talk can show a short on-device transcript. Wake phrase controls are planned. The release gates for PackGuard, provider policy and live scheduling still apply. See the [Twitch acceptance gates](../architecture/twitch.md) and [OBS setup](../../apps/docs/src/content/docs/stream/obs.md).
+The working checkout includes Dashboard, Character, Settings, the starter wolf pack and the capture panel. Settings accepts Keychain-backed provider keys and separate Twitch device sign-ins. The public client ID is built into the app. Connecting accounts leaves live events, chat sends and paid provider calls off. With permission, microphone activity can move the mascot’s mouth, and Talk can show a short on-device transcript. Wake phrase controls are planned. The release gates for PackGuard, provider policy and live scheduling still apply. See the [Twitch acceptance gates](../architecture/twitch.md) and [OBS setup](../../apps/docs/src/content/docs/stream/obs.md).
 
 ## First development slice
 

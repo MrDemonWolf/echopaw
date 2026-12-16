@@ -7,6 +7,7 @@ Deviations from the text below:
 - C1: a shown code reaches VoiceOver as spaced characters, such as "T E S T C O D E", instead of a spell-out speech attribute, because a plain string reads the same in VoiceOver and XCUITest.
 - A1: the General reset box has the header "Saved data", which the review did not name.
 - A2: the Twitch application box is a plain section. The `DisclosureGroup` is gone.
+- A2, superseded December 16, 2026: the Twitch application box, Client ID row, Save client ID and the console link are gone because the client ID is now built in ([decisions](../product/decisions.md)). The Connect reason line stays.
 - A3: Control-Command-S and Control-Command-I belong to the new View menu items. The toolbar buttons keep them in their help text.
 - A4 with B5: one 0.04 tile opacity serves both appearances, about 1.08:1 on paper in light and 1.10:1 in dark, so dark sits near the B5 light target rather than at 1.13:1.
 - B1: the 176-point sidebar draws about 148 points on the hosted macOS 26 runner. The cause is not confirmed and the token is unchanged ([design system](../product/design-system.md)).

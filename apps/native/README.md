@@ -8,7 +8,7 @@ EchoPaw is a Swift 6 and SwiftUI offline character preview. It requires a Mac wi
 ./scripts/run-native.sh
 ```
 
-Quit a running older build first. This script builds the shared Xcode scheme and opens the local app. The default signature is ad hoc. If you use a stable development identity for microphone and Keychain testing, place your Xcode signing overrides in the ignored `apps/native/Config/LocalSigning.xcconfig` file.
+Quit a running older build first. This script builds the shared Xcode scheme and opens the local app. The default signature is ad hoc. If you use a stable development identity for microphone and Keychain testing, place your Xcode signing overrides in the ignored `apps/native/Config/LocalSigning.xcconfig` file. Twitch sign-in is optional in a source build: copy `apps/native/Config/Config.xcconfig.example` to the ignored `Config.xcconfig` and add your public Twitch application's Client ID ([steps](../docs/src/content/docs/develop/installation.md#twitch-client-id)). Without it, Twitch Connect stays off.
 
 ## Try the preview
 

@@ -10,6 +10,7 @@ title: Troubleshooting
 | A headset disconnects | Confirm the replacement output and play [the sample line](/stream/audio/) again. |
 | The mic never reacts | Confirm the selected input, macOS permission and activity meter. Retry with a physical mic. |
 | Keyword recognition is unreliable | Use headphones, choose a distinct phrase and try [push-to-talk](/stream/keyword/). |
+| Connect is unavailable: the build has no Twitch client ID | Use a test build from GitHub, or add your own as described in [Twitch client ID](/develop/installation/#twitch-client-id) and rebuild. |
 | Twitch connects but your character ignores chat | The pilot verifies account identity. Live chat reactions are planned. |
 | The sample is silent but your character is visible | Check the output device and volume. If the session is stopped, choose **Resume preview**. If muted, choose **Unmute speech**, then **Play sample line**. |
 | An API test fails | Verify provider status, valid scoped keys, model or voice access and billing. The app shows whether the key was saved. |
