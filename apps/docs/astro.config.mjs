@@ -20,9 +20,9 @@ export default defineConfig({
       sidebar: [
         { label: "Start here", items: ["start/five-minute-setup", "start/install", "start/advanced-setup", "start/interface-preview"] },
         { label: "Connect services", items: ["connect/twitch-broadcaster", "connect/twitch-bot", "connect/openai", "connect/gemini", "connect/elevenlabs"] },
-        { label: "Character", items: ["character/import", "character/personality", "character/images", "character/expressions", "character/props-outfits"] },
+        { label: "Character", items: ["character/create", "character/import", "character/images", "character/prompts", "character/soul", "character/expressions", "character/props-outfits", "character/personality"] },
         { label: "Stream setup", items: ["stream/microphone", "stream/keyword", "stream/audio", "stream/obs", "stream/stream-deck"] },
-        { label: "Reference", items: ["reference/packguard", "reference/cost", "reference/troubleshooting", "reference/faq", "reference/privacy", "reference/design-system"] },
+        { label: "Reference", items: ["reference/packguard", "reference/pack-limits", "reference/cost", "reference/troubleshooting", "reference/faq", "reference/privacy", "reference/design-system"] },
         { label: "Developers", items: ["develop/installation", "develop/contributing", "develop/releases"] },
       ],
     }),

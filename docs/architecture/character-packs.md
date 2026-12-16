@@ -6,7 +6,11 @@ Specification proposal, 2026-11-18. An artist can start with a folder containing
 
 Folder import recognizes the base files `idle.png` and `talking.png` and optional `blinking.png` and `talking-blinking.png`. Add a version `1` manifest for named outfits, independent accessories and normalized anchors. Each outfit needs its own idle and talking pair and can supply `blinking`, `talkingBlinking` and anchor overrides. An outfit without closed-eye art keeps its matching open-eye pose during a blink. See the [manifest example](../../apps/docs/src/content/docs/character/props-outfits.md).
 
-The pilot supports up to eight outfits, eight accessories and 16 anchors per layout. Declared image paths are plain PNG filenames at the pack root or directly inside `art/`. The 64 KiB manifest and PNG references stay within an 80 MiB source budget. Static PNGs are limited to 16 MiB each, 2048 pixels per side and 16 Mi decoded pixels across the pack. An invalid reference leaves the previously saved pack in place. Selected poses are composited on appearance changes and reused by the editor and the same OBS panel. The pack and up to four composited poses are held in memory. Expressions, manifest-based base blink timing and export remain proposals below.
+The pilot supports up to eight outfits, eight accessories and 16 anchors per layout. Declared image paths are plain PNG filenames at the pack root or directly inside `art/`. The 64 KiB manifest and PNG references stay within an 80 MiB source budget. Static PNGs are limited to 16 MiB each, 2048 pixels per side and 16 Mi decoded pixels across the pack. An invalid reference leaves the previously saved pack in place. Selected poses are composited on appearance changes and reused by the editor and the same OBS panel. The pack and up to four composited poses are held in memory. Expressions, manifest-based base blink timing and export remain proposals below. Every implemented limit, with what fits at common sizes, is on the [pack limits page](../../apps/docs/src/content/docs/reference/pack-limits.md), and the docs check compares it with the Swift source.
+
+`soul.md` is not a pack file. It is the planned import and export text for the Brain profile ([The Brain](brain.md#what-the-streamer-controls)), kept beside the pack folder. The importer ignores it today, and export excludes Brain profiles. The [character guide](../../apps/docs/src/content/docs/character/create.mdx) and the [EchoPaw character skill](../../apps/docs/src/skills/echopaw-character/SKILL.md) help streamers make a pack with AI tools.
+
+The tree and JSON below are proposals. The importer reads `blinking.png` and `talking-blinking.png` at the root today, not `art/blink.png`, and has no `muted.png` or expression art.
 
 ```text
 Example Character/
@@ -24,7 +28,7 @@ Example Character/
 
 ## Format v1
 
-The importer infers the canvas and title from the two files and folder name when the manifest is absent. The exporter writes a manifest to make shared packs self-describing. The required images remain at the folder root to keep manual inspection and editing simple.
+The importer reads only `version`, `name`, `anchors`, `outfits` and `props` today. It ignores `canvas`, `blink`, `muted`, `expressions` and `attribution`, which remain proposals. The importer infers the canvas and title from the two files and folder name when the manifest is absent. The exporter writes a manifest to make shared packs self-describing. The required images remain at the folder root to keep manual inspection and editing simple.
 
 ```json
 {

@@ -1,0 +1,126 @@
+---
+title: Make your own character
+description: Make an original EchoPaw mascot with your own art or an AI chat. Two transparent PNGs are enough to start.
+---
+
+import { FileTree } from "@astrojs/starlight/components";
+import PromptActions from "../../../components/PromptActions.astro";
+import { kit } from "../../../character-kit/skill";
+
+A character is one folder with two pictures. Everything else is optional. Draw it yourself or use an AI image tool, as long as the character is yours.
+
+:::note[What works today]
+As of December 15, 2026, EchoPaw imports a character folder, swaps the idle and talking poses, blinks and shows outfits and props. Reading soul.md, live dialogue and synthesized speech are planned.
+:::
+
+## 1. Start with two pictures
+
+Make a folder named after your character, such as `Pixel`. EchoPaw shows the folder name as the character's name. Put two transparent PNGs of the same size inside it.
+
+| File | What it shows |
+| --- | --- |
+| `idle.png` | The character at rest, mouth closed |
+| `talking.png` | The same picture with the mouth open |
+
+## 2. Let an AI chat help
+
+The **EchoPaw character skill** is a short set of instructions for ChatGPT, Claude, Gemini or Grok. It asks a few questions, then writes your image prompts, the folder layout and a checklist that matches EchoPaw's limits. Last, it writes an optional soul.md for later. EchoPaw does not read soul.md yet.
+
+<PromptActions
+  id="skill"
+  title="EchoPaw character skill"
+  text={kit.plainText}
+  display="details"
+  copyLabel="Copy skill text"
+  downloads={[
+    { href: "/skills/echopaw-character.zip", label: "Download skill (ZIP)", filename: "echopaw-character.zip" },
+    { href: "/skills/echopaw-character/SKILL.md", label: "Download SKILL.md", filename: "SKILL.md" },
+  ]}
+/>
+
+**Use it once.** This works everywhere: choose **Copy skill text**, open a new chat, paste it as your first message and answer the questions. If the chat drifts, say "Follow the EchoPaw character skill rules."
+
+**Install it to reuse it.** Optional. Checked December 15, 2026. Menus change often, so follow the help link if a step looks different, and paste the text instead if an upload fails.
+
+<details>
+<summary>Claude</summary>
+
+1. Turn on code execution in Claude's settings. Custom skills need it.
+2. Choose **Download skill (ZIP)**, then add it under **Customize > Skills**.
+3. Start a new chat and say "Make my EchoPaw character." Claude does not make pictures, so take the image prompts to an image tool.
+
+[How to create custom skills](https://support.claude.com/en/articles/12512198-how-to-create-custom-skills)
+
+</details>
+
+<details>
+<summary>ChatGPT</summary>
+
+1. Create a project, open **Project settings** and paste the skill text into **Instructions**.
+2. Start a chat in that project and say "Let's make my character."
+
+Business, Enterprise and Edu workspaces can also upload skills under **Plugins > Skills** when an admin allows it. Personal accounts can no longer create GPTs. [Projects in ChatGPT](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [Skills in ChatGPT](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
+
+</details>
+
+<details>
+<summary>Gemini</summary>
+
+1. On gemini.google.com or the Gemini Mac app, open **Customize > Skills > Create > Upload** and choose **SKILL.md**. Skills need a personal Google account and an age of 18 or over.
+2. In a chat, type `/` and pick **echopaw-character**.
+
+Gems became read-only on November 17, 2026 and leave personal accounts on December 17, 2026, so use a skill instead. [Create and manage skills](https://support.google.com/gemini?p=pn_skills) · [Gems to skills](https://support.google.com/gemini/answer/18560919)
+
+</details>
+
+<details>
+<summary>Grok</summary>
+
+1. Grok can make a skill from an uploaded file or from a conversation. Upload **SKILL.md**, or paste the skill text and ask Grok to save it as a skill.
+2. Start a new chat and ask for your EchoPaw character.
+
+Grok does not document which skill files it accepts yet. [Grok Skills](https://grok.com/news/grok-skills)
+
+</details>
+
+The skill only helps with original characters. It never puts content ratings, innuendo or swearing settings, secrets or links into a file. [PackGuard](/reference/packguard/) settings in EchoPaw decide what is allowed, and no file can change them.
+
+## 3. Make the images
+
+1. Make the reference image first with the [reference prompt](/character/prompts/#reference-image). It becomes `idle.png`.
+2. Make `talking.png` as an edit of `idle.png`.
+3. Optional: add blink frames and outfits.
+4. Check that every pose is the same size and truly transparent.
+
+## 4. Put the folder together
+
+<FileTree>
+- Pixel-kit/
+  - soul.md optional, for later. EchoPaw does not read it yet.
+  - Pixel/ the folder you import
+    - idle.png
+    - talking.png
+    - blinking.png optional
+    - talking-blinking.png optional
+    - manifest.json only with outfits
+    - art/
+      - raincoat-idle.png
+      - raincoat-talking.png
+</FileTree>
+
+Import only the inner folder. A soul.md left inside it is ignored today.
+
+## 5. Import and check
+
+1. In EchoPaw, choose **Character → Change character → Import folder…** and pick the inner folder.
+2. Choose **Play sample line**. The character should talk without jumping.
+3. Choose **Preview blink** if you made blink frames.
+
+If a file fails, EchoPaw names it and keeps your previous character. Check the [pack limits](/reference/pack-limits/).
+
+## 6. Make sure it is yours
+
+- Make an original character, or use art you own or have permission to use.
+- Read each AI tool's terms, especially if your stream earns money.
+- In the United States, a prompt alone may not make an image protectable by copyright. Your own sketches, edits and choices help. [US Copyright Office report, January 29, 2025](https://www.copyright.gov/ai/Copyright-and-Artificial-Intelligence-Part-2-Copyrightability-Report.pdf)
+- The skill and prompts share the EchoPaw repository's GPL-3.0 license for now. A simpler license for them is still being decided.

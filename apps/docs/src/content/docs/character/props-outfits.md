@@ -8,6 +8,8 @@ An **outfit** swaps the character’s pose images. An **accessory** is a separat
 2. Export the accessory PNG on a transparent background. Trim it to the accessory, with the placement point at its center. Put the alternate images in `art/` and add `manifest.json` at the root.
 3. In **Character**, choose **Change character → Import folder…**. In the inspector under **Appearance**, pick an outfit and turn on the accessory. Switch outfits and use **Play sample line** and **Preview blink** to check alignment. **Mirror horizontally** flips the entire look.
 
+Outfit, prop and anchor IDs use lowercase letters, digits, dashes and underscores. Every outfit frame and prop counts against the pack's pixel budget. At 1024 × 1024, two full outfits still leave room for props. See [what fits](/reference/pack-limits/#what-fits). To make outfit art with an AI tool, use the [outfit prompt](/character/prompts/#outfit-optional).
+
 ## Example manifest
 
 ```json

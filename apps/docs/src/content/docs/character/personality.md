@@ -22,3 +22,5 @@ personality and a made-up scene. The model chooses a wave or a smile.
 EchoPaw displays the corresponding built-in line. Switching artwork
 keeps the default personality. Live conversation and viewer memory are
 planned.
+
+Want your own personality? See [Write a soul.md](/character/soul/) (planned).

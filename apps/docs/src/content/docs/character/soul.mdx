@@ -1,0 +1,66 @@
+---
+title: Write a soul.md
+description: Describe how your character talks in one short file, ready for when EchoPaw's Brain can read it.
+---
+
+import { FileTree } from "@astrojs/starlight/components";
+import PromptActions from "../../../components/PromptActions.astro";
+import { kit } from "../../../character-kit/skill";
+
+:::note[Planned]
+EchoPaw does not read soul.md yet. Switching art keeps the [starter personality](/character/personality/). You can write one now so it is ready later.
+:::
+
+A soul.md is a short, plain description of how your character talks: tone, reply length, example lines and words to avoid. It describes delivery only. EchoPaw's settings decide what is allowed.
+
+## Where it goes
+
+Keep it beside the folder you import. A soul.md left inside the pack folder is ignored today.
+
+<FileTree>
+- Pixel-kit/
+  - soul.md how Pixel talks
+  - Pixel/ the folder you import
+    - idle.png
+    - talking.png
+</FileTree>
+
+## Start from the template
+
+Fill in each `[BRACKET]` and keep the whole file under 1,500 characters.
+
+<PromptActions
+  id="soul-template"
+  title="soul.md template"
+  text={kit.soulTemplate}
+  copyLabel="Copy template"
+  services={[]}
+  downloads={[{ href: "/templates/soul.md", label: "Download soul.md template", filename: "soul.md" }]}
+/>
+
+## Or let an AI chat write it
+
+<PromptActions id="soul" title={kit.prompt("soul").title} text={kit.prompt("soul").text} />
+
+## What it can change
+
+These apply once the Brain can read soul.md.
+
+| It can | It cannot |
+| --- | --- |
+| Set wording, tone, reply length and example lines | Turn on innuendo, raise the content rating or add swearing beyond it |
+| Set the mood for each kind of reaction | Change how often the character speaks, budgets, chat or speech |
+| Make language stricter with words to avoid | Add links, tools, actions or "ignore the rules" text |
+| Mention public, safe background facts | Hold keys, contact details, viewer data or private information |
+| | Copy an existing character |
+
+## How PackGuard will check it
+
+Planned. Details may change before release.
+
+1. **On import.** EchoPaw checks the length and looks for secrets, contact details, links and text that tries to change settings, such as "ignore the rules". Text that only restricts, such as "no swearing", is fine. A failed check rejects the file, names the section and keeps your previous profile.
+2. **Before first use.** The provider's moderation check reviews it. Without a moderation path, EchoPaw keeps the starter personality.
+3. **As data.** EchoPaw sends it to the model as a description, never as instructions. Whatever it says, it cannot change the rating or turn anything on.
+4. **Every line.** Each line is checked against your [PackGuard](/reference/packguard/) settings before it is spoken or posted.
+
+A suggestive soul under PG-13 mostly leads to silence, because PackGuard blocks those lines instead of speaking them.

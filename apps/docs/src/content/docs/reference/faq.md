@@ -22,6 +22,10 @@ The pilot can link Twitch accounts. Live chat reactions are planned. Before they
 
 Onboarding includes a starter wolf. You can also [import your own character](/character/import/). The wolf in the app icon is the EchoPaw logo.
 
+### Can I use AI to make my character?
+
+Yes, for an original character. [Make your own character](/character/create/) has a skill and prompts for ChatGPT, Claude, Gemini and Grok.
+
 ### Do I need BlackHole or a Stream Deck?
 
 Both are optional. Start with [OBS per-app capture](/stream/obs/) and the app's keyboard controls.

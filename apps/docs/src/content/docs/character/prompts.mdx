@@ -1,0 +1,84 @@
+---
+title: Copy-paste prompts
+description: Prompts for an AI chat or image tool that make an original EchoPaw character one pose at a time.
+---
+
+import PromptActions from "../../../components/PromptActions.astro";
+import { IMAGE_SERVICES } from "../../../character-kit/kit";
+import { kit } from "../../../character-kit/skill";
+
+export const imageNote = "Claude does not make pictures, so it is not listed here. No tool is tested for real transparency yet, so check every file.";
+
+Use these prompts to work one step at a time. The [EchoPaw character skill](/character/create/#2-let-an-ai-chat-help) fills them in for you.
+
+## How to use them
+
+1. Replace every `[BRACKET]` with your own words.
+2. Attach the image the prompt names. Editing that image keeps the character the same.
+3. Change one thing at a time and save each file with the name shown.
+
+Every image prompt ends with the same image rules: a square 1024 × 1024 canvas, a real transparent background and the same framing in every pose. The OBS mascot window is 512 points square, so 1024 pixels stays sharp on a Retina display.
+
+## Brainstorm the character
+
+Get three original ideas to choose from. Attach nothing.
+
+<PromptActions id="brainstorm" title={kit.prompt("brainstorm").title} text={kit.prompt("brainstorm").text} />
+
+## Reference image
+
+Draw the character for the first time. Attach nothing, or your own sketch. Save as `idle.png`.
+
+<PromptActions id="reference" title={kit.prompt("reference").title} text={kit.prompt("reference").text} services={IMAGE_SERVICES} note={imageNote} />
+
+## Talking
+
+Attach `idle.png`. Save as `talking.png`.
+
+<PromptActions id="talking" title={kit.prompt("talking").title} text={kit.prompt("talking").text} services={IMAGE_SERVICES} note={imageNote} />
+
+## Blink (optional)
+
+Attach `idle.png`. Save as `blinking.png`.
+
+<PromptActions id="blink" title={kit.prompt("blink").title} text={kit.prompt("blink").text} services={IMAGE_SERVICES} note={imageNote} />
+
+## Talking blink (optional)
+
+Attach `talking.png`, plus `blinking.png` if your tool takes two images. Save as `talking-blinking.png`.
+
+<PromptActions id="talking-blink" title={kit.prompt("talking-blink").title} text={kit.prompt("talking-blink").text} services={IMAGE_SERVICES} note={imageNote} />
+
+Blink frames are optional. One bad file stops the whole import, so leave out blink frames that do not line up.
+
+## Outfit (optional)
+
+Attach `idle.png`. Save as `art/[OUTFIT ID]-idle.png`.
+
+<PromptActions id="outfit" title={kit.prompt("outfit").title} text={kit.prompt("outfit").text} services={IMAGE_SERVICES} note={imageNote} />
+
+Then run the talking and blink prompts on that outfit's own images, never on the base ones, and save them in `art/` with the same ID in front. Add the outfit to [manifest.json](/character/props-outfits/#example-manifest).
+
+## Write a soul.md
+
+The soul.md prompt lives on [Write a soul.md](/character/soul/). EchoPaw does not read soul.md yet.
+
+## Check every file
+
+- **Same size.** Every pose must be exactly the size of `idle.png`, or the import stops. In Preview, choose **Tools > Adjust Size** to check or set the size. If a picture is not square, make it again instead of stretching it.
+- **Real transparency.** A checkerboard drawn into the picture is not transparency. If the tool used a flat background color, remove it before you import, for example with the **Remove Background** button in Preview. EchoPaw does not warn about a solid background yet.
+- **Clean edges.** Look at the character over a dark and a bright OBS scene.
+- **Small shifts.** If a pose moved slightly, duplicate `idle.png` in an editor with layers, paste only the changed mouth or eyes onto it in the same place, and save it under the new pose's name.
+
+[Resize an image in Preview](https://support.apple.com/guide/preview/prvw2015/mac) · [Remove a background in Preview](https://support.apple.com/guide/preview/prvw15636/mac)
+
+## Tool notes
+
+Checked December 15, 2026. Image tools change often.
+
+| Tool | Notes |
+| --- | --- |
+| ChatGPT | Makes and edits images. Transparent results vary, so check each file. |
+| Gemini | Makes and edits images. Transparency untested. |
+| Grok | Makes images. Transparency untested. |
+| Claude | Does not make pictures. Use it for the brainstorm and soul.md prompts. |

@@ -1,0 +1,255 @@
+---
+// One row of actions for a prompt or the character skill. Without JavaScript the text
+// stays visible, the service links open the site and the downloads still work.
+// No service supports an official web prefill, so the links copy, then open. Only the
+// Claude desktop app documents a prefill link, and it appears as a small extra link.
+import {
+  ALL_SERVICES,
+  CLAUDE_APP_URL_LIMIT,
+  PROMPT_CHAR_LIMIT,
+  SERVICES,
+  claudeAppUrl,
+  type ServiceId,
+} from "../character-kit/kit";
+
+interface Download {
+  href: string;
+  label: string;
+  filename: string;
+}
+
+interface Props {
+  id: string;
+  title: string;
+  text: string;
+  display?: "pre" | "details";
+  copyLabel?: string;
+  services?: ServiceId[];
+  downloads?: Download[];
+  note?: string;
+  claudeApp?: boolean;
+}
+
+const {
+  id,
+  title,
+  text,
+  display = "pre",
+  copyLabel = "Copy prompt",
+  services = ALL_SERVICES,
+  downloads = [],
+  note,
+} = Astro.props;
+
+const appLink = claudeAppUrl(text);
+const claudeApp = Astro.props.claudeApp
+  ?? (services.includes("claude") && text.length <= PROMPT_CHAR_LIMIT && appLink.length <= CLAUDE_APP_URL_LIMIT);
+if (claudeApp && appLink.length > CLAUDE_APP_URL_LIMIT) {
+  throw new Error(`${title} is too long for a Claude app link.`);
+}
+const textId = `pa-${id}-text`;
+---
+
+<div class="pa not-content" data-prompt-actions={id}>
+  {display === "details" ? (
+    <details class="pa-details">
+      <summary>Show the full {title}</summary>
+      <pre class="pa-text" id={textId}>{text}</pre>
+    </details>
+  ) : (
+    <pre class="pa-text" id={textId}>{text}</pre>
+  )}
+  <div class="pa-row" role="group" aria-label={title}>
+    <button type="button" class="pa-button pa-copy" data-copy hidden>
+      {copyLabel}<span class="pa-sr">, {title}</span>
+    </button>
+    {services.map((service) => (
+      <a
+        class="pa-button pa-link"
+        href={SERVICES[service].href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-service={service}
+        data-service-name={SERVICES[service].name}
+      >
+        <span data-label="plain">Open {SERVICES[service].name}</span>
+        <span data-label="copy" hidden>Copy and open {SERVICES[service].name}</span>
+        <span class="pa-sr">, {title}, opens in a new tab</span>
+      </a>
+    ))}
+    {downloads.map((download) => (
+      <a class="pa-button pa-link" href={download.href} download={download.filename}>{download.label}</a>
+    ))}
+  </div>
+  <noscript>
+    <p class="pa-hint">Select the text above and copy it first, then open a chat and paste it.</p>
+  </noscript>
+  <p class="pa-status" role="status" data-status></p>
+  {claudeApp && (
+    <p class="pa-extra">
+      <a href={appLink}>Have the Claude desktop app? Open it with this prompt filled in<span class="pa-sr">, {title}</span></a>
+    </p>
+  )}
+  {note && <p class="pa-extra">{note}</p>}
+</div>
+
+<script>
+  function setUp(root: HTMLElement) {
+    const source = root.querySelector<HTMLElement>(".pa-text");
+    const status = root.querySelector<HTMLElement>("[data-status]");
+    if (!source || !status) return;
+
+    // The message stays until the next copy, so it is still there after a new tab opens.
+    const announce = (message: string) => {
+      status.textContent = "";
+      window.setTimeout(() => {
+        status.textContent = message;
+      }, 50);
+    };
+    const selectText = () => {
+      const details = source.closest("details");
+      if (details) details.open = true;
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      announce("Copy failed. The text is selected; press Command-C to copy it.");
+    };
+    // Called synchronously from the click, so the browser treats it as a user action.
+    const copy = (done: string) => {
+      if (!navigator.clipboard?.writeText) {
+        selectText();
+        return;
+      }
+      navigator.clipboard.writeText(source.textContent ?? "").then(() => announce(done), selectText);
+    };
+
+    const button = root.querySelector<HTMLButtonElement>("[data-copy]");
+    if (button) {
+      button.hidden = false;
+      button.addEventListener("click", () => copy("Copied."));
+    }
+    for (const link of root.querySelectorAll<HTMLAnchorElement>("[data-service]")) {
+      link.querySelector('[data-label="plain"]')?.setAttribute("hidden", "");
+      link.querySelector('[data-label="copy"]')?.removeAttribute("hidden");
+      link.addEventListener("click", () => copy(`Copied. Paste it into ${link.dataset.serviceName}.`));
+    }
+    root.classList.add("pa-ready");
+  }
+
+  document.querySelectorAll<HTMLElement>("[data-prompt-actions]").forEach(setUp);
+</script>
+
+<style>
+  .pa {
+    display: grid;
+    gap: var(--ep-space-2);
+    margin-block: var(--ep-space-4) var(--ep-space-6);
+    font-family: var(--ep-font-body);
+  }
+
+  .pa [hidden] {
+    display: none !important;
+  }
+
+  .pa-text {
+    margin: 0;
+    padding: var(--ep-space-3) var(--ep-space-4);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: var(--ep-radius-panel);
+    background: var(--ep-surface-raised);
+    color: var(--ep-text);
+    font-family: var(--ep-font-body);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .pa-details summary {
+    padding-block: 0.625rem;
+    cursor: pointer;
+    color: var(--ep-link);
+    font-weight: 600;
+  }
+
+  .pa-details[open] summary {
+    margin-block-end: var(--ep-space-2);
+  }
+
+  .pa-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ep-space-2);
+  }
+
+  .pa-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--ep-space-4);
+    border-radius: var(--ep-radius-control);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+  }
+
+  .pa-copy {
+    border: 1px solid var(--ep-action-border);
+    background: var(--ep-action-bg);
+    color: var(--ep-action-text);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pa-link {
+    border: 1px solid var(--ep-border);
+    background: transparent;
+    color: var(--ep-text);
+  }
+
+  .pa-link:hover {
+    text-decoration: underline;
+  }
+
+  .pa-status,
+  .pa-hint,
+  .pa-extra {
+    margin: 0;
+  }
+
+  .pa-status {
+    color: var(--ep-text);
+    font-weight: 600;
+  }
+
+  .pa:not(.pa-ready) .pa-status {
+    display: none;
+  }
+
+  .pa-hint,
+  .pa-extra {
+    color: var(--ep-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  .pa-extra a {
+    color: var(--ep-link);
+    text-decoration: underline;
+  }
+
+  .pa-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
