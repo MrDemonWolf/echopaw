@@ -255,7 +255,7 @@ struct OnboardingView: View {
         } else if let error = session.audio.lastError {
             Label(error, systemImage: "exclamationmark.triangle").font(.callout)
         } else if !session.audio.isSelectedOutputAvailable {
-            Label("Output unavailable", systemImage: "speaker.slash").font(.callout)
+            Label(PreviewAudio.notConnectedStatus, systemImage: "speaker.slash").font(.callout)
             if step == .obs {
                 Button("Choose audio output") { showPage(.audio) }
             }
