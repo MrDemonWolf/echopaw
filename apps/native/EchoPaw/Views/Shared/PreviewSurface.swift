@@ -102,6 +102,7 @@ struct TalkingButton: View {
             }
         }
         .buttonStyle(.borderedProminent)
+        .filledAccent()
         .accessibilityLabel(session.testOutputActionTitle)
         .disabled(!session.canControlTestOutput)
         .help(session.testOutputUnavailableReason ?? "Play the sample line on the selected output (⇧⌘T)")

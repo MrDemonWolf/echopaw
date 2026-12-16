@@ -240,6 +240,7 @@ struct CharacterView: View {
                     .help("Discard the pending PNG selections")
                 Button("Apply images", action: characterImport.applyPicks)
                     .buttonStyle(.borderedProminent)
+                    .filledAccent()
                     .disabled(applyBlocker != nil)
                     .help(applyBlocker ?? "")
                     .accessibilityHint(applyBlocker ?? "")

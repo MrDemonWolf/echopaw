@@ -211,6 +211,7 @@ private struct KeyEditor: View {
                     }
                 }
                 .keyboardShortcut(.defaultAction)
+                .filledAccent()
                 .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || checkTask != nil)
             }
         }

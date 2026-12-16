@@ -152,6 +152,7 @@ struct OnboardingView: View {
                     showPage(.dashboard)
                 }
                     .keyboardShortcut(.defaultAction)
+                    .filledAccent()
             } else {
                 if let previous = Step(rawValue: step.rawValue - 1) {
                     Button("Back") { step = previous }
@@ -162,10 +163,12 @@ struct OnboardingView: View {
                     Button("Skip setup") { finishSetup(skippedSetup: true) }
                     Button(step == .welcome ? "Get started" : "Continue") { step = next }
                         .keyboardShortcut(.defaultAction)
+                        .filledAccent()
                 } else {
                     Button("Skip OBS") { finishSetup() }
                     Button("I saw and heard my character") { finishSetup(obsChecked: true) }
                         .keyboardShortcut(.defaultAction)
+                        .filledAccent()
                 }
             }
         }
