@@ -169,13 +169,15 @@ struct MicrophonePreferences: View {
 
     private var talkRehearsal: some View {
         Section {
-            // The shared playback reason view from the Quick Start work goes under this row.
             LabeledContent("Sample line") {
                 Button(session.testOutputActionTitle, action: session.toggleTestOutput)
                     .disabled(!session.canControlTestOutput)
             }
-            // This page has no Rehearsal stopped banner, so a stop shows only its reason here, not a second Resume.
-            PlaybackReason(session: session, chooseOutput: chooseOutput)
+            // The Rehearsal stopped row at the top of the page already names a stop, so this row covers a missing
+            // output, mute and errors. Resume stays on Dashboard, Character and the Session menu.
+            if !session.isStopped {
+                PlaybackReason(session: session, chooseOutput: chooseOutput)
+            }
             if mic.hasTalkAccess {
                 talkRow
                 if let transcript = mic.rehearsalTranscript {
