@@ -282,8 +282,7 @@ struct SessionDashboard: View {
                 }
             }
             if let error = session.audio.lastError {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
+                NoticeLabel(error)
                     .wrapsInFull()
             }
         }
@@ -292,9 +291,7 @@ struct SessionDashboard: View {
 
     private var savedCharacterNotice: some View {
         HStack(spacing: EP.space3) {
-            Label("Your saved character could not be opened, so the starter wolf is filling in. Open Character to import it again or remove it.",
-                  systemImage: "exclamationmark.triangle")
-                .font(.callout)
+            NoticeLabel("Your saved character could not be opened, so the starter wolf is filling in. Open Character to import it again or remove it.")
                 .wrapsInFull()
                 .accessibilityIdentifier("dashboard.characterError")
             Spacer(minLength: 0)

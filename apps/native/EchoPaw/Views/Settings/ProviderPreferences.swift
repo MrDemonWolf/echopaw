@@ -82,7 +82,7 @@ struct ProviderPreferences: View {
                 switch keys.brainCheck {
                 case .reply(let line): LabeledContent("Rehearsal line", value: line)
                 case .failed(let message):
-                    Label(message, systemImage: "exclamationmark.triangle")
+                    NoticeLabel(message)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("brain.rehearsal.error")
                 case .idle, .running: EmptyView()
@@ -155,7 +155,7 @@ private struct ProviderKeyRow: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        if let error { Label(error, systemImage: "exclamationmark.triangle") }
+        if let error { NoticeLabel(error) }
     }
 
     /// Starts with the button's visible words, so Voice Control finds it by what it shows, then names the provider.
@@ -186,7 +186,7 @@ private struct KeyEditor: View {
                 .foregroundStyle(.secondary)
             Link("Manage keys at " + provider.title, destination: provider.manageKeysURL)
             if let error {
-                Label(error, systemImage: "exclamationmark.triangle")
+                NoticeLabel(error)
                     .accessibilityIdentifier("key-check-error")
             }
             HStack {

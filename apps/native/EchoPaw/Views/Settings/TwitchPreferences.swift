@@ -93,7 +93,7 @@ private struct TwitchAccountSection: View {
                 } else {
                     connectRow(state)
                 }
-                Label(message, systemImage: "exclamationmark.triangle").font(.callout)
+                NoticeLabel(message)
             case .disconnected:
                 connectRow(state)
             }

@@ -83,6 +83,6 @@ struct PlaybackReason: View {
     }
 
     private func reasonLabel(_ text: String, systemImage: String) -> some View {
-        Label(text, systemImage: systemImage).font(.callout)
+        NoticeLabel(text, systemImage: systemImage)
     }
 }

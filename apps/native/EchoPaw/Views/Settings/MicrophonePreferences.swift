@@ -56,7 +56,7 @@ struct MicrophonePreferences: View {
     var body: some View {
         if session.isStopped {
             Section {
-                Label(Self.stoppedReason, systemImage: "stop.circle")
+                NoticeLabel(Self.stoppedReason, systemImage: "stop.circle")
                     .accessibilityIdentifier("microphone.stoppedReason")
             }
         }
@@ -263,13 +263,9 @@ struct MicrophonePreferences: View {
     private func messages(for feature: MicrophoneMessage.Feature) -> some View {
         if let message = mic.message, message.feature == feature,
            message.pane.map({ !mic.permissions.blockedPanes.contains($0) }) ?? true {
-            if message.isNote {
-                Text(message.text).font(.callout).foregroundStyle(.secondary)
-            } else {
-                Label(message.text, systemImage: "exclamationmark.triangle")
-                if let pane = message.pane {
-                    Button(PrivacyPane.openTitle) { NSWorkspace.shared.open(pane.settingsURL) }
-                }
+            NoticeLabel(message)
+            if !message.isNote, let pane = message.pane {
+                Button(PrivacyPane.openTitle) { NSWorkspace.shared.open(pane.settingsURL) }
             }
         }
     }

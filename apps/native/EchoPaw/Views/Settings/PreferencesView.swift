@@ -19,7 +19,7 @@ struct AudioPreferences: View {
                     Text("Volume")
                 }
                 if let error = session.audio.lastError {
-                    Label(error, systemImage: "exclamationmark.triangle")
+                    NoticeLabel(error)
                 }
             }
             Section {
@@ -83,7 +83,7 @@ struct GeneralPreferences: View {
                     ProgressView("Resetting EchoPaw…").controlSize(.small)
                 }
                 if let resetError {
-                    Label(resetError, systemImage: "exclamationmark.triangle")
+                    NoticeLabel(resetError)
                 }
             } header: {
                 Text("Saved data")
@@ -137,7 +137,7 @@ private struct StopShortcutSection: View {
             }
             .accessibilityIdentifier("general.stopShortcut.choice")
             if let problem = shortcut.problem {
-                Label(problem, systemImage: "exclamationmark.triangle")
+                NoticeLabel(problem)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("general.stopShortcut.problem")
             }

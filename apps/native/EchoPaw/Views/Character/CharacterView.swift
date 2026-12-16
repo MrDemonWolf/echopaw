@@ -118,7 +118,7 @@ struct CharacterView: View {
             // The detail slot stacks its views, so the error and the art notice share one column.
             VStack(alignment: .leading, spacing: EP.space2) {
                 if let error = session.characterError {
-                    Label(error, systemImage: "exclamationmark.triangle")
+                    NoticeLabel(error)
                         .wrapsInFull()
                         .accessibilityIdentifier("character.error")
                 }
@@ -183,9 +183,7 @@ struct CharacterView: View {
                         }
                         .accessibilityHint(session.reducesMotion ? Self.reduceMotionNote : "")
                     } else {
-                        Label("No blink artwork supplied", systemImage: "eye.slash")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                        NoticeLabel("No blink artwork supplied", severity: .note, systemImage: "eye.slash")
                     }
                 }
             }
@@ -343,8 +341,7 @@ struct CharacterView: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: EP.space1) {
-                Label(Self.message, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
+                NoticeLabel(Self.message)
                     .wrapsInFull()
                     .accessibilityIdentifier("character.opaqueArt")
                 Link("PNG requirements", destination: Self.guide)
