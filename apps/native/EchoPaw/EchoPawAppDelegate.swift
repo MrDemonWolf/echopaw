@@ -71,6 +71,8 @@ final class EchoPawAppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.systemWillPowerOff() }
         }
         shell?.stopShortcut.start()
+        // The guard starts noting when each click reaches the app, so even the first press knows a leftover click.
+        _ = DoubleClickGuard.shared
     }
 
     func systemWillPowerOff() {
