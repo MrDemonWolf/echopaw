@@ -113,6 +113,16 @@ struct TalkRehearsalTests {
         #expect(mic.rehearsalTranscript == nil)
     }
 
+    @Test func finalTranscriptPublishesDuringPlaybackSuppression() {
+        let now = ContinuousClock.now
+        let later = now.advanced(by: .milliseconds(400))
+        #expect(TalkTranscript.shouldPublish(isFinal: true, playing: true, now: now, suppressUntil: later))
+        #expect(TalkTranscript.shouldPublish(isFinal: true, playing: false, now: now, suppressUntil: later))
+        #expect(!TalkTranscript.shouldPublish(isFinal: false, playing: true, now: later, suppressUntil: now))
+        #expect(!TalkTranscript.shouldPublish(isFinal: false, playing: false, now: now, suppressUntil: later))
+        #expect(TalkTranscript.shouldPublish(isFinal: false, playing: false, now: later, suppressUntil: later))
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         let limit = ContinuousClock.now.advanced(by: .seconds(2))
         while !condition(), ContinuousClock.now < limit {

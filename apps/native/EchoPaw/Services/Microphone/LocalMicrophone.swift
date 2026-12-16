@@ -218,9 +218,23 @@ protocol MicrophoneCapture: Sendable {
     func setPlaying(_ value: Bool)
 }
 
-// Capture objects and recognition callbacks are confined to this serial queue.
+// Session setup stays on sessionQueue. sampleQueue only retains a buffer and hops it onward.
 private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, MicrophoneCapture, @unchecked Sendable {
-    private let queue = DispatchQueue(label: "dev.echopaw.local-input")
+    private struct SampleGate: Sendable {
+        var accepting = false
+        var token = UUID()
+    }
+
+    /// CMSampleBuffer is not Sendable. The sample queue retains it here, and only sessionQueue reads it.
+    private struct ForwardedSample: @unchecked Sendable {
+        let buffer: CMSampleBuffer
+        let peak: Float
+        let token: UUID
+    }
+
+    private let sessionQueue = DispatchQueue(label: "dev.echopaw.local-input.session")
+    private let sampleQueue = DispatchQueue(label: "dev.echopaw.local-input.samples")
+    private let sampleGate = OSAllocatedUnfairLock(initialState: SampleGate())
     private var capture: AVCaptureSession?
     private var audioOutput: AVCaptureAudioDataOutput?
     private var observers: [NSObjectProtocol] = []
@@ -237,7 +251,7 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
 
     func start(id: String, mode: MicrophoneMode, allowed: OSAllocatedUnfairLock<Bool>,
                notify: @escaping @Sendable (MicrophoneEvent) -> Void) {
-        queue.async { [self] in
+        sessionQueue.async { [self] in
             tearDown()
             guard allowed.withLock({ $0 }) else { return }
             self.allowed = allowed
@@ -253,7 +267,7 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
             session.addInput(input)
             guard session.canAddOutput(output) else { fail("The microphone output could not be opened."); return }
             session.addOutput(output)
-            output.setSampleBufferDelegate(self, queue: queue)
+            output.setSampleBufferDelegate(self, queue: sampleQueue)
             audioOutput = output
             capture = session
             if mode.requiresSpeech, !startRecognition(mode) { return }
@@ -261,7 +275,7 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
             for (name, object) in [(AVCaptureSession.runtimeErrorNotification, session as AnyObject),
                                    (AVCaptureDevice.wasDisconnectedNotification, device as AnyObject)] {
                 let observer = NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self] _ in
-                    self?.queue.async { [weak self] in
+                    self?.sessionQueue.async { [weak self] in
                         guard let self, token == run else { return }
                         fail("Microphone capture was interrupted. Check the input and try again.")
                     }
@@ -269,6 +283,7 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
                 observers.append(observer)
             }
             guard allowed.withLock({ $0 }) else { tearDown(); return }
+            setSampleAcceptance(true)
             session.startRunning()
             guard allowed.withLock({ $0 }) else { tearDown(); return }
             if session.isRunning { notify(.ready) } else { fail("Microphone capture could not start.") }
@@ -277,7 +292,7 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
 
     private func startRecognition(_ mode: MicrophoneMode) -> Bool {
         guard let recognizer = SFSpeechRecognizer(), recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
-            fail("On-device speech recognition is unavailable for this language. Voice activity is still available.")
+            fail(speechRecognitionUnavailable(mode))
             return false
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -299,13 +314,14 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
                 segments = []
                 words = transcription.map { String($0.formattedString.prefix(1_000)) } ?? ""
             }
-            self?.queue.async { [weak self] in
+            self?.sessionQueue.async { [weak self] in
                 guard let self, token == run, allowed?.withLock({ $0 }) == true else { return }
                 switch mode {
                 case .talk:
                     if hasError {
                         fail("Local transcription ended. Try another Talk rehearsal.")
-                    } else if !playing, ContinuousClock.now >= suppressUntil {
+                    } else if TalkTranscript.shouldPublish(isFinal: isFinal, playing: playing, now: .now,
+                                                           suppressUntil: suppressUntil) {
                         notify?(.transcript(words, isFinal: isFinal))
                     }
                 case .wake(let phrase):
@@ -321,24 +337,45 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
         return true
     }
 
+    private func speechRecognitionUnavailable(_ mode: MicrophoneMode) -> String {
+        switch mode {
+        case .talk:
+            "On-device speech recognition is unavailable for this language. Talk cannot start."
+        case .wake, .activity:
+            "On-device speech recognition is unavailable for this language."
+        }
+    }
+
     func setPlaying(_ value: Bool) {
         let tail = ContinuousClock.now.advanced(by: .milliseconds(400))
-        queue.async { [self] in
+        sessionQueue.async { [self] in
             playing = value
             suppressUntil = tail
             if lastActive { lastActive = false; notify?(.activity(false)) }
         }
     }
 
-    func stop() { queue.async { [self] in tearDown() } }
+    func stop() { sessionQueue.async { [self] in tearDown() } }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard output === audioOutput, allowed?.withLock({ $0 }) == true,
-              !playing, ContinuousClock.now >= suppressUntil else { return }
-        let peak = connection.audioChannels.map(\.averagePowerLevel).max() ?? -160
-        let active = peak > (lastActive ? -43 : -36)
-        if lastActive != active { lastActive = active; notify?(.activity(active)) }
-        request?.appendAudioSampleBuffer(sampleBuffer)
+        guard output is AVCaptureAudioDataOutput else { return }
+        let generation = sampleGate.withLock { gate -> UUID? in
+            guard gate.accepting else { return nil }
+            return gate.token
+        }
+        guard let generation else { return }
+        let sample = ForwardedSample(
+            buffer: sampleBuffer,
+            peak: connection.audioChannels.map(\.averagePowerLevel).max() ?? -160,
+            token: generation
+        )
+        sessionQueue.async { [self] in
+            guard self.token == sample.token, allowed?.withLock({ $0 }) == true,
+                  !playing, ContinuousClock.now >= suppressUntil else { return }
+            let active = sample.peak > (lastActive ? -43 : -36)
+            if lastActive != active { lastActive = active; notify?(.activity(active)) }
+            request?.appendAudioSampleBuffer(sample.buffer)
+        }
     }
 
     private func matchWakePhrase(_ phrase: String, in words: [String]) {
@@ -356,6 +393,7 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
 
     private func tearDown() {
         token = UUID()
+        setSampleAcceptance(false)
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers.removeAll()
         recognition?.cancel()
@@ -371,6 +409,22 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
         lastMatchEnd = -1
         lastHeard = .now
         lastActive = false
+    }
+
+    /// `token` is only changed on sessionQueue. The gate publishes that value to the sample queue.
+    private func setSampleAcceptance(_ accepting: Bool) {
+        let token = self.token
+        sampleGate.withLock { gate in
+            gate.accepting = accepting
+            gate.token = token
+        }
+    }
+}
+
+enum TalkTranscript {
+    static func shouldPublish(isFinal: Bool, playing: Bool, now: ContinuousClock.Instant,
+                              suppressUntil: ContinuousClock.Instant) -> Bool {
+        isFinal || (!playing && now >= suppressUntil)
     }
 }
 
