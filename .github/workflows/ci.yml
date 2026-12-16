@@ -52,7 +52,8 @@ jobs:
   native:
     name: Native tests
     runs-on: macos-26
-    timeout-minutes: 45
+    # Stay above the build plus every step limit below, so a hung step cannot cancel the uploads.
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
@@ -79,14 +80,49 @@ jobs:
       - name: Run EchoPawUITests
         # Run the UI suite even when unit tests fail, as long as the build worked.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        # Keep the UI test count times the 150 second allowance under this limit (11 tests: 27.5 minutes).
-        timeout-minutes: 30
+        # Keep the UI test count times the 150 second allowance under this limit (15 tests: 37.5 minutes).
+        timeout-minutes: 38
         run: |
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
             -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawUITests.xcresult" \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 150 \
             -only-testing:EchoPawUITests test-without-building
+      # ScreenshotTourTests names its shots tour-*. Copy only those, with readable names, for design review.
+      # These two steps report problems without failing the job.
+      - name: Export UI tour screenshots
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          bundle="$RUNNER_TEMP/EchoPawUITests.xcresult"
+          exported="$RUNNER_TEMP/ui-attachments"
+          tour="$RUNNER_TEMP/ui-tour-screenshots"
+          if [ ! -d "$bundle" ]; then
+            echo "No UI test result bundle, so there are no tour screenshots."
+            exit 0
+          fi
+          xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported"
+          mkdir -p "$tour"
+          # Xcode suggests names such as tour-dark-default-01-dashboard_0_<UUID>.png, so keep the part before the _.
+          shots='def tour: .suggestedHumanReadableName | startswith("tour-");
+            def file: (.suggestedHumanReadableName | capture("^(?<name>tour-[a-z0-9-]+)").name) + ".png";'
+          jq -r "$shots"' .[].attachments[] | select(tour) | [.exportedFileName, file] | @tsv' "$exported/manifest.json" |
+            while IFS=$'\t' read -r exported_file file; do cp "$exported/$exported_file" "$tour/$file"; done
+          jq "$shots"' [.[] | {testIdentifier, attachments: [.attachments[] | select(tour) | . + {fileName: file}]}
+            | select(.attachments | length > 0)]' "$exported/manifest.json" > "$tour/manifest.json"
+          echo "Kept $(find "$tour" -name 'tour-*.png' | wc -l | tr -d ' ') tour screenshots."
+      - name: Save UI tour screenshots
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-tour-screenshots
+          path: ${{ runner.temp }}/ui-tour-screenshots/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
       - name: Save failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
