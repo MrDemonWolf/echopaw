@@ -80,6 +80,8 @@ final class PreviewSession {
     }
 
     let audio: PreviewAudio
+    /// The Character page's pending picks and folder chooser, shared with the Character menu.
+    @ObservationIgnored private(set) lazy var characterImport = CharacterImport(session: self)
     private let capture = MascotWindow()
     private let preferences: UserDefaults
     private let characterStorage: URL?
