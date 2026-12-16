@@ -31,11 +31,11 @@ final class StatusAnnouncements {
     static let stopped = "Stopped. Resume when you are ready."
 
     static func twitchConnected(_ role: TwitchRole, login: String) -> String {
-        "Twitch \(role.rawValue) account connected as \(login)."
+        "Twitch \(role.rawValue) connected as \(login)."
     }
 
     static func twitchNeedsAttention(_ role: TwitchRole, _ message: String) -> String {
-        "Twitch \(role.rawValue) account needs attention. \(message)"
+        "Twitch \(role.rawValue) needs attention. \(message)"
     }
 
     /// What a settled Twitch state says. Not connected and a sign-in in progress say nothing and clear the topic, so a

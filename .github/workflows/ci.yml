@@ -215,7 +215,7 @@ jobs:
           echo "Kept $(find "$tour" -name 'tour-*.png' | wc -l | tr -d ' ') tour screenshots."
           # A name without the suffix means the test runner never got ECHOPAW_TOUR_SUFFIX.
           if [ -n "$(find "$tour" -name 'tour-*.png' ! -name '*-macos15.png')" ]; then
-            echo '::warning::Some macOS 15 tour screenshots lack the -macos15 suffix.'
+            echo '::warning::Some macOS 15 tour screenshots are missing the -macos15 suffix.'
           fi
       - name: Save UI tour screenshots
         if: always()
