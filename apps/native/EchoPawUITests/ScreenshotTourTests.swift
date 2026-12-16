@@ -12,7 +12,8 @@ import XCTest
 /// Captures every workspace page, the onboarding welcome and finish screens, the OBS mascot window, the stopped
 /// banner and what stays off after Resume in light and dark, so design reviews can see the app without running it.
 /// Shots are named tour-<appearance>-<size>-<page> with pages numbered in sidebar order, and CI uploads them as the
-/// ui-tour-screenshots artifact. The tour uses the starter wolf and a synthetic PNG, and it never signs in or calls a
+/// ui-tour-screenshots artifact. A run with ECHOPAW_TOUR_SUFFIX set adds -<suffix> to every name, so the macOS 15 job's
+/// shots end in -macos15. The tour uses the starter wolf and a synthetic PNG, and it never signs in or calls a
 /// provider.
 @MainActor
 final class ScreenshotTourTests: XCTestCase {
@@ -411,9 +412,22 @@ final class ScreenshotTourTests: XCTestCase {
 
     private func attachment(_ screenshot: XCUIScreenshot, named name: String) -> XCTAttachment {
         let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
+        attachment.name = name + nameSuffix
         attachment.lifetime = .keepAlways
         return attachment
+    }
+
+    /// Set from TEST_RUNNER_ECHOPAW_TOUR_SUFFIX, which xcodebuild passes to the test runner without its prefix. A job
+    /// on another macOS version sets it so its shots never share a name with the macOS 26 tour. Lowercase letters and
+    /// digits only, because the CI export keeps names that match tour-[a-z0-9-]+.
+    private var nameSuffix: String {
+        let suffix = ProcessInfo.processInfo.environment["ECHOPAW_TOUR_SUFFIX"] ?? ""
+        guard !suffix.isEmpty else { return "" }
+        guard suffix.allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber) }) else {
+            XCTFail("ECHOPAW_TOUR_SUFFIX must be lowercase ASCII letters and digits, not \(suffix)")
+            return ""
+        }
+        return "-" + suffix
     }
 
     /// Lets window animations and late layout finish, because a wait only proves that an element exists.
