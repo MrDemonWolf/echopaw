@@ -110,8 +110,8 @@ final class WorkspaceTests: XCTestCase {
         sidebar.staticTexts["Character"].click()
         let blink = app.buttons["Preview blink"]
         XCTAssertTrue(blink.waitForExistence(timeout: 4))
-        if !app.buttons["Choose idle image"].exists {
-            app.buttons["Character inspector"].click()
+        if !app.buttons["Choose idle image"].waitForExistence(timeout: 2) {
+            window.buttons["workspace.inspectorToggle"].click()
         }
         for label in ["Choose idle image", "Choose talking image", "Play sample line", "Preview blink"] {
             XCTAssertTrue(app.buttons[label].isHittable, "\(label) should be reachable with the inspector open")
@@ -328,7 +328,7 @@ final class WorkspaceTests: XCTestCase {
             let idlePicker = window.buttons["Choose idle image"]
             // Give the Character page time to draw before reading the inspector state.
             if !idlePicker.waitForExistence(timeout: 2) {
-                window.buttons["Character inspector"].click()
+                window.buttons["workspace.inspectorToggle"].click()
             }
             XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
 
@@ -413,11 +413,24 @@ final class WorkspaceTests: XCTestCase {
         openSidebarPage("Character", in: app)
         let row = window.outlines.firstMatch.staticTexts["Character"]
         let preview = window.buttons["Play sample line"]
-        let inspector = window.buttons["Character inspector"]
+        let inspector = window.buttons["workspace.inspectorToggle"]
         let idlePicker = window.buttons["Choose idle image"]
         // CI run 49713351285 read the inspector before it drew, then hid it by clicking.
         if !idlePicker.waitForExistence(timeout: 2) { inspector.click() }
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
+        XCTAssertTrue(inspector.wait(for: \.label, toEqual: "Hide Inspector", timeout: 5))
+
+        // The View menu runs the same pane toggles as the toolbar.
+        app.menuBars.menuBarItems["View"].click()
+        XCTAssertTrue(app.menuItems["Hide Sidebar"].waitForExistence(timeout: 5))
+        let hideInspector = app.menuItems["Hide Inspector"]
+        XCTAssertTrue(hideInspector.waitForExistence(timeout: 5))
+        hideInspector.click()
+        XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(inspector.wait(for: \.label, toEqual: "Show Inspector", timeout: 5))
+        inspector.click()
+        XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
+        XCTAssertTrue(inspector.wait(for: \.label, toEqual: "Hide Inspector", timeout: 5))
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
             .withOffset(CGVector(dx: -3, dy: -3))
         corner.click(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: -350, dy: -400)))
@@ -426,7 +439,7 @@ final class WorkspaceTests: XCTestCase {
 
         for _ in 0..<3 {
             toggle.click()
-            XCTAssertEqual(toggle.label, "Show Sidebar")
+            XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Show Sidebar", timeout: 5))
             XCTAssertFalse(row.isHittable)
             XCTAssertEqual(window.title, "Character")
             XCTAssertTrue(toggle.isHittable)
@@ -434,22 +447,23 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertTrue(inspector.isHittable)
             XCTAssertTrue(idlePicker.isHittable)
             toggle.click()
-            XCTAssertEqual(toggle.label, "Hide Sidebar")
+            XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Hide Sidebar", timeout: 5))
             XCTAssertTrue(row.isHittable)
             XCTAssertEqual(window.title, "Character")
             XCTAssertEqual(window.frame.width, 864, accuracy: 4)
         }
         app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertEqual(toggle.label, "Show Sidebar")
+        XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Show Sidebar", timeout: 5))
         XCTAssertFalse(row.isHittable)
         app.typeKey("i", modifierFlags: [.command, .control])
         XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(inspector.wait(for: \.label, toEqual: "Show Inspector", timeout: 5))
         XCTAssertEqual(window.frame.width, 864, accuracy: 4)
         keepScreenshot("Character with both sidebars hidden", of: window)
         app.typeKey("i", modifierFlags: [.command, .control])
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
         app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertEqual(toggle.label, "Hide Sidebar")
+        XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Hide Sidebar", timeout: 5))
         XCTAssertTrue(row.isHittable)
         openSidebarPage("Twitch", in: app)
         XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
@@ -474,7 +488,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
 
         let idlePicker = window.buttons["Choose idle image"]
-        if !idlePicker.waitForExistence(timeout: 2) { window.buttons["Character inspector"].click() }
+        if !idlePicker.waitForExistence(timeout: 2) { window.buttons["workspace.inspectorToggle"].click() }
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
         let error = window.descendants(matching: .any).matching(identifier: "character.error").firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 5))

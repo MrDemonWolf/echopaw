@@ -202,7 +202,7 @@ final class ScreenshotTourTests: XCTestCase {
         if page == .character {
             // CI run 49713351285 (2026-12-15) read the inspector before it drew, so wait before toggling it.
             let idlePicker = window.buttons[Self.imagePickers[0]]
-            if !idlePicker.waitForExistence(timeout: 2) { window.buttons["Character inspector"].click() }
+            if !idlePicker.waitForExistence(timeout: 2) { window.buttons["workspace.inspectorToggle"].click() }
         }
         XCTAssertTrue(anchor(of: page, in: window).waitForExistence(timeout: 5), "\(page.rawValue) should draw")
     }

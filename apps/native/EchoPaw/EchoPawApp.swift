@@ -124,6 +124,7 @@ struct EchoPawApp: App {
             CommandGroup(after: .help) {
                 OpenOnboardingButton()
             }
+            WorkspaceViewCommands()
             CommandGroup(after: .windowList) {
                 Button(session.captureActionTitle, action: session.toggleCapture)
                     .keyboardShortcut("o", modifiers: [.command, .shift])
@@ -246,6 +247,23 @@ private struct PreviewMenu: View {
         }
         Divider()
         Button("Quit EchoPaw") { NSApp.terminate(nil) }
+    }
+}
+
+/// View menu commands for the workspace panes. They act on the focused workspace window and are disabled elsewhere.
+/// Stock `SidebarCommands` would skip the AppKit sidebar path that keeps the window from resizing.
+private struct WorkspaceViewCommands: Commands {
+    @FocusedValue(\.workspacePanes) private var panes
+
+    var body: some Commands {
+        CommandGroup(before: .sidebar) {
+            Button(panes?.sidebarTitle ?? "Hide Sidebar") { panes?.toggleSidebar() }
+                .keyboardShortcut("s", modifiers: [.control, .command])
+                .disabled(panes == nil)
+            Button(panes?.inspectorTitle ?? "Hide Inspector") { panes?.toggleInspector() }
+                .keyboardShortcut("i", modifiers: [.control, .command])
+                .disabled(panes?.inspectorTitle == nil)
+        }
     }
 }
 

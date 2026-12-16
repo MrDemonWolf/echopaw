@@ -32,6 +32,20 @@ enum WorkspacePage: String {
     }
 }
 
+/// The workspace pane toggles. The View menu reads them while the workspace window is the focused scene, so its
+/// commands run the same actions as the toolbar buttons, including the sidebar path that keeps the window size.
+struct WorkspacePanes {
+    let sidebarTitle: String
+    /// Nil on pages without an inspector.
+    let inspectorTitle: String?
+    let toggleSidebar: @MainActor () -> Void
+    let toggleInspector: @MainActor () -> Void
+}
+
+extension FocusedValues {
+    @Entry var workspacePanes: WorkspacePanes?
+}
+
 struct DashboardView: View {
     static let windowID = "dashboard"
 
@@ -57,15 +71,13 @@ struct DashboardView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationTitle(destination.rawValue)
                 .toolbar {
+                    // The View menu owns Control-Command-S and Control-Command-I, so these buttons carry no shortcut.
                     ToolbarItem(placement: .navigation) {
-                        Button(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar", systemImage: "sidebar.leading") {
-                            toggleSidebar()
-                        }
-                        .labelStyle(.iconOnly)
-                        .keyboardShortcut("s", modifiers: [.control, .command])
-                        .help(sidebarCollapsed ? "Show Sidebar (⌃⌘S)" : "Hide Sidebar (⌃⌘S)")
-                        .accessibilityLabel(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar")
-                        .accessibilityIdentifier("workspace.sidebarToggle")
+                        Button(sidebarTitle, systemImage: "sidebar.leading", action: toggleSidebar)
+                            .labelStyle(.iconOnly)
+                            .help(sidebarTitle + " (⌃⌘S)")
+                            .accessibilityLabel(sidebarTitle)
+                            .accessibilityIdentifier("workspace.sidebarToggle")
                     }
                     // Emergency stop never turns into Resume, so a fast double click cannot stop and then resume.
                     // Resume lives in the Rehearsal stopped banner and the Session menu.
@@ -81,17 +93,30 @@ struct DashboardView: View {
                             .disabled(session.isStopped)
                             .help(session.isStopped ? "Stopped. Resume preview from the banner when ready."
                                 : "Stop the session immediately (⇧⌘K)")
-                        if destination == .character {
-                            Button("Character inspector", systemImage: "sidebar.trailing") { inspector.toggle() }
+                    }
+                    // A layout toggle gets its own item, so it does not share a capsule with the safety action.
+                    if destination == .character {
+                        if #available(macOS 26, *) {
+                            ToolbarSpacer(.fixed, placement: .primaryAction)
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(inspectorTitle, systemImage: "sidebar.trailing", action: toggleInspector)
                                 .labelStyle(.iconOnly)
-                                .keyboardShortcut("i", modifiers: [.control, .command])
-                                .help("Show or hide the character inspector")
+                                .help(inspectorTitle + " (⌃⌘I)")
+                                .accessibilityLabel(inspectorTitle)
+                                .accessibilityIdentifier("workspace.inspectorToggle")
                         }
                     }
                 }
         }
         .frame(minWidth: EP.workspaceMinWidth, maxWidth: EP.workspaceMaxWidth,
                minHeight: EP.workspaceMinHeight, maxHeight: EP.workspaceMaxHeight)
+        .focusedSceneValue(\.workspacePanes, WorkspacePanes(
+            sidebarTitle: sidebarTitle,
+            inspectorTitle: destination == .character ? inspectorTitle : nil,
+            toggleSidebar: toggleSidebar,
+            toggleInspector: toggleInspector
+        ))
         .onChange(of: columns) { _, visibility in sidebarCollapsed = visibility == .detailOnly }
         .onAppear { session.setPreviewVisible(true) }
         .onDisappear { session.setPreviewVisible(false) }
@@ -105,6 +130,13 @@ struct DashboardView: View {
         } message: {
             Text("EchoPaw will delete the imported character and its art from this Mac, and the starter wolf takes its place. Your original files stay where they are.")
         }
+    }
+
+    private var sidebarTitle: String { sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar" }
+    private var inspectorTitle: String { inspector ? "Hide Inspector" : "Show Inspector" }
+
+    private func toggleInspector() {
+        inspector.toggle()
     }
 
     private func toggleSidebar() {

@@ -17,8 +17,8 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 
 | Action | Control | Shortcut |
 | --- | --- | --- |
-| Show or hide navigation | Sidebar button in the window toolbar | Control–Command–S |
-| Show or hide character settings | **Character inspector** in the Character toolbar | Control–Command–I |
+| Show or hide navigation | Sidebar button in the window toolbar, or **View > Show Sidebar** or **Hide Sidebar** | Control–Command–S |
+| Show or hide character settings | Inspector button in the Character toolbar, or **View > Show Inspector** or **Hide Inspector** | Control–Command–I |
 | Open or hide the OBS mascot window | **Window > Show mascot window** or **Hide mascot window** | Shift–Command–O |
 | Play or stop the sample line | **Character > Play sample line** or **Stop sample line** | Shift–Command–T |
 | Blink on demand | **Character > Preview blink** when the pack has closed-eye art | Shift–Command–B |
