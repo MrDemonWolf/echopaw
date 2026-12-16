@@ -146,8 +146,10 @@ struct CharacterView: View {
                     ))
                     if session.hasBlinkFrames {
                         Toggle("Auto-blink", isOn: $session.blinksAutomatically)
-                            .disabled(session.reducesMotion)
-                        if session.reducesMotion { Text("Reduce Motion pauses automatic blinking.").font(.callout) }
+                        if session.reducesMotion {
+                            Text("Paused here while Reduce Motion is on. The mascot window follows only this switch.")
+                                .font(.callout)
+                        }
                     } else {
                         Label("No blink artwork supplied", systemImage: "eye.slash")
                             .font(.callout)
