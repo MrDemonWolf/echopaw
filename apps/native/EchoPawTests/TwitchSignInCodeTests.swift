@@ -65,3 +65,51 @@ struct TwitchConnectBlockerTests {
     }
 }
 
+#if DEBUG
+private actor FixtureStore: ConnectionSecretStore {
+    private var items = [String: Data]()
+    func read(_ account: String) -> Data? { items[account] }
+    func write(_ data: Data, account: String) { items[account] = data }
+    func remove(_ account: String) { items.removeValue(forKey: account) }
+}
+
+@MainActor
+@Suite("Twitch waiting fixture")
+struct TwitchWaitingFixtureTests {
+    /// The UI tests rely on this Debug hook, so check that its synthetic code passes the real device flow checks.
+    @Test("The Debug fixture reaches the waiting state and keeps it while Twitch says pending")
+    func fixtureWaits() async throws {
+        let suite = "com.mrdemonwolf.echopaw.tests.twitchfixture." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var pauses = 0
+        let twitch = TwitchConnections(store: FixtureStore(), defaults: defaults, api: .waitingFixture,
+                                       pollSleep: { _ in
+            pauses += 1
+            // Let one poll through, then wait as a real sign-in would.
+            if pauses > 1 { try await Task.sleep(for: .seconds(3600)) }
+        })
+        twitch.restore()
+        try await waitUntil { twitch.canEditClientID }
+        try twitch.saveClientID("eptestclient")
+        twitch.connect(.broadcaster)
+        try await waitUntil { pauses == 2 }
+
+        guard case .waiting(let code, let url, _) = twitch.state(for: .broadcaster) else {
+            Issue.record("Expected the waiting state, got \(twitch.state(for: .broadcaster))")
+            return
+        }
+        #expect(code == TwitchOAuth.waitingFixtureCode)
+        #expect(url.host == "www.twitch.tv")
+        #expect(twitch.activeSignIn == .broadcaster)
+        twitch.cancel(.broadcaster)
+        #expect(twitch.state(for: .broadcaster) == .disconnected)
+    }
+
+    private func waitUntil(_ predicate: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !predicate(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(1)) }
+        try #require(predicate())
+    }
+}
+#endif
