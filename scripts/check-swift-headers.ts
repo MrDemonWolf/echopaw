@@ -30,10 +30,17 @@ function today(): string {
 }
 
 // Replace the leading comment block only when it is a file header, so a doc comment on line 1 survives.
-function rewrite(lines: string[], path: string, date: string): string {
+// The header ends at its Copyright line and the // after it, so comments below the header are kept.
+// A byte order mark or blank lines above the old header do not hide it.
+function rewrite(original: string[], path: string, date: string): string {
+  const lines = [...original];
+  if (lines[0]?.startsWith("\uFEFF")) lines[0] = lines[0].slice(1);
+  while (lines.length > 1 && lines[0].trim() === "") lines.shift();
   let end = 0;
   while (end < lines.length && /^\/\/(?!\/)/.test(lines[end])) end++;
   const isHeader = lines.slice(0, end).some(line => /^\/\/\s+(Created by |\S+\.swift$)/.test(line));
+  const copyright = lines.findIndex((line, i) => i < end && /^\/\/\s+Copyright /.test(line));
+  if (isHeader && copyright >= 0) end = copyright + 1 + (lines[copyright + 1] === "//" ? 1 : 0);
   const body = lines.slice(isHeader ? end : 0);
   while (body.length > 1 && body[0].trim() === "") body.shift();
   return ["//", "//  " + basename(path), "//  EchoPaw", "//",
@@ -46,6 +53,8 @@ function rewrite(lines: string[], path: string, date: string): string {
 const files = git("ls-files", "-co", "--exclude-standard", "-z", "--", "apps/native/**/*.swift")
   .split("\0").filter(path => path && !path.endsWith(".generated.swift") && existsSync(join(root, path)));
 const fullHistory = git("rev-parse", "--is-shallow-repository").trim() === "false";
+// A path that HEAD does not track may reuse a deleted file's name, so that old history does not apply.
+const tracked = new Set(fullHistory ? git("ls-tree", "-r", "--name-only", "-z", "HEAD", "--", "apps/native").split("\0") : []);
 
 // A renamed file has no history at its new path until it is committed, but CI follows the rename.
 // git mv stages the rename, so date the new path from the old one.
@@ -61,7 +70,7 @@ for (const path of files) {
   const lines = readFileSync(join(root, path), "utf8").split("\n");
   const date = lines[4]?.match(/^\/\/  Created by Nathanial Henniges on (\d{4}-\d{2}-\d{2})\.$/)?.[1];
   const from = renamedFrom.get(path);
-  const added = fullHistory && (firstAdded(path) || (from ? firstAdded(from) : ""));
+  const added = fullHistory && (tracked.has(path) ? firstAdded(path) : from ? firstAdded(from) : "");
   if (lines[0] !== "//" || lines[1] !== "//  " + basename(path) || lines[2] !== "//  EchoPaw" ||
       lines[3] !== "//" || !date || (added && added !== date) ||
       !/^\/\/  Copyright © \d{4} MrDemonWolf, Inc\. All rights reserved\.$/.test(lines[5] ?? "") ||
