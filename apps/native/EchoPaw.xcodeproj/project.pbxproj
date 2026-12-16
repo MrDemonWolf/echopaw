@@ -293,8 +293,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "EchoPaw Dev";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 MrDemonWolf, Inc.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local mascot reactions and Talk rehearsal when you start listening.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Recognize speech on this Mac during Talk rehearsal or wake phrase listening.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local character reactions and Talk rehearsal when you start listening.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Recognize speech on this Mac during Talk rehearsal.";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -316,8 +316,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = EchoPaw;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 MrDemonWolf, Inc.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local mascot reactions and Talk rehearsal when you start listening.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Recognize speech on this Mac during Talk rehearsal or wake phrase listening.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use your chosen microphone for local character reactions and Talk rehearsal when you start listening.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Recognize speech on this Mac during Talk rehearsal.";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mrdemonwolf.echopaw;
 				PRODUCT_NAME = "$(TARGET_NAME)";
