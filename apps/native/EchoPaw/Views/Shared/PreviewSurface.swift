@@ -104,7 +104,7 @@ struct TalkingButton: View {
         Button(session.testOutputActionTitle,
                systemImage: session.audio.isPlaying ? "stop.fill" : "play.fill",
                // Stop sample line turns back into Play sample line in place, so a double click plays it once.
-               action: DoubleClickGuard.guarded(session.toggleTestOutput))
+               action: DoubleClickGuard.guarded(turnsOff: session.audio.isPlaying, session.toggleTestOutput))
             .buttonStyle(.borderedProminent)
             .disabled(!session.canControlTestOutput)
             .help(session.testOutputUnavailableReason ?? "Play the sample line on the selected output (⇧⌘T)")

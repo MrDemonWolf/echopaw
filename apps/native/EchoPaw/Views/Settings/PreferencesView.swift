@@ -25,7 +25,8 @@ struct AudioPreferences: View {
             Section {
                 LabeledContent {
                     // The same rule and help as the Dashboard button beside the character name.
-                    Button(session.captureActionTitle, action: DoubleClickGuard.guarded(session.toggleCapture))
+                    Button(session.captureActionTitle,
+                           action: DoubleClickGuard.guarded(turnsOff: session.isCaptureVisible, session.toggleCapture))
                         .disabled(session.character == nil || session.isStopped)
                         .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
                 } label: {

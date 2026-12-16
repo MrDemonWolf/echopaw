@@ -42,7 +42,7 @@ struct MuteSpeechButton: View {
 
     var body: some View {
         let current = session.isMuted ? Self.unmute : Self.mute
-        Button(action: DoubleClickGuard.guarded(session.toggleMute)) {
+        Button(action: DoubleClickGuard.guarded(turnsOff: !session.isMuted, session.toggleMute)) {
             SteadyLabel(current: current, variants: [Self.mute, Self.unmute])
         }
         .accessibilityLabel(current.title)
@@ -77,7 +77,7 @@ struct ListeningButton: View {
 
     var body: some View {
         let current = Self.variant(for: mic.state)
-        Button(action: DoubleClickGuard.guarded(toggle)) {
+        Button(action: DoubleClickGuard.guarded(turnsOff: mic.state != .off, toggle)) {
             SteadyLabel(current: current, variants: [Self.start, Self.stop, Self.cancel])
         }
         .accessibilityLabel(current.title)

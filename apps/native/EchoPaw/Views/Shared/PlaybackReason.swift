@@ -55,7 +55,7 @@ struct PlaybackReason: View {
             }
         case .muted:
             row(session.playbackLabel, systemImage: "speaker.slash") {
-                Button("Unmute speech", action: DoubleClickGuard.guarded(session.toggleMute))
+                Button("Unmute speech", action: DoubleClickGuard.guarded(turnsOff: !session.isMuted, session.toggleMute))
             }
         case .failed(let error):
             // The Playback line does not show errors, so an error always names itself.

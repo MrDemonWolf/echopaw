@@ -150,7 +150,8 @@ struct MicrophonePreferences: View {
     private var talkRehearsal: some View {
         Section {
             LabeledContent("Sample line") {
-                Button(session.testOutputActionTitle, action: DoubleClickGuard.guarded(session.toggleTestOutput))
+                Button(session.testOutputActionTitle,
+                       action: DoubleClickGuard.guarded(turnsOff: session.audio.isPlaying, session.toggleTestOutput))
                     .disabled(!session.canControlTestOutput)
             }
             // The stopped row at the top of the page already names a stop, so this row covers a missing
@@ -213,9 +214,10 @@ struct MicrophonePreferences: View {
                     })
                     .accessibilityHidden(true)
                 // End Talk turns back into Start Talk in place, so a double click cannot start a second turn.
-                Button(mic.isTalkActive ? "End Talk" : "Start Talk", action: DoubleClickGuard.guarded {
-                    if mic.isTalkActive { mic.endTalk() } else { beginTalk() }
-                })
+                Button(mic.isTalkActive ? "End Talk" : "Start Talk",
+                       action: DoubleClickGuard.guarded(turnsOff: mic.isTalkActive) {
+                           if mic.isTalkActive { mic.endTalk() } else { beginTalk() }
+                       })
                 .help(reason ?? "")
                 .accessibilityHint(reason ?? "Starts or ends a local microphone test that lasts up to eight seconds.")
             }

@@ -8,45 +8,100 @@
 
 import AppKit
 
-/// Keeps the second click of a double click from pressing a control that turns something back on.
+/// Keeps a click aimed at one control from pressing the control that takes its place.
 ///
 /// Many controls change under the pointer when pressed: Resume becomes the still-off row or Unmute speech, Mute speech
 /// becomes Unmute speech, Show mascot window becomes Hide and back. On 2026-12-16 a double click on Resume on
 /// Character, with the inspector shown, also pressed Show mascot window in the still-off row and put the character
-/// back in OBS right after an Emergency stop. A control that resumes, unmutes, shows the mascot window, starts the
-/// microphone or dismisses a safety notice wraps its action here, so it acts on the first click of a double click
-/// and ignores the clicks after it.
+/// back in OBS right after an Emergency stop. A control that resumes, unmutes, shows the mascot window, plays the
+/// sample line, starts the microphone or dismisses a safety notice runs its action here, and the guard ignores a click
+/// that was not aimed at it:
 ///
-/// It reads the click count AppKit gives the event, so it holds whatever the first click was on: the old control, a
-/// menu item that closed above the window, or a page that changed. A deliberate single click acts at once. Keyboard,
-/// VoiceOver, Voice Control and Full Keyboard Access presses carry no click count, so they act at once too: each of
-/// those presses is its own choice on a control whose new title was just shown or spoken, not a pointer habit.
-/// Emergency stop never goes through here, so it is never delayed and never needs a second press.
-enum DoubleClickGuard {
-    /// The only events that carry a click count. Reading `clickCount` on any other event raises an exception.
-    private static let clickTypes: Set<NSEvent.EventType> = [
-        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
-    ]
+/// - The second click of a double click, in either direction, so a double click is one press.
+/// - A third or later click of the same burst, unless the press turns something off. Mashing a control after a
+///   mistaken click always ends with it off: muted, hidden, not listening.
+/// - Any click made before the last guarded action ran, however old. That click was aimed at what the window showed
+///   before the change. When the app stalls, a real double click reaches the app late, so its age alone says nothing.
+///
+/// Keyboard, VoiceOver, Voice Control and Full Keyboard Access presses act at once: each one is its own choice on a
+/// control whose new title was just shown or spoken. VoiceOver and Voice Control leave the last real click as the
+/// current event, so a click that an earlier guarded press already saw, or a burst older than the double-click
+/// interval, is a leftover and does not hold the press back. Emergency stop never goes through here, so it is never
+/// delayed and never needs a second press.
+@MainActor
+final class DoubleClickGuard {
+    /// The guard every control in the app shares, so a click that pressed one control is known to the next.
+    static let shared = DoubleClickGuard()
 
-    /// True when `event` is the second or a later click of a multi-click that just happened. An event older than the
-    /// double-click interval is a leftover, such as the last real click before a VoiceOver press, and does not count.
-    /// `now` uses the clock of `NSEvent.timestamp`, the system uptime.
-    static func isRepeatClick(_ event: NSEvent?, now: TimeInterval, doubleClickInterval: TimeInterval) -> Bool {
-        guard let event, clickTypes.contains(event.type), event.clickCount > 1 else { return false }
-        return now - event.timestamp <= doubleClickInterval
+    /// The parts of a mouse event that tell one click from another.
+    struct Click: Equatable, Sendable {
+        /// The only events that carry a click count. Reading `clickCount` on any other event raises an exception.
+        private static let types: Set<NSEvent.EventType> = [
+            .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
+        ]
+
+        let type: NSEvent.EventType
+        /// When the click happened, on the system uptime clock. Not when the app handled it.
+        let timestamp: TimeInterval
+        let count: Int
+
+        /// Nil for anything but a mouse click, such as a key press or no event at all.
+        init?(_ event: NSEvent?) {
+            guard let event, Self.types.contains(event.type) else { return nil }
+            type = event.type
+            timestamp = event.timestamp
+            count = event.clickCount
+        }
     }
 
-    /// `action`, run only when the press is not the second or a later click of a double click. The event, the clock
-    /// and the interval are read at press time, so a change to the system double-click speed applies at once.
-    @MainActor
-    static func guarded(_ action: @escaping () -> Void,
-                        currentEvent: @escaping () -> NSEvent? = { NSApp.currentEvent },
-                        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                        doubleClickInterval: @escaping () -> TimeInterval = { NSEvent.doubleClickInterval })
+    private let currentEvent: () -> NSEvent?
+    private let now: () -> TimeInterval
+    private let doubleClickInterval: () -> TimeInterval
+    /// When a guarded action last ran, on the clock of `NSEvent.timestamp`.
+    private var lastAction: TimeInterval?
+    /// The click the last guarded press saw. One click presses one control, so a later press that sees the same click
+    /// came from somewhere else, such as VoiceOver.
+    private var lastClick: Click?
+
+    /// The event, the clock and the interval are read at each press, so a change to the system double-click speed
+    /// applies at once. Tests pass their own.
+    init(currentEvent: @escaping () -> NSEvent? = { NSApp.currentEvent },
+         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         doubleClickInterval: @escaping () -> TimeInterval = { NSEvent.doubleClickInterval }) {
+        self.currentEvent = currentEvent
+        self.now = now
+        self.doubleClickInterval = doubleClickInterval
+    }
+
+    /// Runs `action` unless the press is a click that was not aimed at the control. `turnsOff` is true when this press
+    /// would turn something off, such as Mute speech or Hide mascot window, so mashing can still reach it.
+    func run(turnsOff: Bool = false, _ action: () -> Void) {
+        guard allows(turnsOff: turnsOff) else { return }
+        action()
+        lastAction = now()
+    }
+
+    private func allows(turnsOff: Bool) -> Bool {
+        guard let click = Click(currentEvent()) else { return true }
+        defer { lastClick = click }
+        if click == lastClick { return true }
+        return !Self.ignores(click, turnsOff: turnsOff, now: now(), doubleClickInterval: doubleClickInterval(),
+                             lastAction: lastAction)
+    }
+
+    /// True when `click` was not aimed at the control being pressed. `now` and `lastAction` use the clock of
+    /// `NSEvent.timestamp`, the system uptime.
+    nonisolated static func ignores(_ click: Click, turnsOff: Bool, now: TimeInterval,
+                                    doubleClickInterval: TimeInterval, lastAction: TimeInterval?) -> Bool {
+        if let lastAction, click.timestamp < lastAction { return true }
+        guard click.count > 1, now - click.timestamp <= doubleClickInterval else { return false }
+        return click.count == 2 || !turnsOff
+    }
+
+    /// A button action that runs `action` through the shared guard. `turnsOff` is read at the press, so it matches
+    /// what the press will do even before the title redraws.
+    static func guarded(turnsOff: @autoclosure @escaping () -> Bool = false, _ action: @escaping () -> Void)
         -> () -> Void {
-        {
-            guard !isRepeatClick(currentEvent(), now: now(), doubleClickInterval: doubleClickInterval()) else { return }
-            action()
-        }
+        { shared.run(turnsOff: turnsOff(), action) }
     }
 }

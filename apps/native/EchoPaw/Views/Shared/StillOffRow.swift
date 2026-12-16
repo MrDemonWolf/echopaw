@@ -148,7 +148,7 @@ struct StillOffRow: View {
     @ViewBuilder private func button(for part: Part) -> some View {
         switch part {
         case .mascotWindow:
-            Button(action: DoubleClickGuard.guarded(session.toggleCapture)) {
+            Button(action: DoubleClickGuard.guarded(turnsOff: session.isCaptureVisible, session.toggleCapture)) {
                 SteadyLabel(current: session.isCaptureVisible ? Self.hideWindow : Self.showWindow,
                             variants: [Self.showWindow, Self.hideWindow])
             }

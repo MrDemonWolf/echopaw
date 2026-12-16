@@ -12,24 +12,30 @@ import SwiftUI
 import Testing
 @testable import EchoPaw
 
-/// The guard that keeps the second click of a double click from resuming, unmuting, showing the mascot window,
-/// starting the microphone or dismissing the still-off row. Times are injected: no test sleeps to make a click stale.
+/// The guard that keeps a click aimed at one control from resuming, unmuting, showing the mascot window, starting the
+/// microphone or dismissing the still-off row through the control that takes its place. Times are injected: no test
+/// sleeps to make a click stale or to stall the app.
 @MainActor
 @Suite("Double click guard", .serialized)
 struct DoubleClickGuardTests {
     private static let interval: TimeInterval = 0.5
     private static let now: TimeInterval = 1_000
 
-    @Test("The second and later clicks of a multi-click count, and a single click does not")
+    @Test("The second click is ignored either way, and later clicks only when they would turn something on")
     func repeatClicks() throws {
         for type in [NSEvent.EventType.leftMouseUp, .leftMouseDown, .rightMouseUp, .otherMouseUp] {
-            #expect(!isRepeat(try click(type, count: 1, at: Self.now)), "\(type.rawValue) single click")
-            #expect(isRepeat(try click(type, count: 2, at: Self.now)), "\(type.rawValue) second click")
-            #expect(isRepeat(try click(type, count: 3, at: Self.now)), "\(type.rawValue) third click")
+            for turnsOff in [false, true] {
+                let label = "\(type.rawValue), turns off: \(turnsOff)"
+                #expect(!ignores(try click(type, count: 1, at: Self.now), turnsOff: turnsOff), "\(label), single")
+                #expect(ignores(try click(type, count: 2, at: Self.now), turnsOff: turnsOff), "\(label), second")
+                // Mashing keeps counting up while each click follows the last within the interval, so a third or
+                // fourth click can come well after the first change. It may still turn something off.
+                #expect(ignores(try click(type, count: 3, at: Self.now), turnsOff: turnsOff) == !turnsOff,
+                        "\(label), third")
+                #expect(ignores(try click(type, count: 4, at: Self.now), turnsOff: turnsOff) == !turnsOff,
+                        "\(label), fourth")
+            }
         }
-        // Mashing keeps counting up while each click follows the last within the interval, so a fourth click well
-        // after the first change still counts.
-        #expect(isRepeat(try click(count: 4, at: Self.now)))
     }
 
     @Test("Keyboard, VoiceOver and leftover events never count as a repeat click")
@@ -38,68 +44,176 @@ struct DoubleClickGuardTests {
                                                   timestamp: Self.now, windowNumber: 0, context: nil,
                                                   characters: " ", charactersIgnoringModifiers: " ",
                                                   isARepeat: false, keyCode: UInt16(kVK_Space)))
-        #expect(!isRepeat(space), "Space on a focused button")
-        #expect(!isRepeat(nil), "A press with no event, such as an accessibility press before any click")
+        #expect(DoubleClickGuard.Click(space) == nil, "Space on a focused button")
+        #expect(DoubleClickGuard.Click(nil) == nil, "A press with no event, such as an accessibility press")
         let moved = try #require(NSEvent.mouseEvent(with: .mouseMoved, location: .zero, modifierFlags: [],
                                                     timestamp: Self.now, windowNumber: 0, context: nil,
                                                     eventNumber: 0, clickCount: 0, pressure: 0))
-        #expect(!isRepeat(moved), "An event with no click count is never read for one")
+        #expect(DoubleClickGuard.Click(moved) == nil, "An event with no click count is never read for one")
 
         // A VoiceOver or Voice Control press leaves the last real click as the current event. Once that click is
         // older than the double-click interval it is a leftover and does not hold the press back.
-        #expect(isRepeat(try click(count: 2, at: Self.now - Self.interval)), "Still inside the interval")
-        #expect(!isRepeat(try click(count: 2, at: Self.now - Self.interval - 0.01)), "Just past the interval")
-        #expect(!isRepeat(try click(count: 2, at: Self.now - 30)), "A double click from long ago")
+        #expect(ignores(try click(count: 2, at: Self.now - Self.interval)), "Still inside the interval")
+        #expect(!ignores(try click(count: 2, at: Self.now - Self.interval - 0.01)), "Just past the interval")
+        #expect(!ignores(try click(count: 3, at: Self.now - 30)), "A burst from long ago")
     }
 
     @Test("The interval follows the double-click speed set on this Mac")
     func followsSystemInterval() throws {
-        let slow = try click(count: 2, at: Self.now - 1.5)
-        #expect(!DoubleClickGuard.isRepeatClick(slow, now: Self.now, doubleClickInterval: 0.5))
-        #expect(DoubleClickGuard.isRepeatClick(slow, now: Self.now, doubleClickInterval: 2))
+        let slow = try #require(DoubleClickGuard.Click(try click(count: 2, at: Self.now - 1.5)))
+        #expect(!DoubleClickGuard.ignores(slow, turnsOff: false, now: Self.now, doubleClickInterval: 0.5,
+                                          lastAction: nil))
+        #expect(DoubleClickGuard.ignores(slow, turnsOff: false, now: Self.now, doubleClickInterval: 2,
+                                         lastAction: nil))
     }
 
-    @Test("A guarded action runs on a single click or a key press and never on a repeat click")
+    @Test("A guarded action runs on a single click or a key press and never on the second click")
     func guardedActionRunsOnce() throws {
-        var event: NSEvent?
+        let clock = TestClock()
+        let clickGuard = clock.makeGuard()
         var runs = 0
-        let press = DoubleClickGuard.guarded({ runs += 1 }, currentEvent: { event }, now: { Self.now },
-                                            doubleClickInterval: { Self.interval })
 
-        event = try click(count: 1, at: Self.now)
-        press()
+        clock.event = try click(count: 1, at: clock.now)
+        clickGuard.run { runs += 1 }
         #expect(runs == 1, "The first click acts at once")
-        event = try click(count: 2, at: Self.now)
-        press()
+        clock.advance(0.2)
+        clock.event = try click(count: 2, at: clock.now)
+        clickGuard.run { runs += 1 }
         #expect(runs == 1, "The second click of the double click is ignored")
-        event = try click(count: 3, at: Self.now)
-        press()
-        #expect(runs == 1, "So is a third")
-        event = nil
-        press()
+        clock.advance(0.2)
+        clock.event = try click(count: 3, at: clock.now)
+        clickGuard.run { runs += 1 }
+        #expect(runs == 1, "So is a third that would turn something on")
+        clock.event = nil
+        clickGuard.run { runs += 1 }
         #expect(runs == 2, "An accessibility press acts at once")
-        event = try click(count: 1, at: Self.now)
-        press()
+        clock.advance(1)
+        clock.event = try click(count: 1, at: clock.now)
+        clickGuard.run { runs += 1 }
         #expect(runs == 3, "A later single click acts")
+    }
+
+    /// The mistaken first click turns the control on: Unmute speech, Show mascot window or Start listening. Every fast
+    /// click after it lands on the same spot, now Mute, Hide or Stop, then on the turn-on title again, and so on.
+    @Test("Mashing a control after a mistaken click always ends with it off", arguments: 3...8)
+    func mashingEndsOff(clicks: Int) throws {
+        let clock = TestClock()
+        let clickGuard = clock.makeGuard()
+        var isOn = false
+        for count in 1...clicks {
+            clock.event = try click(count: count, at: clock.now)
+            clickGuard.run(turnsOff: isOn) { isOn.toggle() }
+            clock.advance(0.3)
+        }
+        #expect(!isOn, "\(clicks) fast clicks leave it off")
+    }
+
+    @Test("Mashing Mute speech after a mistaken Unmute speech leaves speech muted", arguments: 3...6)
+    func mashingMutes(clicks: Int) throws {
+        let preferences = try TestPreferences()
+        defer { preferences.remove() }
+        let session = PreviewSession(preferences: preferences.defaults,
+                                     characterStorage: preferences.folder.appending(path: "Characters"))
+        session.toggleMute()
+        try #require(session.isMuted)
+
+        let clock = TestClock()
+        let clickGuard = clock.makeGuard()
+        for count in 1...clicks {
+            clock.event = try click(count: count, at: clock.now)
+            clickGuard.run(turnsOff: !session.isMuted, session.toggleMute)
+            clock.advance(0.3)
+        }
+        #expect(session.isMuted)
+    }
+
+    /// The main thread was busy for longer than the double-click interval, so both clicks of a double click on Resume
+    /// waited in the queue. The second one is old by the time it is handled, which once made it look like a leftover.
+    @Test("A double click that waited out a stall acts once")
+    func queuedDoubleClick() throws {
+        let clock = TestClock()
+        let clickGuard = clock.makeGuard()
+        var resumes = 0
+        var shows = 0
+        let first = try click(count: 1, at: clock.now)
+        let second = try click(count: 2, at: clock.now + 0.2)
+
+        clock.advance(0.7)
+        clock.event = first
+        clickGuard.run { resumes += 1 }
+        clock.advance(0.01)
+        clock.event = second
+        clickGuard.run { shows += 1 }
+        #expect(resumes == 1)
+        #expect(shows == 0, "The second click was made before Resume ran, so it was aimed at Resume")
+    }
+
+    @Test("A second single click made during a stall does not press what the first one put there")
+    func queuedSecondSingleClick() throws {
+        let clock = TestClock()
+        let clickGuard = clock.makeGuard()
+        var runs = 0
+        let first = try click(count: 1, at: clock.now)
+        // Past the double-click interval, so AppKit counts it as a new single click.
+        let second = try click(count: 1, at: clock.now + 0.8)
+
+        clock.advance(1)
+        clock.event = first
+        clickGuard.run { runs += 1 }
+        clock.advance(0.01)
+        clock.event = second
+        clickGuard.run { runs += 1 }
+        #expect(runs == 1, "The second click was made while the window still showed the old control")
+
+        clock.advance(0.6)
+        clock.event = try click(count: 1, at: clock.now)
+        clickGuard.run { runs += 1 }
+        #expect(runs == 2, "A click made after the change acts")
+        // VoiceOver then presses with that click still current. The click already pressed a control, so this press
+        // came from somewhere else and acts at once.
+        clock.advance(0.1)
+        clickGuard.run { runs += 1 }
+        #expect(runs == 3)
+    }
+
+    @Test("An accessibility press acts even when the leftover click was one the guard ignored")
+    func leftoverIgnoredClick() throws {
+        let clock = TestClock()
+        let clickGuard = clock.makeGuard()
+        var runs = 0
+        let first = try click(count: 1, at: clock.now)
+        let second = try click(count: 2, at: clock.now + 0.2)
+        clock.advance(0.7)
+        clock.event = first
+        clickGuard.run { runs += 1 }
+        clock.event = second
+        clickGuard.run { runs += 1 }
+        try #require(runs == 1)
+
+        // No event came after the ignored click, so a Voice Control press sees it again.
+        clock.advance(5)
+        clickGuard.run { runs += 1 }
+        #expect(runs == 2)
     }
 
     @Test("A guarded action reads the app's current event when pressed")
     func readsCurrentEvent() throws {
         var runs = 0
-        let press = DoubleClickGuard.guarded { runs += 1 }
+        let clickGuard = DoubleClickGuard()
         let uptime = ProcessInfo.processInfo.systemUptime
 
         try makeCurrent(click(count: 2, at: uptime))
-        press()
+        clickGuard.run { runs += 1 }
         #expect(runs == 0, "A fresh second click from AppKit's event queue is ignored")
-        try makeCurrent(click(count: 1, at: uptime))
-        press()
+        try makeCurrent(click(count: 1, at: ProcessInfo.processInfo.systemUptime))
+        clickGuard.run { runs += 1 }
         #expect(runs == 1)
     }
 
-    /// The still-off row's Dismiss is a borderless button, which SwiftUI backs with an AppKit control, so a test can
-    /// press it with the current event set. SwiftUI draws the row's other buttons itself, and no synthetic event
-    /// pressed those in an offscreen window (probe, 2026-12-16), so the UI tests double-click Resume on CI instead.
+    /// The still-off row's Dismiss is a borderless button, which SwiftUI backed with an AppKit control on macOS
+    /// 27.0.1, so a test can press it with the current event set. SwiftUI draws the row's other buttons itself there,
+    /// and no synthetic event pressed those in an offscreen window (probe, 2026-12-16). The hosted runner is on
+    /// macOS 26, where the bordered buttons may be AppKit controls too, so Dismiss is picked by its place, not by count.
     @Test("A double click that lands on the still-off row's Dismiss leaves the row")
     func dismissIgnoresSecondClick() async throws {
         let preferences = try TestPreferences()
@@ -122,27 +236,34 @@ struct DoubleClickGuardTests {
             .defaultAppStorage(preferences.defaults)
             .frame(width: 640))
         let content = try #require(window.contentView)
-        // Wait for SwiftUI to lay out its AppKit control. Without a microphone the row offers no listening button.
+        // Wait for SwiftUI to lay out its AppKit controls. Without a microphone the row offers no listening button.
         var controls = [NSControl]()
         for _ in 0..<100 where controls.isEmpty {
             content.layoutSubtreeIfNeeded()
             controls = Self.controls(in: content)
             if controls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         }
-        let dismiss = try #require(controls.count == 1 ? controls.first : nil, "Dismiss is the row's only AppKit control")
+        guard let dismiss = Self.dismiss(among: controls, in: content) else {
+            withKnownIssue("SwiftUI drew Dismiss itself on this macOS, so no AppKit control can be pressed") {
+                Issue.record("No AppKit control at the row's trailing top")
+            }
+            return
+        }
 
         let uptime = ProcessInfo.processInfo.systemUptime
         try makeCurrent(click(count: 2, at: uptime))
         dismiss.performClick(nil)
         #expect(!session.stillOffAfterResume.isEmpty, "The second click of a double click leaves the row")
-        try makeCurrent(click(count: 1, at: uptime))
+        try makeCurrent(click(count: 1, at: ProcessInfo.processInfo.systemUptime))
         dismiss.performClick(nil)
         #expect(session.stillOffAfterResume.isEmpty, "A single click dismisses it")
         #expect(session.isMuted && !session.isCaptureVisible, "Dismiss turns nothing back on")
     }
 
-    private func isRepeat(_ event: NSEvent?) -> Bool {
-        DoubleClickGuard.isRepeatClick(event, now: Self.now, doubleClickInterval: Self.interval)
+    private func ignores(_ event: NSEvent, turnsOff: Bool = false) -> Bool {
+        guard let click = DoubleClickGuard.Click(event) else { return false }
+        return DoubleClickGuard.ignores(click, turnsOff: turnsOff, now: Self.now, doubleClickInterval: Self.interval,
+                                        lastAction: nil)
     }
 
     private func click(_ type: NSEvent.EventType = .leftMouseUp, count: Int, at timestamp: TimeInterval) throws
@@ -156,10 +277,37 @@ struct DoubleClickGuardTests {
     private func makeCurrent(_ event: NSEvent) throws {
         NSApp.postEvent(event, atStart: true)
         let dequeued = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true)
-        try #require(dequeued?.type == event.type && NSApp.currentEvent?.clickCount == event.clickCount)
+        // The queue can round an event time in its last digits: 6e-11 seconds off in a probe on 2026-12-16.
+        let current = try #require(NSApp.currentEvent)
+        try #require(dequeued?.type == event.type && abs(current.timestamp - event.timestamp) < 0.001)
     }
 
     private static func controls(in view: NSView) -> [NSControl] {
         (view as? NSControl).map { [$0] } ?? view.subviews.flatMap(controls(in:))
+    }
+
+    /// Dismiss sits alone at the trailing end of the heading line. Every part's button is on a line below it, so the
+    /// control that reaches furthest to the trailing side, among those on the top line, is Dismiss.
+    private static func dismiss(among controls: [NSControl], in content: NSView) -> NSControl? {
+        let frames = controls.map { content.convert($0.bounds, from: $0) }
+        let top: (CGRect) -> CGFloat = { content.isFlipped ? $0.minY : content.bounds.height - $0.maxY }
+        guard let highest = frames.map(top).min() else { return nil }
+        return zip(controls, frames)
+            .filter { top($0.1) < highest + 8 }
+            .max { $0.1.maxX < $1.1.maxX }?.0
+    }
+}
+
+/// A test clock and current event for a guard of its own, so no test touches the guard the app's buttons share.
+@MainActor
+private final class TestClock {
+    var now: TimeInterval = 1_000
+    var event: NSEvent?
+
+    func advance(_ seconds: TimeInterval) { now += seconds }
+
+    func makeGuard() -> DoubleClickGuard {
+        DoubleClickGuard(currentEvent: { [unowned self] in event }, now: { [unowned self] in now },
+                         doubleClickInterval: { 0.5 })
     }
 }

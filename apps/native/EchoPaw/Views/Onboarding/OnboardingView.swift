@@ -229,7 +229,7 @@ struct OnboardingView: View {
             obsStep(1) {
                 Text("Show the mascot window that OBS captures.")
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle",
-                       action: DoubleClickGuard.guarded(session.toggleCapture))
+                       action: DoubleClickGuard.guarded(turnsOff: session.isCaptureVisible, session.toggleCapture))
                     .disabled(session.character == nil || session.isStopped)
             }
             obsStep(2) {
@@ -317,7 +317,7 @@ struct OnboardingView: View {
 
     private var testSoundButton: some View {
         Button(session.testOutputActionTitle, systemImage: session.audio.isPlaying ? "stop.fill" : "play.fill",
-               action: DoubleClickGuard.guarded {
+               action: DoubleClickGuard.guarded(turnsOff: session.audio.isPlaying) {
                    session.toggleTestOutput()
                    if session.audio.isPlaying { wolfPlayed = true }
                })

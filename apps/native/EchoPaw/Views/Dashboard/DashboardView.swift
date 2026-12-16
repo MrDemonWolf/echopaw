@@ -234,7 +234,7 @@ struct SessionDashboard: View {
                 Label(PreviewSession.modeLabel, systemImage: "bubble.left.and.bubble.right")
             } trailing: {
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle",
-                       action: DoubleClickGuard.guarded(session.toggleCapture))
+                       action: DoubleClickGuard.guarded(turnsOff: session.isCaptureVisible, session.toggleCapture))
                     .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
                     .disabled(session.character == nil || session.isStopped)
             } detail: {
