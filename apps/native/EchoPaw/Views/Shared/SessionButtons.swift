@@ -1,0 +1,100 @@
+//
+//  SessionButtons.swift
+//  EchoPaw
+//
+//  Created by Nathanial Henniges on 2026-12-16.
+//  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
+//
+
+import SwiftUI
+
+/// A button label that keeps the width of its widest title, so the controls after it stay put when the title changes.
+/// On the 2026-12-16 tour, Try Talk… moved from x 460 to x 472 when Mute speech became Unmute speech (design review
+/// round 2, A11). The other titles are drawn hidden, and the button sets its accessibility name to the shown title.
+struct SteadyLabel: View {
+    struct Variant: Equatable {
+        let title: String
+        let systemImage: String
+    }
+
+    let current: Variant
+    let variants: [Variant]
+
+    var body: some View {
+        ZStack {
+            ForEach(variants.indices, id: \.self) { index in
+                Label(variants[index].title, systemImage: variants[index].systemImage)
+                    .hidden()
+                    .accessibilityHidden(true)
+            }
+            Label(current.title, systemImage: current.systemImage)
+        }
+    }
+}
+
+/// Mute speech or Unmute speech. The symbol shows the current state, the convention the design review kept.
+struct MuteSpeechButton: View {
+    static let mute = SteadyLabel.Variant(title: "Mute speech", systemImage: "speaker.wave.2")
+    static let unmute = SteadyLabel.Variant(title: "Unmute speech", systemImage: "speaker.slash")
+
+    let session: PreviewSession
+
+    var body: some View {
+        let current = session.isMuted ? Self.unmute : Self.mute
+        Button(action: session.toggleMute) {
+            SteadyLabel(current: current, variants: [Self.mute, Self.unmute])
+        }
+        .accessibilityLabel(current.title)
+        .disabled(session.isStopped)
+    }
+}
+
+/// Start listening or Stop listening, with the input and the mouth switch saved on Microphone. Listening starts off at
+/// every launch, and only a person choosing this button or the one on Microphone turns it on. The first start asks
+/// macOS for microphone access.
+struct ListeningButton: View {
+    static let start = SteadyLabel.Variant(title: "Start listening", systemImage: "waveform.slash")
+    static let stop = SteadyLabel.Variant(title: "Stop listening", systemImage: "waveform")
+    static let cancel = SteadyLabel.Variant(title: "Cancel listening", systemImage: "waveform")
+
+    /// The title and symbol for a microphone state. The symbol shows the current state, as Mute speech does.
+    static func variant(for state: LocalMicrophone.State) -> SteadyLabel.Variant {
+        switch state {
+        case .off: start
+        case .starting: cancel
+        case .listening: stop
+        }
+    }
+
+    let mic: LocalMicrophone
+    let session: PreviewSession
+    @AppStorage("micInput") private var input = ""
+    @AppStorage("micFollowsVoice") private var followsVoice = true
+
+    var body: some View {
+        let current = Self.variant(for: mic.state)
+        Button(action: toggle) {
+            SteadyLabel(current: current, variants: [Self.start, Self.stop, Self.cancel])
+        }
+        .accessibilityLabel(current.title)
+        // The same rule as Start listening on Microphone.
+        .disabled(session.isStopped || mic.isTalkActive || mic.requestingTalkAccess || (mic.state == .off && !followsVoice))
+        .help(help)
+    }
+
+    private var help: String {
+        if mic.state != .off { return "Turn off microphone listening" }
+        if session.isStopped { return "Resume first to start listening." }
+        if mic.isTalkActive || mic.requestingTalkAccess { return "Finish Talk to start listening." }
+        if !followsVoice { return "Turn on Move my character’s mouth when I speak on Microphone to start listening." }
+        return "Move your character’s mouth when you speak. Listening stays on this Mac."
+    }
+
+    private func toggle() {
+        if mic.state != .off {
+            mic.stop()
+        } else {
+            mic.start(deviceID: input, followsVoice: followsVoice, phrase: nil)
+        }
+    }
+}

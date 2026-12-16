@@ -143,11 +143,22 @@ final class WorkspaceTests: XCTestCase {
         app.launch()
         openSidebarPage("Dashboard", in: app)
         let window = app.windows["dashboard"]
-        XCTAssertTrue(window.buttons["Play sample line"].exists)
+        XCTAssertTrue(window.buttons["Play sample line"].waitForExistence(timeout: 5))
+        // Listening starts off at launch. The Dashboard offers Start listening and its state line says Off, and
+        // nothing here asks for microphone access, which this launch forbids.
+        XCTAssertTrue(window.buttons["Start listening"].waitForExistence(timeout: 5))
+        let listening = window.descendants(matching: .any).matching(identifier: "session.state.listening").firstMatch
+        XCTAssertTrue(listening.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForValue("Off", of: listening), "The state line should say the microphone is off")
+        let mascot = window.descendants(matching: .any).matching(identifier: "session.state.mascotWindow").firstMatch
+        XCTAssertTrue(waitForValue("Hidden", of: mascot), "The state line should say the mascot window is hidden")
+        let speech = window.descendants(matching: .any).matching(identifier: "session.state.speech").firstMatch
+        XCTAssertTrue(waitForValue("On", of: speech), "The state line should say speech is on")
         keepScreenshot("Dashboard rehearsal", of: window)
         window.buttons["Try Talk…"].click()
+        // The Dashboard has its own Start listening, so wait for the page to change before looking for Microphone's.
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Microphone", timeout: 5))
         XCTAssertTrue(window.buttons["Start listening"].waitForExistence(timeout: 5))
-        XCTAssertEqual(window.title, "Microphone")
         // The Talk row depends on this Mac's permissions: granted, not yet asked, or denied, which opens Settings.
         let talkTitles = ["Start Talk", "Allow microphone and speech access…", "Open Privacy & Security…"]
         let talkEntry = window.buttons
@@ -456,7 +467,7 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertNotEqual(blinkPicker.value as? String, filename)
 
             openSidebarPage("Dashboard", in: app)
-            for title in ["Play sample line", "Mute speech", "Show mascot window", "Emergency stop"] {
+            for title in ["Play sample line", "Mute speech", "Start listening", "Show mascot window", "Emergency stop"] {
                 let control = window.buttons[title]
                 // The detail column swaps pages after the click, so wait instead of reading one snapshot. Run
                 // 49784165689 (2026-12-16) read Play sample line as not hittable mid-swap in light only.

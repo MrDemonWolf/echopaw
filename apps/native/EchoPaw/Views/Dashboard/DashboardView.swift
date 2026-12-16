@@ -87,8 +87,7 @@ struct DashboardView: View {
                     // Resume lives in the Rehearsal stopped banner and the Session menu.
                     ToolbarItemGroup(placement: .primaryAction) {
                         if mic.state != .off {
-                            Button(mic.state == .starting ? "Cancel listening" : "Stop listening",
-                                   systemImage: "mic.fill", action: mic.stop)
+                            Button(ListeningButton.variant(for: mic.state).title, systemImage: "mic.fill", action: mic.stop)
                                 .labelStyle(.iconOnly)
                                 .help("Turn off microphone listening")
                         }
@@ -202,6 +201,8 @@ struct DashboardView: View {
             }
         }
         .formStyle(.grouped)
+        // The Dashboard state line and listening button read the microphone from here.
+        .environment(mic)
     }
 
     private func pageLink(_ page: WorkspacePage) -> some View {
@@ -228,6 +229,7 @@ struct SessionDashboard: View {
                         .font(BrandType.heading)
                         .lineLimit(2)
                         .accessibilityAddTraits(.isHeader)
+                    SessionStateLine(session: session)
                 }
                 Spacer(minLength: 0)
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
@@ -300,9 +302,12 @@ struct SessionDashboard: View {
     }
 }
 
+/// The control row under the stage: Play sample line, Mute speech, Start listening when a microphone is in the
+/// environment, and Try Talk… on the Dashboard, with the Playback status at the trailing edge.
 struct SessionControls: View {
     let session: PreviewSession
     var tryTalk: (() -> Void)? = nil
+    @Environment(LocalMicrophone.self) private var mic: LocalMicrophone?
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -322,10 +327,12 @@ struct SessionControls: View {
     private var playback: some View {
         HStack(spacing: EP.space2) {
             TalkingButton(session: session)
-            Button(session.isMuted ? "Unmute speech" : "Mute speech",
-                   systemImage: session.isMuted ? "speaker.slash" : "speaker.wave.2",
-                   action: session.toggleMute)
-                .disabled(session.isStopped)
+            MuteSpeechButton(session: session)
+            // Listening is the start-of-stream action, so it sits here as well as on Microphone (design review
+            // round 2, C4).
+            if let mic {
+                ListeningButton(mic: mic, session: session)
+            }
             if let tryTalk {
                 Button("Try Talk…", systemImage: "mic", action: tryTalk)
                     .help("Open local microphone rehearsal")

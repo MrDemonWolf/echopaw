@@ -76,6 +76,11 @@ final class PreviewSession {
         let date: Date
     }
 
+    /// The parts of a session that a streamer turns on and off, and that Emergency stop turns off.
+    enum SessionPart: CaseIterable, Sendable {
+        case mascotWindow, listening, speech
+    }
+
     /// What closed the eyes.
     private enum Blink {
         /// Auto-blink. The OBS mascot window always shows it, and the in-app preview pauses it under Reduce Motion.
