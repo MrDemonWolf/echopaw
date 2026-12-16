@@ -298,8 +298,11 @@ struct PreviewSessionTests {
         #expect(session.isMuted)
         #expect(session.stillOffAfterResume == [.mascotWindow], "Muting again is a choice, so speech stays off the list")
 
+        #expect(session.stillOffSlots == [.mascotWindow, .listening, .speech], "Every part keeps its place")
+
         session.dismissStillOff()
         #expect(session.stillOffAfterResume.isEmpty)
+        #expect(session.stillOffSlots.isEmpty)
         #expect(session.isMuted)
         #expect(!session.isCaptureVisible)
 
@@ -308,6 +311,38 @@ struct PreviewSessionTests {
         #expect(session.stillOffAfterResume.count == 3)
         session.emergencyStop()
         #expect(session.stillOffAfterResume.isEmpty, "A new stop replaces the list with the banner")
+        #expect(session.stillOffSlots.isEmpty)
+    }
+
+    /// A part that comes back on keeps its place, so the second press of a fast double click lands on its note and
+    /// never on the next button (Show mascot window then Start listening, or Start listening then Unmute speech).
+    @Test("The still-off row keeps each part in its place until every part is back on")
+    func stillOffRowKeepsPlaces() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        let mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }) { _ in }
+        let all: [PreviewSession.SessionPart] = [.mascotWindow, .listening, .speech]
+        session.emergencyStop()
+        session.resume()
+        #expect(StillOffRow.slots(session: session, mic: mic, followsVoice: true) == all)
+
+        session.toggleCapture()
+        try #require(session.isCaptureVisible)
+        #expect(StillOffRow.slots(session: session, mic: mic, followsVoice: true) == all)
+        #expect(StillOffRow.parts(session: session, mic: mic, followsVoice: true) == [.listening, .speech])
+
+        session.toggleMute()
+        #expect(StillOffRow.slots(session: session, mic: mic, followsVoice: true) == all)
+        #expect(StillOffRow.parts(session: session, mic: mic, followsVoice: true) == [.listening])
+
+        session.toggleCapture()
+        #expect(StillOffRow.slots(session: session, mic: mic, followsVoice: true) == all, "Hiding it again moves nothing")
+        #expect(StillOffRow.parts(session: session, mic: mic, followsVoice: true) == [.listening])
+
+        session.markBackOn(.listening)
+        #expect(StillOffRow.slots(session: session, mic: mic, followsVoice: true).isEmpty, "The row goes once all are on")
+        #expect(StillOffRow.backOnTitle(for: .mascotWindow, namesPart: true) == "Mascot window back on")
     }
 
     /// Talk also sets the microphone to Listening locally, but only mouth movement takes listening off the list,

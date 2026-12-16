@@ -36,21 +36,30 @@ extension PreviewSession.SessionPart {
 
     /// Reads the part's state from the session and the microphone. Without a microphone, listening reads Off.
     @MainActor func status(session: PreviewSession, mic: LocalMicrophone?) -> Status {
-        let listening = mic?.state ?? .off
-        return switch self {
-        case .mascotWindow:
-            session.isCaptureVisible
-                ? Status(state: "Open", symbol: "macwindow.on.rectangle", isOn: true)
-                : Status(state: "Hidden", symbol: "macwindow", isOn: false)
-        case .listening:
-            // The same words as the Listening row on Microphone: Off, Starting… or Listening locally.
-            Status(state: listening.rawValue, symbol: listening == .off ? "waveform.slash" : "waveform",
-                   isOn: listening != .off)
-        case .speech:
-            session.isMuted
-                ? Status(state: "Muted", symbol: "speaker.slash", isOn: false)
-                : Status(state: "On", symbol: "speaker.wave.2", isOn: true)
+        switch self {
+        case .mascotWindow: session.isCaptureVisible ? Self.windowOpen : Self.windowHidden
+        case .listening: Self.listeningStatus(mic?.state ?? .off)
+        case .speech: session.isMuted ? Self.speechMuted : Self.speechOn
         }
+    }
+
+    /// Every status the part can show, so the still-off row can hold a state label at its widest.
+    var statuses: [Status] {
+        switch self {
+        case .mascotWindow: [Self.windowHidden, Self.windowOpen]
+        case .listening: [LocalMicrophone.State.off, .starting, .listening].map(Self.listeningStatus)
+        case .speech: [Self.speechMuted, Self.speechOn]
+        }
+    }
+
+    private static let windowOpen = Status(state: "Open", symbol: "macwindow.on.rectangle", isOn: true)
+    private static let windowHidden = Status(state: "Hidden", symbol: "macwindow", isOn: false)
+    private static let speechOn = Status(state: "On", symbol: "speaker.wave.2", isOn: true)
+    private static let speechMuted = Status(state: "Muted", symbol: "speaker.slash", isOn: false)
+
+    /// The same words as the Listening row on Microphone: Off, Starting… or Listening locally.
+    private static func listeningStatus(_ state: LocalMicrophone.State) -> Status {
+        Status(state: state.rawValue, symbol: state == .off ? "waveform.slash" : "waveform", isOn: state != .off)
     }
 }
 
@@ -77,8 +86,28 @@ struct SessionStateLabel: View {
     let status: PreviewSession.SessionPart.Status
     /// Keeps identifiers unique when the state line and the still-off row show at once.
     var identifierPrefix = "session.state."
+    /// Takes the width of the part's widest state, so what follows stays put when the state changes.
+    var holdsWidestState = false
 
     var body: some View {
+        ZStack(alignment: .leading) {
+            if holdsWidestState {
+                ForEach(part.statuses, id: \.state) { label(for: $0).hidden() }
+            }
+            label(for: status)
+        }
+        .font(.callout)
+        .fixedSize()
+        // One element, named for the part, with the state as its value. A SwiftUI element that ignores its children
+        // needs the static text trait, or macOS drops the value, as measured on the Twitch code row (2026-12-16).
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(part.name)
+        .accessibilityValue(status.state)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityIdentifier(identifierPrefix + part.identifier)
+    }
+
+    private func label(for status: PreviewSession.SessionPart.Status) -> some View {
         Label {
             HStack(spacing: EP.space1) {
                 Text(part.name)
@@ -90,14 +119,5 @@ struct SessionStateLabel: View {
             Image(systemName: status.symbol)
                 .foregroundStyle(.secondary)
         }
-        .font(.callout)
-        .fixedSize()
-        // One element, named for the part, with the state as its value. A SwiftUI element that ignores its children
-        // needs the static text trait, or macOS drops the value, as measured on the Twitch code row (2026-12-16).
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(part.name)
-        .accessibilityValue(status.state)
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityIdentifier(identifierPrefix + part.identifier)
     }
 }

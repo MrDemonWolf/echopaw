@@ -141,11 +141,17 @@ final class WorkspaceTests: XCTestCase {
         let stillOff = window.descendants(matching: .any).matching(identifier: "session.stillOff").firstMatch
         XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Dashboard should list what is still off")
         XCTAssertTrue(window.buttons["stillOff.mascotWindow"].waitForExistence(timeout: 5))
-        XCTAssertTrue(window.buttons["stillOff.listening"].waitForExistence(timeout: 5))
+        let startListening = window.buttons["stillOff.listening"]
+        XCTAssertTrue(startListening.waitForExistence(timeout: 5))
         let unmute = window.buttons["stillOff.speech"]
         XCTAssertTrue(unmute.waitForExistence(timeout: 5))
+        let listeningFrame = startListening.frame
         unmute.click()
-        XCTAssertTrue(unmute.waitForNonExistence(timeout: 5), "Speech leaves the list once it is back on")
+        // Speech keeps its place as a note, so nothing in the row moves under the pointer.
+        XCTAssertTrue(unmute.waitForNonExistence(timeout: 5), "Speech has no button once it is back on")
+        let speechBackOn = window.descendants(matching: .any).matching(identifier: "stillOff.backOn.speech").firstMatch
+        XCTAssertTrue(speechBackOn.waitForExistence(timeout: 5), "Speech keeps its place in the row")
+        XCTAssertEqual(startListening.frame, listeningFrame, "The row keeps its layout")
         XCTAssertTrue(window.buttons["Mute speech"].waitForExistence(timeout: 5))
         XCTAssertTrue(stillOff.exists, "The mascot window and listening are still off")
         sidebar.staticTexts["Character"].click()

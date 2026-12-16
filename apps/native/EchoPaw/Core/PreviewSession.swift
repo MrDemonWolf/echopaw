@@ -152,6 +152,9 @@ final class PreviewSession {
     /// B2). Listening is listed every time, because the microphone belongs to the app, and leaves only once mouth
     /// movement is listening, not for a Talk turn.
     private(set) var stillOffAfterResume: [SessionPart] = []
+    /// Every part Resume listed, in display order. The still-off row keeps a place for each until Dismiss or until
+    /// all are back on, so a button never slides under the pointer when the part before it turns on.
+    private(set) var stillOffSlots: [SessionPart] = []
     private var previewVisible = false
 
     var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -206,7 +209,9 @@ final class PreviewSession {
     static let stoppedMenuBarLabel = "EchoPaw, stopped"
 
     var testOutputActionTitle: String { audio.isPlaying ? "Stop sample line" : "Play sample line" }
-    var captureActionTitle: String { isCaptureVisible ? "Hide mascot window" : "Show mascot window" }
+    static let showWindowTitle = "Show mascot window"
+    static let hideWindowTitle = "Hide mascot window"
+    var captureActionTitle: String { isCaptureVisible ? Self.hideWindowTitle : Self.showWindowTitle }
 
     /// The pose the in-app preview shows. Reduce Motion keeps its eyes open through automatic blinks,
     /// while Preview blink still closes them.
@@ -589,6 +594,7 @@ final class PreviewSession {
         guard !isStopped else { return }
         isStopped = true
         stillOffAfterResume = []
+        stillOffSlots = []
         isMuted = true
         isMicrophoneActive = false
         audio.stop()
@@ -602,7 +608,8 @@ final class PreviewSession {
         guard isStopped else { return }
         isStopped = false
         // A stop turns off the mascot window, listening and speech, and Resume brings none of them back.
-        stillOffAfterResume = SessionPart.allCases
+        stillOffSlots = SessionPart.allCases
+        stillOffAfterResume = stillOffSlots
         scheduleBlinking()
         record("Resumed")
     }
@@ -611,11 +618,13 @@ final class PreviewSession {
     /// back, because that was the streamer's choice.
     func markBackOn(_ part: SessionPart) {
         stillOffAfterResume.removeAll { $0 == part }
+        if stillOffAfterResume.isEmpty { stillOffSlots = [] }
     }
 
     /// Hides the still-off list. It turns nothing on.
     func dismissStillOff() {
         stillOffAfterResume = []
+        stillOffSlots = []
     }
 
     func toggleCapture() {
