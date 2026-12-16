@@ -88,6 +88,8 @@ struct EchoPawApp: App {
         let mic = LocalMicrophone(preferences: defaults, activity: onMicrophoneActivity)
         #endif
         session.onPlaybackChange = { [weak mic] in mic?.setPlaying($0) }
+        // The still-off list hears mouth movement start from any control, also with the workspace closed.
+        mic.onMouthListening = { [weak session] in session?.markBackOn(.listening) }
         _session = State(initialValue: session)
         _mic = State(initialValue: mic)
         let store = KeychainSecretStore(service: service)

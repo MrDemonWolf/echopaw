@@ -310,6 +310,35 @@ struct PreviewSessionTests {
         #expect(session.stillOffAfterResume.isEmpty, "A new stop replaces the list with the banner")
     }
 
+    /// Talk also sets the microphone to Listening locally, but only mouth movement takes listening off the list,
+    /// from any control and with or without the workspace window, through the hook EchoPawApp sets.
+    @Test("A Talk turn leaves listening on the still-off list, and mouth movement takes it off")
+    func talkLeavesListeningStillOff() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        let mic = LocalMicrophone(authorize: { true }, authorizeSpeech: { true }, permissions: { .unknown },
+                                  discoverInputs: { [] }, preferences: fixture.preferences,
+                                  worker: ScriptedCapture([.ready])) { _ in }
+        defer { mic.stop() }
+        mic.onMouthListening = { [weak session] in session?.markBackOn(.listening) }
+        session.emergencyStop()
+        session.resume()
+
+        _ = try #require(mic.beginTalk(deviceID: "", preparePlayback: { .zero }, onEnd: {}))
+        try await waitUntil { mic.state == .listening }
+        #expect(session.stillOffAfterResume.contains(.listening), "A Talk turn is not mouth movement")
+        mic.endTalk()
+        #expect(mic.state == .off)
+        #expect(StillOffRow.parts(session: session, mic: mic, followsVoice: true).contains(.listening))
+
+        mic.startListening(followsVoice: true)
+        try await waitUntil { mic.state == .listening }
+        #expect(!session.stillOffAfterResume.contains(.listening))
+        mic.stop()
+        #expect(!session.stillOffAfterResume.contains(.listening), "Stopping again is a choice")
+    }
+
     @Test("The still-off row lists listening only while Start listening could run")
     func stillOffRowParts() throws {
         let fixture = try Fixture()
@@ -364,6 +393,14 @@ struct PreviewSessionTests {
             !before.contains(ObjectIdentifier($0)) && $0.title == MascotWindow.title
         })
         return try #require(panel.contentView as? NSImageView)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while !condition(), ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        try #require(condition())
     }
 
     @MainActor

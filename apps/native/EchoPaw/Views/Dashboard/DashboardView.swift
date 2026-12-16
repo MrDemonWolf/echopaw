@@ -136,10 +136,6 @@ struct DashboardView: View {
                 AccessibilityNotification.Announcement(StillOffRow.announcement(for: parts)).post()
             }
         }
-        // Listening can start on Dashboard or Microphone, both in this window, so the still-off list hears it here.
-        .onChange(of: mic.state) { _, state in
-            if state == .listening { session.markBackOn(.listening) }
-        }
         // One confirmation for both Change character and the Character menu, shown on any page.
         .confirmationDialog("Remove imported character?", isPresented: $session.isConfirmingCharacterRemoval) {
             Button("Remove character", role: .destructive, action: session.removeImportedCharacter)

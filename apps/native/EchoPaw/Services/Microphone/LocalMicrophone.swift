@@ -50,6 +50,10 @@ final class LocalMicrophone {
     @ObservationIgnored private var deadline: Task<Void, Never>?
     @ObservationIgnored private var discardTranscript: Task<Void, Never>?
     private var onTalkEnd: (() -> Void)?
+    /// Called each time listening that moves the mouth is ready, from any Start listening control, including the menu
+    /// bar item with the workspace closed. A Talk turn never calls it, so the still-off list keeps offering Start
+    /// listening after one.
+    @ObservationIgnored var onMouthListening: (() -> Void)?
     private let authorize: () async -> Bool
     private let authorizeSpeech: () async -> Bool
     private let readPermissions: () -> TalkPermissions
@@ -244,7 +248,10 @@ final class LocalMicrophone {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, generation == turn else { return }
                     switch event {
-                    case .ready: state = .listening
+                    case .ready:
+                        state = .listening
+                        // Talk launches with followsVoice false, so only mouth movement counts.
+                        if followsVoice { onMouthListening?() }
                     case .activity(let active): if followsVoice { activity(active) }
                     case .level(let level): if followsVoice { inputLevel = level }
                     case .keyword: message = .wakePhraseHeard

@@ -149,8 +149,8 @@ final class PreviewSession {
     var recentActivity: [String] { activityLog.map(\.event) }
     /// What Resume left off, in display order, so Dashboard and Character can list it. A part leaves once the
     /// streamer turns it back on, and Dismiss clears the rest. Nothing here turns anything on (design review round 2,
-    /// B2). Listening is listed every time, because the microphone belongs to the app, and the views hide it while
-    /// it is on.
+    /// B2). Listening is listed every time, because the microphone belongs to the app, and leaves only once mouth
+    /// movement is listening, not for a Talk turn.
     private(set) var stillOffAfterResume: [SessionPart] = []
     private var previewVisible = false
 
