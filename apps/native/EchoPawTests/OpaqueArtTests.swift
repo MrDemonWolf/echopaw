@@ -65,6 +65,26 @@ struct OpaqueArtTests {
         #expect(picked.idleHasOpaqueBorder == art.hasOpaqueBorder)
     }
 
+    /// The announcement used to follow the flag alone, so opaque art that replaced opaque art was silent.
+    @Test("Each opaque art gets its own announcement key, and transparent art none")
+    func announcementFollowsTheArt() throws {
+        let files = try ArtFolders()
+        defer { files.remove() }
+        try files.writePack(idle: .solid)
+        let session = files.session()
+        #expect(CharacterView.opaqueArtKey(for: session.character) == nil, "The starter wolf is transparent")
+
+        session.importCharacter(.success(files.pack))
+        let first = try #require(CharacterView.opaqueArtKey(for: session.character))
+        #expect(CharacterView.opaqueArtKey(for: session.character) == first, "Reading it again is no change")
+        session.importCharacter(.success(files.pack))
+        let second = try #require(CharacterView.opaqueArtKey(for: session.character))
+        #expect(second != first, "New opaque art is a new change")
+
+        session.useSample()
+        #expect(CharacterView.opaqueArtKey(for: session.character) == nil)
+    }
+
     @Test("Only the Idle image is sampled")
     func onlyIdleCounts() throws {
         let files = try ArtFolders()

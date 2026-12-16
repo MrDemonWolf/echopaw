@@ -50,7 +50,7 @@ struct TwitchSignInCodeRow: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(code, forType: .string)
                 copied = true
-                AccessibilityNotification.Announcement("Code copied").post()
+                VoiceOverAnnouncer.shared.announce("Code copied")
             }
         } label: {
             VStack(alignment: .leading, spacing: EP.space1) {

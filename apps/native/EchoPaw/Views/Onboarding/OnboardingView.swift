@@ -109,7 +109,7 @@ struct OnboardingView: View {
         .frame(minWidth: 500, minHeight: 370)
         .onChange(of: step) { _, _ in
             guard completion == nil else { return }
-            AccessibilityNotification.Announcement("\(Self.progressName). \(progressValue)").post()
+            VoiceOverAnnouncer.shared.announce("\(Self.progressName). \(progressValue)")
         }
     }
 
@@ -335,7 +335,7 @@ struct OnboardingView: View {
         completed = true
         step = .welcome
         wolfPlayed = false
-        AccessibilityNotification.Announcement(result.title).post()
+        VoiceOverAnnouncer.shared.announce(result.title)
     }
 }
 

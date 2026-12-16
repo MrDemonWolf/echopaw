@@ -128,11 +128,18 @@ struct CharacterView: View {
             }
         }
         .onChange(of: session.characterError) { _, error in
-            if let error { AccessibilityNotification.Announcement(error).post() }
+            if let error { VoiceOverAnnouncer.shared.announce(error) }
         }
-        .onChange(of: session.character?.idleHasOpaqueBorder) { _, opaque in
-            if opaque == true { AccessibilityNotification.Announcement(OpaqueArtNotice.message).post() }
+        .onChange(of: Self.opaqueArtKey(for: session.character)) { _, art in
+            if art != nil { VoiceOverAnnouncer.shared.announce(OpaqueArtNotice.message) }
         }
+    }
+
+    /// Which art the opaque-art notice is about, or nil when it does not show. Art that replaces other opaque art gets
+    /// its own key, so its notice is announced too. Before, the announcement followed the flag alone, which stayed true.
+    static func opaqueArtKey(for character: CharacterPack?) -> ObjectIdentifier? {
+        guard let character, character.idleHasOpaqueBorder else { return nil }
+        return ObjectIdentifier(character.idle)
     }
 
     private var imageSettings: some View {

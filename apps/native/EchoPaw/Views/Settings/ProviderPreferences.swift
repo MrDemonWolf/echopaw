@@ -217,6 +217,9 @@ private struct KeyEditor: View {
         .padding(EP.space6)
         .frame(width: 380)
         .interactiveDismissDisabled(saving)
+        .onChange(of: error) { _, error in
+            if let error { VoiceOverAnnouncer.shared.announce(error) }
+        }
         .onAppear { focused = true }
         .onDisappear {
             checkTask?.cancel()

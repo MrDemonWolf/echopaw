@@ -182,11 +182,11 @@ struct MicrophonePreferences: View {
         }
         .onChange(of: mic.state) { _, state in
             if mic.isTalkActive && state == .listening {
-                AccessibilityNotification.Announcement("Listening locally. Speak now.").post()
+                VoiceOverAnnouncer.shared.announce("Listening locally. Speak now.")
             }
         }
         .onChange(of: mic.rehearsalTranscript != nil) { _, heard in
-            if heard { AccessibilityNotification.Announcement(Self.wordsHeardAnnouncement).post() }
+            if heard { VoiceOverAnnouncer.shared.announce(Self.wordsHeardAnnouncement) }
         }
         .onDisappear { mic.cancelTalk() }
     }
