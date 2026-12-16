@@ -8,7 +8,7 @@ Quick Start has a welcome, a playable sample and an optional OBS check: **Welcom
 
 When **Play sample line** is dimmed, the line beside it names the reason and offers its fix: **Resume preview** after a stop, **Unmute speech** while muted, and on **Check OBS**, **Choose audio output** when the selected output is missing. The same reason view sits under the Character transport and on the Microphone **Sample line** row. Character leaves Resume to its **Rehearsal stopped** banner, and Microphone shows the stop as a reason only.
 
-The finish screen reports **Sample line played** or **Sample line skipped**, and **Picture and sound confirmed in OBS** or **OBS check skipped**. **Open Dashboard** closes Quick Start.
+The finish screen reports **Sample line played** or **Sample line skipped**, and **Picture and sound confirmed in OBS** or **OBS check skipped**. **Use your own art** closes Quick Start and opens Character. An optional **Practice the stop** says "This really stops sound, listening and the mascot window." **Try Emergency stop** names Shift-Command-K and runs the real stop, the real **Rehearsal stopped** banner offers **Resume preview**, and one line points to the EchoPaw menu bar item. Speech stays muted after Resume, so the finish screen offers **Unmute speech**. Nothing turns back on by itself, and practice never asks for microphone access. **Open Dashboard** closes Quick Start.
 
 Optional setup, window interactions and shortcuts live on the [docs site](../../apps/docs/src/content/docs/start/advanced-setup.md). Use **General → Reset EchoPaw…** to clear the app’s preferences and local copies of credentials. Reopen EchoPaw for a fresh Quick Start prompt. Manage online access in each provider account.
 

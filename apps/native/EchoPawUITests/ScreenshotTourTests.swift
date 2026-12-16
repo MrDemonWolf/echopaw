@@ -9,10 +9,11 @@
 import AppKit
 import XCTest
 
-/// Captures every workspace page, the onboarding welcome, the OBS mascot window and the stopped rehearsal in light
-/// and dark, so design reviews can see the app without running it. Shots are named tour-<appearance>-<size>-<page>
-/// with pages numbered in sidebar order, and CI uploads them as the ui-tour-screenshots artifact. The tour uses the
-/// starter wolf and a synthetic PNG, and it never signs in or calls a provider.
+/// Captures every workspace page, the onboarding welcome and finish screens, the OBS mascot window and the stopped
+/// rehearsal in light and dark, so design reviews can see the app without running it. Shots are named
+/// tour-<appearance>-<size>-<page> with pages numbered in sidebar order, and CI uploads them as the
+/// ui-tour-screenshots artifact. The tour uses the starter wolf and a synthetic PNG, and it never signs in or calls a
+/// provider.
 @MainActor
 final class ScreenshotTourTests: XCTestCase {
     private enum Page: String, CaseIterable {
@@ -61,7 +62,8 @@ final class ScreenshotTourTests: XCTestCase {
         try tourAtMinimumSize("light")
     }
 
-    /// The onboarding welcome, every sidebar page at the default window size, then the mascot window.
+    /// The onboarding welcome and finish screens, every sidebar page at the default window size, then the mascot
+    /// window.
     private func tourAtDefaultSize(_ appearance: String) {
         let app = launch(appearance)
         defer { app.terminate() }
@@ -73,6 +75,9 @@ final class ScreenshotTourTests: XCTestCase {
         guide.buttons["Skip setup"].click()
         let openDashboard = guide.buttons["Open Dashboard"]
         XCTAssertTrue(openDashboard.waitForExistence(timeout: 5))
+        // The finish screen with Practice the stop not pressed, so the pages after it keep sound on.
+        XCTAssertTrue(guide.buttons["Try Emergency stop"].waitForExistence(timeout: 5))
+        keep(guide, as: "tour-\(appearance)-default-08-onboarding-finish")
         openDashboard.click()
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
 

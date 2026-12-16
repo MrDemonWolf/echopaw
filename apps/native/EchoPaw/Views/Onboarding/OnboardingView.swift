@@ -251,19 +251,53 @@ struct OnboardingView: View {
 
     private func finish(_ completion: Completion) -> some View {
         VStack(alignment: .leading, spacing: EP.space4) {
-            HStack {
-                Image(systemName: completion.wolfPlayed ? "checkmark.circle.fill" : "minus.circle")
-                    .foregroundStyle(completion.wolfPlayed ? Color.accentColor : Color.secondary)
-                    .accessibilityHidden(true)
-                Text(completion.wolfPlayed ? "Sample line played" : "Sample line skipped")
-            }
-            HStack {
-                Image(systemName: completion.obsChecked ? "checkmark.circle.fill" : "minus.circle")
-                    .foregroundStyle(completion.obsChecked ? Color.accentColor : Color.secondary)
-                    .accessibilityHidden(true)
-                Text(completion.obsChecked ? "Picture and sound confirmed in OBS" : "OBS check skipped")
+            VStack(alignment: .leading, spacing: EP.space2) {
+                outcome(completion.wolfPlayed, done: "Sample line played", skipped: "Sample line skipped")
+                outcome(completion.obsChecked, done: "Picture and sound confirmed in OBS", skipped: "OBS check skipped")
             }
             Text("Play the sample line from Dashboard anytime. To run these steps again, choose Quick Start from Help or the EchoPaw menu bar item.")
+            Button("Use your own art") {
+                dismissWindow(id: Self.windowID)
+                showPage(.character)
+            }
+            .buttonStyle(.link)
+            practiceStop
+        }
+    }
+
+    private func outcome(_ isDone: Bool, done: String, skipped: String) -> some View {
+        HStack {
+            Image(systemName: isDone ? "checkmark.circle.fill" : "minus.circle")
+                .foregroundStyle(isDone ? Color.accentColor : Color.secondary)
+                .accessibilityHidden(true)
+            Text(isDone ? done : skipped)
+        }
+    }
+
+    /// An optional first stop, so the streamer's first Emergency stop does not happen live. It is the real stop with
+    /// the real banner, and only Resume preview in that banner brings the controls back.
+    private var practiceStop: some View {
+        VStack(alignment: .leading, spacing: EP.space2) {
+            Text("Practice the stop (optional)")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("This really stops sound, listening and the mascot window.")
+            HStack(spacing: EP.space3) {
+                Button("Try Emergency stop", systemImage: "stop.circle", action: session.emergencyStop)
+                    .disabled(session.isStopped)
+                Text("Shortcut: Shift-Command-K")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if session.isStopped {
+                StoppedBanner(session: session)
+            } else {
+                // Resume preview keeps speech muted, so say so here and offer the fix.
+                PlaybackReason(session: session, chooseOutput: { showPage(.audio) })
+            }
+            Text("You can also stop from the EchoPaw menu bar item while another app is in front.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 

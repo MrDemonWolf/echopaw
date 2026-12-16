@@ -282,6 +282,24 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(guide.staticTexts["Ready to rehearse"].waitForExistence(timeout: 5))
         XCTAssertTrue(guide.staticTexts["Sample line played"].exists)
         XCTAssertTrue(guide.staticTexts["OBS check skipped"].exists)
+
+        // Practice the stop runs the real Emergency stop and shows the real banner, still with no microphone prompt.
+        let tryStop = guide.buttons["Try Emergency stop"]
+        XCTAssertTrue(tryStop.waitForExistence(timeout: 5))
+        tryStop.click()
+        let banner = guide.descendants(matching: .any).matching(identifier: "session.stoppedBanner").firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Practice the stop should show the Rehearsal stopped banner")
+        XCTAssertTrue(tryStop.wait(for: \.isEnabled, toEqual: false, timeout: 5), "The stop stays, disabled")
+        let resume = guide.buttons["Resume preview"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        resume.click()
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(tryStop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        // Resume keeps speech muted, so the finish screen offers the fix and nothing unmutes by itself.
+        let unmute = guide.buttons["Unmute speech"]
+        XCTAssertTrue(unmute.waitForExistence(timeout: 5))
+        unmute.click()
+        XCTAssertTrue(unmute.waitForNonExistence(timeout: 5))
         XCTAssertFalse(guide.waitForNonExistence(timeout: 2))
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
@@ -304,8 +322,14 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(guide.staticTexts["Setup skipped"].waitForExistence(timeout: 5))
         XCTAssertTrue(guide.staticTexts["Sample line skipped"].exists)
         XCTAssertTrue(guide.staticTexts["OBS check skipped"].exists)
-        guide.buttons["Open Dashboard"].click()
+        // A link-styled button, so look it up by name whatever role it reports.
+        let ownArt = guide.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR title == %@", "Use your own art", "Use your own art"))
+            .firstMatch
+        XCTAssertTrue(ownArt.waitForExistence(timeout: 5))
+        ownArt.click()
         XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.windows["dashboard"].wait(for: \.title, toEqual: "Character", timeout: 5))
         app.terminate()
         app.launch()
         XCTAssertTrue(app.windows["dashboard"].buttons["Play sample line"].waitForExistence(timeout: 5))
