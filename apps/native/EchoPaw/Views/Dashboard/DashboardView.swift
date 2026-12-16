@@ -189,7 +189,7 @@ struct DashboardView: View {
                 CharacterView(session: session, inspector: $inspector, chooseOutput: { destination = .audio })
             case .audio: AudioPreferences(session: session)
             case .microphone:
-                Form { MicrophonePreferences(mic: mic, session: session) }
+                Form { MicrophonePreferences(mic: mic, session: session, chooseOutput: { destination = .audio }) }
             case .apiKeys: ProviderPreferences(session: session)
             case .twitch: TwitchPreferences()
             case .general: GeneralPreferences(isResetting: isResetting, resetApp: resetApp)

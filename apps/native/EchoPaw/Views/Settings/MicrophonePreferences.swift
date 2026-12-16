@@ -24,6 +24,8 @@ struct MicrophonePreferences: View {
 
     let mic: LocalMicrophone
     let session: PreviewSession
+    /// Opens the Output page when the selected output is missing.
+    var chooseOutput: (() -> Void)? = nil
     @AppStorage(LocalMicrophone.Keys.followsVoice) private var followsVoice = true
     @Environment(\.appearsActive) private var windowIsActive
     @GestureState private var holdingTalk = false
@@ -172,6 +174,8 @@ struct MicrophonePreferences: View {
                 Button(session.testOutputActionTitle, action: session.toggleTestOutput)
                     .disabled(!session.canControlTestOutput)
             }
+            // This page has no Rehearsal stopped banner, so a stop shows only its reason here, not a second Resume.
+            PlaybackReason(session: session, chooseOutput: chooseOutput)
             if mic.hasTalkAccess {
                 talkRow
                 if let transcript = mic.rehearsalTranscript {
