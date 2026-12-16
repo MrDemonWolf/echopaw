@@ -240,6 +240,7 @@ final class PreviewSession {
             updateBlinkSurfaces { isCaptureVisible = visible }
             record(visible ? "Opened mascot window" : "Closed mascot window")
         }
+        capture.onChromaKeyToggle = { [weak self] in self?.usesChromaKey.toggle() }
         displayOptionsObserver = NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
             .sink { @Sendable [weak self] _ in
