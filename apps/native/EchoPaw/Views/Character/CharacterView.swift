@@ -327,6 +327,8 @@ struct CharacterView: View {
                 .opacity(configuration.isPressed ? 0.6 : 1)
                 .contentShape(.rect)
                 .onChange(of: configuration.isPressed) { _, pressed in onPress(pressed) }
+                // If the pose goes away mid-hold, no release arrives, so let go here instead.
+                .onDisappear { onPress(false) }
         }
     }
 
