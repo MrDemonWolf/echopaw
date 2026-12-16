@@ -14,10 +14,11 @@ struct CharacterView: View {
     @Binding var inspector: Bool
     /// Opens the Output page when the selected output is missing.
     var chooseOutput: (() -> Void)? = nil
-    @State private var choosingFolder = false
     @State private var choosingImage = false
     @State private var choosingSlot = Slot.idle
-    @State private var picks: [Slot: URL] = [:]
+
+    private typealias Slot = CharacterImport.Slot
+    private var characterImport: CharacterImport { session.characterImport }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -29,22 +30,17 @@ struct CharacterView: View {
                     .frame(width: EP.inspectorWidth)
             }
         }
-        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-            if case .failure(let error) = result, (error as NSError).code == NSUserCancelledError { return }
-            session.importCharacter(result)
-            clearDraftAfterImport()
-        }
         .confirmationDialog(session.pendingImageReplacement?.title ?? "",
                             isPresented: $session.isConfirmingImageReplacement,
                             presenting: session.pendingImageReplacement) { pending in
             switch pending.hiddenCharacter {
             case .named:
-                Button("Replace art", role: .destructive) { apply(pending) }
-                Button("Start new character", role: .destructive) { startCharacter(from: pending) }
+                Button("Replace art", role: .destructive) { characterImport.apply(pending) }
+                Button("Start new character", role: .destructive) { characterImport.startCharacter(from: pending) }
             case .unreadable:
-                Button("Replace saved character", role: .destructive) { startCharacter(from: pending) }
+                Button("Replace saved character", role: .destructive) { characterImport.startCharacter(from: pending) }
             case nil:
-                Button("Apply and remove", role: .destructive) { apply(pending) }
+                Button("Apply and remove", role: .destructive) { characterImport.apply(pending) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
@@ -115,12 +111,9 @@ struct CharacterView: View {
                 }
                 Spacer(minLength: 0)
                 Menu("Change character") {
-                    Button("Import folder…", systemImage: "folder") { choosingFolder = true }
-                    Button("Use starter wolf", systemImage: "pawprint") {
-                        session.useSample()
-                        clearDraftAfterImport()
-                    }
-                    ImportedCharacterMenuItems(session: session)
+                    ChangeCharacterMenuItems(session: session)
+                    Divider()
+                    RemoveImportedCharacterButton(session: session)
                 }
                 .fixedSize()
             }
@@ -146,7 +139,7 @@ struct CharacterView: View {
         Form {
             Section {
                 ForEach(Slot.allCases, id: \.self) { imagePicker($0) }
-                if !picks.isEmpty {
+                if !characterImport.picks.isEmpty {
                     applyImages
                 }
             } header: {
@@ -199,35 +192,26 @@ struct CharacterView: View {
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png]) { result in
-            pickedImage(result, for: choosingSlot)
+            characterImport.pick(result, for: choosingSlot)
         }
     }
 
     private static let reduceMotionNote = "Paused in this preview while Reduce Motion is on. "
         + "The mascot window blinks whenever this is on."
 
-    /// Why Apply images cannot use the current picks yet, or nil when it can.
-    private var applyBlocker: String? {
-        session.applyImagesBlocker(idle: picks[.idle] != nil, speaking: picks[.talking] != nil,
-                                   blinks: picks[.idleBlink] != nil || picks[.talkingBlink] != nil)
-    }
-
     /// Cancel, then the prominent Apply images on the trailing side, as in a dialog.
     private var applyImages: some View {
-        VStack(alignment: .leading, spacing: EP.space1) {
+        let applyBlocker = characterImport.applyBlocker
+        return VStack(alignment: .leading, spacing: EP.space1) {
             HStack {
                 Spacer(minLength: 0)
-                Button("Cancel") { picks = [:] }
+                Button("Cancel") { characterImport.picks = [:] }
                     .help("Discard the pending PNG selections")
-                Button("Apply images") {
-                    session.importCharacterImages(idle: picks[.idle], speaking: picks[.talking],
-                                                  blinking: picks[.idleBlink], talkingBlinking: picks[.talkingBlink])
-                    clearDraftAfterImport()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(applyBlocker != nil)
-                .help(applyBlocker ?? "")
-                .accessibilityHint(applyBlocker ?? "")
+                Button("Apply images", action: characterImport.applyPicks)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(applyBlocker != nil)
+                    .help(applyBlocker ?? "")
+                    .accessibilityHint(applyBlocker ?? "")
             }
             if let applyBlocker {
                 Text(applyBlocker)
@@ -247,32 +231,6 @@ struct CharacterView: View {
         }
     }
 
-    private func apply(_ pending: PreviewSession.ImageReplacement) {
-        session.applyImageReplacement(pending)
-        clearDraftAfterImport()
-    }
-
-    private func startCharacter(from pending: PreviewSession.ImageReplacement) {
-        session.startCharacter(from: pending)
-        clearDraftAfterImport()
-    }
-
-    private func clearDraftAfterImport() {
-        // Keep the picks while an error shows or Apply images still needs an answer.
-        guard session.characterError == nil, session.pendingImageReplacement == nil else { return }
-        picks = [:]
-    }
-
-    /// Holds a picked PNG until Apply images, which checks it with PackGuard.
-    private func pickedImage(_ result: Result<URL, any Error>, for slot: Slot) {
-        switch result {
-        case .success(let url):
-            picks[slot] = url
-        case .failure(let error):
-            if (error as NSError).code != NSUserCancelledError { session.importCharacter(.failure(error)) }
-        }
-    }
-
     #if DEBUG
     /// Lets UI tests pick a PNG, since XCUITest could not see the open panel on hosted macOS 26 runners (2026-12-15).
     private var testImage: URL? {
@@ -281,7 +239,7 @@ struct CharacterView: View {
     #endif
 
     private func imagePicker(_ slot: Slot) -> some View {
-        let selection = picks[slot]
+        let selection = characterImport.picks[slot]
         let pose = slot.pose(in: session.character)
         return HStack(spacing: EP.space2) {
             Group {
@@ -313,7 +271,7 @@ struct CharacterView: View {
             Button("Choose…") {
                 #if DEBUG
                 if let testImage {
-                    pickedImage(.success(testImage), for: slot)
+                    characterImport.pick(.success(testImage), for: slot)
                     return
                 }
                 #endif
@@ -347,54 +305,6 @@ struct CharacterView: View {
                 Link("PNG requirements", destination: Self.guide)
                     .font(.callout)
                     .help("Open the PNG requirements guide in your browser")
-            }
-        }
-    }
-
-    /// The four PNGtuber frames, in pose order. Blink frames are optional.
-    private enum Slot: CaseIterable {
-        case idle, talking, idleBlink, talkingBlink
-
-        var label: String {
-            switch self {
-            case .idle: "Idle"
-            case .talking: "Talking"
-            case .idleBlink: "Idle blink"
-            case .talkingBlink: "Talking blink"
-            }
-        }
-
-        var title: String {
-            switch self {
-            case .idle: "Choose idle image"
-            case .talking: "Choose talking image"
-            case .idleBlink: "Choose idle blink image"
-            case .talkingBlink: "Choose talking blink image"
-            }
-        }
-
-        var help: String {
-            switch self {
-            case .idle: "Choose the idle image: eyes open, mouth closed."
-            case .talking: "Choose the talking image: eyes open, mouth open."
-            case .idleBlink: "Choose the idle blink image: eyes closed, mouth closed. Optional."
-            case .talkingBlink: "Choose the talking blink image: eyes closed, mouth open. Optional."
-            }
-        }
-
-        var emptySymbol: String {
-            switch self {
-            case .idle, .talking: "photo"
-            case .idleBlink, .talkingBlink: "eye.slash"
-            }
-        }
-
-        @MainActor func pose(in character: CharacterPack?) -> NSImage? {
-            switch self {
-            case .idle: character?.idle
-            case .talking: character?.talking
-            case .idleBlink: character?.blinking
-            case .talkingBlink: character?.talkingBlinking
             }
         }
     }
