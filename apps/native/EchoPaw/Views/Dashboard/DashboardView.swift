@@ -370,7 +370,10 @@ private struct AudioDestination: View {
         }
         .buttonStyle(.plain)
         .help("Choose output: " + deviceName)
-        .accessibilityLabel("Open audio settings")
+        // The name matches the visible caption and the hint says where the button goes (design review round 2, A10).
+        .accessibilityLabel("Audio output")
         .accessibilityValue(deviceName)
+        .accessibilityHint("Opens Output")
+        .accessibilityIdentifier("dashboard.audioOutput")
     }
 }

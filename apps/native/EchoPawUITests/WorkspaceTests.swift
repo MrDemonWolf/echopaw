@@ -59,7 +59,10 @@ final class WorkspaceTests: XCTestCase {
         let window = app.windows["dashboard"]
         let sidebar = window.outlines.firstMatch
         sidebar.staticTexts["Dashboard"].click()
-        window.buttons["Open audio settings"].click()
+        // The output row's name is Audio output, the visible caption, so find it by its identifier.
+        let output = window.buttons["dashboard.audioOutput"]
+        XCTAssertTrue(output.waitForExistence(timeout: 5))
+        output.click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
