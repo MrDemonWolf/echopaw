@@ -64,6 +64,16 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(output.waitForExistence(timeout: 5))
         output.click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
+        // Output offers the mascot window beside its OBS settings. Wait for a control only Output has, so the
+        // Dashboard's own Show mascot window is gone before reading it. Never open the panel: on the 1024 x 768
+        // runner screen it would open over this page's trailing controls.
+        let greenScreen = window.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@", "Use green screen", "Use green screen", "Use green screen"
+        )).firstMatch
+        XCTAssertTrue(greenScreen.waitForExistence(timeout: 5))
+        let outputMascot = window.buttons["Show mascot window"].firstMatch
+        XCTAssertTrue(outputMascot.waitForExistence(timeout: 5))
+        XCTAssertTrue(outputMascot.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
         sidebar.staticTexts["Dashboard"].click()
@@ -111,6 +121,12 @@ final class WorkspaceTests: XCTestCase {
         sidebar.staticTexts["Character"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
         XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the Rehearsal stopped banner")
+        // Output has no banner, and its Show mascot window dims while stopped, as the Dashboard's does.
+        sidebar.staticTexts["Output"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
+        XCTAssertTrue(greenScreen.waitForExistence(timeout: 5))
+        XCTAssertTrue(outputMascot.waitForExistence(timeout: 5))
+        XCTAssertTrue(outputMascot.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Show mascot window dims while stopped")
         sidebar.staticTexts["Dashboard"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
         let resume = window.buttons["Resume preview"]
@@ -643,34 +659,6 @@ final class WorkspaceTests: XCTestCase {
         guide.buttons["Open Dashboard"].click()
         openSidebarPage("API keys", in: app)
         XCTAssertTrue(app.buttons["Add key for OpenAI"].waitForExistence(timeout: 5))
-    }
-
-    /// Output offers the mascot window beside its OBS settings and dims it while stopped, as the Dashboard does. It
-    /// never opens the panel, which on the 1024 x 768 runner screen would open over this page's trailing controls.
-    func testOutputMascotWindowRowFollowsStop() {
-        let app = XCUIApplication()
-        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
-        app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES",
-                               "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
-        defer { app.terminate() }
-        let window = app.windows["dashboard"]
-        openSidebarPage("Output", in: app)
-        XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
-        // Wait for a control only Output has, so the Dashboard's own Show mascot window is gone before reading state.
-        let greenScreen = window.descendants(matching: .any).matching(NSPredicate(
-            format: "label == %@ OR title == %@ OR value == %@", "Use green screen", "Use green screen", "Use green screen"
-        )).firstMatch
-        XCTAssertTrue(greenScreen.waitForExistence(timeout: 5))
-        let show = window.buttons["Show mascot window"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 5))
-        XCTAssertTrue(show.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-
-        let stop = window.buttons["Emergency stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        stop.click()
-        XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: false, timeout: 5))
-        XCTAssertTrue(show.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Show mascot window dims while stopped")
     }
 
     private func openSidebarPage(_ title: String, in app: XCUIApplication) {
