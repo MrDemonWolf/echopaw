@@ -172,7 +172,9 @@ private struct KeyEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: EP.space4) {
-            Text(provider.title + " API key").font(.headline)
+            Text(provider.title + " API key")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             SecureField("Paste API key", text: $input)
                 .focused($focused)
                 .disabled(checkTask != nil)
