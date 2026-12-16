@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import ImageIO
 import os
 import Testing
 @testable import EchoPaw
