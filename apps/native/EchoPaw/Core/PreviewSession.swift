@@ -190,7 +190,7 @@ final class PreviewSession {
 
     var playbackLabel: String {
         if isStopped { return "Stopped" }
-        if !audio.isSelectedOutputAvailable { return "Output unavailable" }
+        if !audio.isSelectedOutputAvailable { return PreviewAudio.notConnectedStatus }
         if isMuted { return "Muted" }
         if audio.isPlaying { return "Playing sample line" }
         if isMicrophoneActive { return "Microphone activity" }
