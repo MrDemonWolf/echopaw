@@ -230,23 +230,16 @@ struct SessionDashboard: View {
     @State private var showsActivity = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: EP.space3) {
-            HStack(spacing: EP.space3) {
-                VStack(alignment: .leading, spacing: EP.space1) {
-                    // The Rehearsal stopped banner below reports a stop, so this line keeps naming the mode.
-                    Label("Offline rehearsal", systemImage: "headphones")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text(session.character?.name ?? "Character preview")
-                        .font(BrandType.heading)
-                        .lineLimit(2)
-                        .accessibilityAddTraits(.isHeader)
-                    SessionStateLine(session: session)
-                }
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: StageLayout.spacing) {
+            StageHeader(title: session.character?.name ?? "Character preview") {
+                // The Rehearsal stopped banner below reports a stop, so this line keeps naming the mode.
+                Label("Offline rehearsal", systemImage: "headphones")
+            } trailing: {
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
                     .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
                     .disabled(session.character == nil || session.isStopped)
+            } detail: {
+                SessionStateLine(session: session)
             }
 
             StopNotices(session: session, showsStates: false)
@@ -294,7 +287,7 @@ struct SessionDashboard: View {
                     .wrapsInFull()
             }
         }
-        .padding(EP.space4)
+        .padding(StageLayout.margin)
     }
 
     private var savedCharacterNotice: some View {

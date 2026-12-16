@@ -100,6 +100,37 @@ struct WorkspaceLayoutTests {
         #expect(minimum.width <= Self.detailWidth)
     }
 
+    /// Dashboard fills the eyebrow and detail lines and Character leaves them empty, so the shared header must keep its
+    /// height either way, or the heading and the stage top move between the two pages (design review round 2, B10).
+    @Test("The stage header keeps its height when its eyebrow and detail lines are empty")
+    func stageHeaderKeepsEmptyLines() throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        let filled = StageHeader(title: "Blue wolf") {
+            Label("Offline rehearsal", systemImage: "headphones")
+        } trailing: {
+            Button("Show mascot window", systemImage: "macwindow.on.rectangle") {}
+        } detail: {
+            SessionStateLine(session: fixture.session)
+        }
+        let empty = StageHeader(title: "Blue wolf") {
+            EmptyView()
+        } trailing: {
+            Menu("Change character") { Button("Import folder…") {} }.fixedSize()
+        } detail: {
+            EmptyView()
+        }
+        let width = Self.detailWidth - 2 * StageLayout.margin
+        let filledHeight = Self.height(of: filled, width: width, in: fixture)
+        #expect(filledHeight > 0)
+        #expect(abs(filledHeight - Self.height(of: empty, width: width, in: fixture)) < 0.5)
+    }
+
+    private static func height(of view: some View, width: CGFloat, in fixture: Fixture) -> CGFloat {
+        NSHostingController(rootView: view.environment(fixture.mic).defaultAppStorage(fixture.preferences))
+            .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    }
+
     /// Measures with the microphone and throwaway preferences the workspace window provides, so the Dashboard shows
     /// its state line, Start listening and the still-off row's listening part as in the app.
     private static func minimumSize(of view: some View, in fixture: Fixture) -> CGSize {
