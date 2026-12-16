@@ -245,9 +245,8 @@ struct CharacterView: View {
                     .accessibilityHint(applyBlocker ?? "")
             }
             if let applyBlocker {
-                Text(applyBlocker)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                // A note: the dimmed Apply images beside it already shows that nothing can happen yet.
+                NoticeLabel(applyBlocker, severity: .note)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("character.applyReason")
             }

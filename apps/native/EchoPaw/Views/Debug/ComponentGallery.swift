@@ -64,7 +64,11 @@ struct ComponentGallery: View {
             shown(.muted) { PlaybackReason(session: $0.session) }
             shown(.missingOutput) { PlaybackReason(session: $0.session, chooseOutput: {}) }
         }
-        // TODO: Add the shared NoticeLabel from design review round 2, B18 here once it lands.
+        Section("Notice") {
+            // A warning and a note, each with an existing app message, so the gallery adds no words of its own.
+            NoticeLabel(MicrophoneMessage.inputNotConnected(named: nil, for: .mouthMovement))
+            NoticeLabel(MicrophoneMessage.noWordsRecognized)
+        }
     }
 
     /// One component drawn from a fixture, with the fixture's microphone and preferences. It never takes a click.
