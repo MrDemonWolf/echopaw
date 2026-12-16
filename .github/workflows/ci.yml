@@ -53,7 +53,7 @@ jobs:
     name: Native tests
     runs-on: macos-26
     # Stay above the build plus every step limit below, so a hung step cannot cancel the uploads.
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
@@ -82,13 +82,17 @@ jobs:
       - name: Run EchoPawUITests
         # Run the UI suite even when unit tests fail, as long as the build worked.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        # Keep the UI test count times the 150 second allowance under this limit (15 tests: 37.5 minutes).
-        timeout-minutes: 38
+        # XCTest rounds a test's time allowance up to the next whole minute, so 180 seconds is the allowance a test
+        # really gets (https://developer.apple.com/documentation/xctest/xctestcase/executiontimeallowance, read
+        # 2026-12-16). The longest test, a default-size screenshot tour, took about 106 seconds with launch on CI in
+        # December 2026, so a test has about a minute to spare. Keep the UI test count times 180 seconds under this
+        # limit (15 tests: 45 minutes), and the job limit above the build plus every step limit.
+        timeout-minutes: 48
         run: |
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
             -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawUITests.xcresult" \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 150 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
             -only-testing:EchoPawUITests test-without-building
       # ScreenshotTourTests names its shots tour-*. Copy only those, with readable names, for design review.
       # These two steps report problems without failing the job.
