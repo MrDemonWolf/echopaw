@@ -49,6 +49,31 @@ struct WorkspaceLayoutTests {
         #expect(minimum.width <= Self.detailWidth)
     }
 
+    enum StoppedPage: String, CaseIterable, Sendable {
+        case dashboard, characterWithInspector, characterWithoutInspector
+    }
+
+    /// The banner's message wraps, so it must not repeat the one character per line measurement above.
+    @Test("The Rehearsal stopped banner fits the minimum window", arguments: StoppedPage.allCases)
+    func stoppedBannerFits(_ page: StoppedPage) throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        let session = fixture.session
+        session.emergencyStop()
+        try #require(session.isStopped)
+
+        let minimum = switch page {
+        case .dashboard:
+            Self.minimumSize(of: SessionDashboard(session: session, chooseOutput: {}, tryTalk: {}, openCharacter: {}))
+        case .characterWithInspector:
+            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(true)))
+        case .characterWithoutInspector:
+            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(false)))
+        }
+        #expect(minimum.height <= EP.workspaceMinHeight)
+        #expect(minimum.width <= Self.detailWidth)
+    }
+
     private static func minimumSize(of view: some View) -> CGSize {
         NSHostingController(rootView: view).sizeThatFits(in: .zero)
     }
