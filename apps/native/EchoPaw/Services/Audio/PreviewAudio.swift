@@ -21,6 +21,8 @@ final class PreviewAudio {
 
     private(set) var devices: [OutputDevice] = []
     private(set) var selectedDeviceUID: String?
+    /// Saved with the ID, so a device that is not connected can still be named.
+    private(set) var selectedDeviceName: String?
     private(set) var isSpeaking = false
     private(set) var isPlaying = false
     private(set) var lastError: String?
@@ -29,7 +31,17 @@ final class PreviewAudio {
         return observer != nil && devices.contains { $0.uid == selectedDeviceUID }
     }
 
+    /// The selected output as the Output picker and the Dashboard output row name it.
+    var selectedOutputLabel: String {
+        guard let selectedDeviceUID else { return "System Default" }
+        if let device = devices.first(where: { $0.uid == selectedDeviceUID }) { return device.name }
+        return Self.notConnectedLabel(missingOutputName)
+    }
+
+    private var missingOutputName: String { selectedDeviceName ?? Self.unnamedOutput }
+
     private let preferences: UserDefaults
+    @ObservationIgnored private let listDevices: @MainActor () -> [OutputDevice]
     var onSpeakingChange: (() -> Void)?
     var onPlaybackChange: ((Bool) -> Void)?
     var volume: Float = 0.35 {
@@ -44,9 +56,15 @@ final class PreviewAudio {
     @ObservationIgnored private var meterTask: Task<Void, Never>?
     @ObservationIgnored private var completion: PlaybackCompletion?
 
-    init(preferences: UserDefaults = .standard) {
+    /// Pass `listDevices` only in tests, to stand in for the Mac's output devices.
+    init(preferences: UserDefaults = .standard,
+         listDevices: @escaping @MainActor () -> [OutputDevice] = PreviewAudio.outputDevices) {
         self.preferences = preferences
+        self.listDevices = listDevices
         selectedDeviceUID = preferences.string(forKey: "outputDeviceUID")
+        if selectedDeviceUID != nil {
+            selectedDeviceName = preferences.string(forKey: "outputDeviceName")
+        }
         if let stored = preferences.object(forKey: "outputVolume") as? NSNumber, stored.floatValue.isFinite {
             volume = min(1, max(0, stored.floatValue))
         }
@@ -61,8 +79,14 @@ final class PreviewAudio {
         stop()
         selectedDeviceUID = uid
         preferences.set(uid, forKey: "outputDeviceUID")
+        saveName(uid.flatMap { uid in devices.first { $0.uid == uid }?.name })
         lastError = nil
         refreshDevices()
+    }
+
+    private func saveName(_ name: String?) {
+        selectedDeviceName = name
+        preferences.set(name, forKey: "outputDeviceName")
     }
 
     func playTest() {
@@ -140,15 +164,19 @@ final class PreviewAudio {
     }
 
     private func refreshDevices() {
-        devices = Self.outputDevices()
+        devices = listDevices()
         guard let selectedDeviceUID else { return }
 
+        guard let device = devices.first(where: { $0.uid == selectedDeviceUID }) else {
+            stop()
+            lastError = Self.notConnectedError(missingOutputName)
+            return
+        }
+        // Keep the latest name, so a device renamed in macOS is named correctly after it disconnects.
+        if device.name != selectedDeviceName { saveName(device.name) }
         if observer == nil {
             stop()
             lastError = "Device changes cannot be monitored. Choose System Default."
-        } else if !devices.contains(where: { $0.uid == selectedDeviceUID }) {
-            stop()
-            lastError = "The selected output is unavailable. Choose another device or reconnect it."
         } else {
             lastError = nil
         }
@@ -160,7 +188,7 @@ final class PreviewAudio {
         onPlaybackChange?(value)
     }
 
-    private static func outputDevices() -> [OutputDevice] {
+    static func outputDevices() -> [OutputDevice] {
         var property = DeviceObserver.address
         var byteCount: UInt32 = 0
         let system = AudioObjectID(kAudioObjectSystemObject)
@@ -201,6 +229,20 @@ final class PreviewAudio {
         var size = UInt32(MemoryLayout.size(ofValue: string))
         guard AudioObjectGetPropertyData(device, &property, 0, nil, &size, &string) == noErr else { return nil }
         return string?.takeRetainedValue() as String?
+    }
+}
+
+/// Every phrase for a saved output that is not connected, in one place. The Output picker, the Dashboard output row,
+/// the Playback status and the error under them read these.
+extension PreviewAudio {
+    static let notConnectedStatus = "Output not connected"
+    /// Stands in for a device saved before EchoPaw kept output names.
+    static let unnamedOutput = "Saved output"
+
+    static func notConnectedLabel(_ name: String) -> String { name + " (not connected)" }
+
+    static func notConnectedError(_ name: String) -> String {
+        name + " is not connected. Reconnect it or choose another output."
     }
 }
 

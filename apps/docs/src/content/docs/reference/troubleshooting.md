@@ -7,7 +7,7 @@ title: Troubleshooting
 | The character jumps | Export both PNGs on the same canvas with the same anchor, then [import](/character/import/) again. |
 | OBS shows a blank window | Confirm screen capture permission and the selected mascot window, then follow the [OBS test](/stream/obs/). |
 | Your character’s voice plays twice | Disable overlapping desktop or window audio. Check the recording track assignments. |
-| A headset disconnects | Confirm the replacement output and play [the sample line](/stream/audio/) again. |
+| A headset disconnects | **Output** lists it as not connected. Reconnect it or choose another output, then play [the sample line](/stream/audio/) again. |
 | The mic never reacts | Confirm the selected input, macOS permission and activity meter. Retry with a physical mic. |
 | Keyword recognition is unreliable | Use headphones, choose a distinct phrase and try [push-to-talk](/stream/keyword/). |
 | Connect is unavailable: the build has no Twitch client ID | Use a test build from GitHub, or add your own as described in [Twitch client ID](/develop/installation/#twitch-client-id) and rebuild. |

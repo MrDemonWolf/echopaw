@@ -160,11 +160,10 @@ struct DevicePicker: View {
                 Text(device.name).tag(Optional(device.uid))
             }
             if let selected = audio.selectedDeviceUID, !audio.devices.contains(where: { $0.uid == selected }) {
-                Text("Unavailable device").tag(Optional(selected))
+                Text(audio.selectedOutputLabel).tag(Optional(selected))
             }
         }
-        .help(audio.devices.first { $0.uid == audio.selectedDeviceUID }?.name
-              ?? (audio.selectedDeviceUID == nil ? "System Default" : "Selected output is unavailable"))
+        .help(audio.selectedOutputLabel)
     }
 }
 
