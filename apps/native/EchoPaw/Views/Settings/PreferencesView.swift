@@ -66,7 +66,7 @@ struct GeneralPreferences: View {
             } header: {
                 Text("Saved data")
             } footer: {
-                Text("Clear preferences and saved credentials on this Mac. Onboarding opens the next time you launch EchoPaw.")
+                Text("Clear preferences and saved credentials on this Mac. Quick Start opens the next time you launch EchoPaw.")
             }
         }
         .sheet(isPresented: $confirmingReset) {
