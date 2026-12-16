@@ -10,6 +10,6 @@ Use transparent, static PNGs on one shared square canvas. **1024 × 1024 pixels*
 - Export 8-bit RGBA. 16-bit PNGs work but use twice the memory.
 - Toggle the poses in the preview. If the character jumps, re-export on an identical canvas and align the feet or another consistent anchor.
 
-A flat solid background will remain visible in capture, and EchoPaw does not warn about it yet. Test a checkerboard or contrasting OBS scene to inspect the edges.
+A flat solid background stays visible in capture. When almost all of the edge of idle.png is opaque, Character shows a warning under the character's name. Export the art again with a transparent background, then test it on a checkerboard or contrasting OBS scene to inspect the edges.
 
 Making art with an AI tool? Start with the [copy-paste prompts](/character/prompts/). Every size and file rule is in [pack limits](/reference/pack-limits/).
