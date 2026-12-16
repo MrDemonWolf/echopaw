@@ -26,32 +26,42 @@ protocol HotKeyRegistrar: AnyObject {
 @MainActor
 @Observable
 final class StopShortcut {
-    /// The chords on offer. Each holds Control, Option and Command, so ordinary typing and the app's own Shift-Command
-    /// shortcuts cannot set it off. A fixed list keeps every choice readable by VoiceOver and Full Keyboard Access.
+    /// The chords on offer. Each holds Control, Shift and Command: Control-Shift-Command-K adds Control to the in-app
+    /// Emergency Stop, Shift-Command-K. Ordinary typing and the app's own Shift-Command shortcuts cannot set one off.
+    ///
+    /// None holds Control and Option together, the default VoiceOver modifier, so no choice takes a VoiceOver command
+    /// from a streamer who uses one. The earlier Control-Option-Command chords did: VO-Command-K and VO-Command-S are
+    /// VoiceOver search commands, and macOS uses Control-Option-Command-Period to increase contrast. None of the three
+    /// is a macOS shortcut on Apple's list, whose only Control-Shift-Command entry is T. Sources read on 2026-12-16:
+    /// https://support.apple.com/guide/voiceover/general-commands-cpvokys01/mac (the VO modifier),
+    /// https://support.apple.com/guide/voiceover/search-commands-cpvokys08/mac (VO-Command-K and S) and
+    /// https://support.apple.com/en-us/102650 (Mac keyboard shortcuts).
+    ///
+    /// A fixed list keeps every choice readable by VoiceOver and Full Keyboard Access.
     enum Choice: String, CaseIterable, Identifiable {
-        case controlOptionCommandK
-        case controlOptionCommandS
-        case controlOptionCommandPeriod
+        case controlShiftCommandK
+        case controlShiftCommandS
+        case controlShiftCommandPeriod
 
-        static let modifiers = UInt32(controlKey | optionKey | cmdKey)
+        static let modifiers = UInt32(controlKey | shiftKey | cmdKey)
 
         var id: Self { self }
 
         /// The chord in words, as menus and VoiceOver say it.
         var title: String {
             switch self {
-            case .controlOptionCommandK: "Control-Option-Command-K"
-            case .controlOptionCommandS: "Control-Option-Command-S"
-            case .controlOptionCommandPeriod: "Control-Option-Command-Period"
+            case .controlShiftCommandK: "Control-Shift-Command-K"
+            case .controlShiftCommandS: "Control-Shift-Command-S"
+            case .controlShiftCommandPeriod: "Control-Shift-Command-Period"
             }
         }
 
         /// The key's position on an ANSI keyboard. Carbon matches the position, not the printed letter.
         var keyCode: UInt32 {
             switch self {
-            case .controlOptionCommandK: UInt32(kVK_ANSI_K)
-            case .controlOptionCommandS: UInt32(kVK_ANSI_S)
-            case .controlOptionCommandPeriod: UInt32(kVK_ANSI_Period)
+            case .controlShiftCommandK: UInt32(kVK_ANSI_K)
+            case .controlShiftCommandS: UInt32(kVK_ANSI_S)
+            case .controlShiftCommandPeriod: UInt32(kVK_ANSI_Period)
             }
         }
     }
@@ -99,7 +109,7 @@ final class StopShortcut {
         self.registrar = registrar ?? CarbonHotKey()
         self.stop = stop
         isEnabled = preferences.bool(forKey: Self.enabledKey)
-        choice = preferences.string(forKey: Self.choiceKey).flatMap(Choice.init(rawValue:)) ?? .controlOptionCommandK
+        choice = preferences.string(forKey: Self.choiceKey).flatMap(Choice.init(rawValue:)) ?? .controlShiftCommandK
     }
 
     /// Registers the saved shortcut when it is on. The app calls this once it has finished launching.

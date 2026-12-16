@@ -15,7 +15,7 @@ Where wave 1 differs from the proposals:
 - B6: on Microphone the shared reason row hides while stopped, because the A2 row already names the stop. On Character it hides while the still-off row offers Unmute speech. The Play sample line help names blockers in the Playback status order.
 - B11: the Character menu keeps the proposed "Auto-blink". The copy pass decides whether Title Case makes it "Auto-Blink".
 - B13: a dropped folder replaces the saved imported character without a question, as Import Character Folder does. Whether folder import should confirm first is an open owner question.
-- C1: three fixed chords (Control-Option-Command-K, S or Period) instead of a key recorder. Not measured yet: a press without Accessibility access, over a full-screen app, or on macOS 15.
+- C1: three fixed chords (Control-Shift-Command-K, S or Period) instead of a key recorder. The final check on December 16, 2026 moved them off Control-Option-Command, which holds the default VoiceOver modifier and took VO-Command-K, VO-Command-S and the Increase contrast shortcut. Not measured yet: a press without Accessibility access, over a full-screen app, or on macOS 15.
 - C4: the Dashboard state line is status only, and each control appears once on the page. The still-off row repeats its buttons on purpose. Every Start listening control shares one rule, which also respects a denied microphone.
 - C11: the proposed name is Mouth movement. Microphone, the Playback status and the docs use it, and the copy pass settles it.
 - The UI suite stays at 15 tests for the CI time budget, so the Output row check runs inside the resume test. The headless snapshot set has 68 PNGs.

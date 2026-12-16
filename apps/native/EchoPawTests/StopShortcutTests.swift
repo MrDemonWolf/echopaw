@@ -23,7 +23,7 @@ struct StopShortcutTests {
         shortcut.start()
 
         #expect(!shortcut.isEnabled)
-        #expect(shortcut.choice == .controlOptionCommandK)
+        #expect(shortcut.choice == .controlShiftCommandK)
         #expect(shortcut.status == .off)
         #expect(registrar.registered == nil)
         #expect(shortcut.problem == nil)
@@ -40,11 +40,11 @@ struct StopShortcutTests {
         shortcut.isEnabled = true
         #expect(shortcut.status == .active)
         #expect(registrar.registered?.keyCode == UInt32(kVK_ANSI_K))
-        #expect(registrar.registered?.modifiers == UInt32(controlKey | optionKey | cmdKey))
+        #expect(registrar.registered?.modifiers == UInt32(controlKey | shiftKey | cmdKey))
         #expect(preferences.defaults.bool(forKey: StopShortcut.enabledKey))
 
         let unregistered = registrar.unregisterCount
-        shortcut.choice = .controlOptionCommandPeriod
+        shortcut.choice = .controlShiftCommandPeriod
         #expect(registrar.registered?.keyCode == UInt32(kVK_ANSI_Period))
         #expect(registrar.unregisterCount == unregistered + 1, "The old chord goes before the new one registers")
 
@@ -53,13 +53,22 @@ struct StopShortcutTests {
         #expect(registrar.registered == nil)
     }
 
-    @Test("Every chord holds Control, Option and Command, so typing and Shift-Command shortcuts cannot set it off")
+    @Test("Every chord holds Control, Shift and Command, so typing and Shift-Command shortcuts cannot set it off")
     func everyChoiceUsesThreeModifiers() {
-        #expect(StopShortcut.Choice.modifiers == UInt32(controlKey | optionKey | cmdKey))
+        #expect(StopShortcut.Choice.modifiers == UInt32(controlKey | shiftKey | cmdKey))
         #expect(Set(StopShortcut.Choice.allCases.map(\.keyCode)).count == StopShortcut.Choice.allCases.count)
         for choice in StopShortcut.Choice.allCases {
-            #expect(choice.title.hasPrefix("Control-Option-Command-"))
+            #expect(choice.title.hasPrefix("Control-Shift-Command-"))
         }
+    }
+
+    /// Control and Option together are the default VoiceOver modifier, so a chord holding both would take a
+    /// VoiceOver command. Apple's Mac shortcuts list, read on 2026-12-16, has only T with Control-Shift-Command.
+    @Test("No chord holds the VoiceOver modifier or a known macOS shortcut")
+    func noChoiceTakesVoiceOverOrSystemShortcuts() {
+        let voiceOver = UInt32(controlKey | optionKey)
+        #expect(StopShortcut.Choice.modifiers & voiceOver != voiceOver)
+        #expect(!StopShortcut.Choice.allCases.map(\.keyCode).contains(UInt32(kVK_ANSI_T)))
     }
 
     @Test("A press runs only the stop, and a stale press after turning it off does nothing")
@@ -119,19 +128,19 @@ struct StopShortcutTests {
         shortcut.isEnabled = true
 
         #expect(shortcut.status == .taken)
-        #expect(shortcut.problem == "Another app already uses Control-Option-Command-K, so this shortcut is off. "
+        #expect(shortcut.problem == "Another app already uses Control-Shift-Command-K, so this shortcut is off. "
             + "Choose another shortcut.")
         #expect(registrar.registered == nil)
         registrar.pressed?()
         #expect(stops == 0)
 
         registrar.result = OSStatus(paramErr)
-        shortcut.choice = .controlOptionCommandS
+        shortcut.choice = .controlShiftCommandS
         #expect(shortcut.status == .failed(OSStatus(paramErr)))
-        #expect(shortcut.problem?.contains("Control-Option-Command-S") == true)
+        #expect(shortcut.problem?.contains("Control-Shift-Command-S") == true)
 
         registrar.result = noErr
-        shortcut.choice = .controlOptionCommandPeriod
+        shortcut.choice = .controlShiftCommandPeriod
         #expect(shortcut.status == .active)
         #expect(shortcut.problem == nil)
     }
@@ -141,12 +150,12 @@ struct StopShortcutTests {
         let preferences = try TestPreferences()
         defer { preferences.remove() }
         preferences.defaults.set(true, forKey: StopShortcut.enabledKey)
-        preferences.defaults.set(StopShortcut.Choice.controlOptionCommandS.rawValue, forKey: StopShortcut.choiceKey)
+        preferences.defaults.set(StopShortcut.Choice.controlShiftCommandS.rawValue, forKey: StopShortcut.choiceKey)
         let registrar = FakeRegistrar()
         let shortcut = StopShortcut(preferences: preferences.defaults, registrar: registrar) {}
 
         #expect(shortcut.isEnabled)
-        #expect(shortcut.choice == .controlOptionCommandS)
+        #expect(shortcut.choice == .controlShiftCommandS)
         #expect(registrar.registered == nil)
         #expect(shortcut.status == .off)
         shortcut.start()
