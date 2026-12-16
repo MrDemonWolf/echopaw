@@ -13,9 +13,9 @@ struct OnboardingView: View {
     static let windowID = "onboarding"
 
     private static let welcomeFlow = [
-        (title: "You talk", symbol: "mic", status: "Working"),
-        (title: "Wolf replies", symbol: "bubble.left", status: "Coming"),
-        (title: "Picture and sound", symbol: "macwindow.on.rectangle", status: "Check in OBS")
+        (title: "You talk", symbol: "mic", status: "Ready now"),
+        (title: "Wolf replies", symbol: "bubble.left", status: "Coming soon"),
+        (title: "Picture and sound", symbol: "macwindow.on.rectangle", status: "You check it in OBS")
     ]
 
     private enum Step: Int, CaseIterable {
