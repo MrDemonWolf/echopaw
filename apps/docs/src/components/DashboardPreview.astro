@@ -1,86 +1,93 @@
-<section class="app" aria-label="EchoPaw dashboard prototype">
+<section class="app" aria-label="EchoPaw Dashboard demo">
   <aside aria-label="Example sidebar">
     <strong>EchoPaw</strong>
     <ul>
       <li aria-current="page">Dashboard</li>
       <li>Character</li>
-      <li>The Brain</li>
-      <li>Reactions</li>
-      <li>OBS Setup</li>
+      <li>Output</li>
+      <li>Microphone</li>
+      <li>Twitch</li>
+      <li>API keys</li>
+      <li>General</li>
     </ul>
   </aside>
   <div class="workspace">
     <header>
-      <div><span>Private preview</span><h2>Dashboard</h2></div>
+      <div><span>Browser demo</span><h2>Dashboard</h2></div>
       <button type="button" id="preview-stop" class="stop">Emergency stop</button>
     </header>
-    <div class="stage" aria-label="Simulated speech indicator">
+    <div class="stage" aria-label="Pretend speech indicator">
       <div class="wave" aria-hidden="true">
         <i></i><i></i><i></i><i></i><i></i>
       </div>
-      <p id="preview-status" role="status">Ready for a test reaction.</p>
+      <p id="preview-status" role="status">Ready to play the sample line.</p>
     </div>
     <div class="actions">
-      <button type="button" id="preview-reaction">Simulate reaction</button>
+      <button type="button" id="preview-sample">Play sample line</button>
       <button type="button" id="preview-mute" aria-pressed="false">Mute speech</button>
-      <button type="button" id="preview-resume" hidden>Resume preview</button>
+      <button type="button" id="preview-resume" hidden>Resume</button>
     </div>
     <dl>
-      <div><dt>Reaction mode</dt><dd>Balanced</dd></div>
+      <div><dt>Mascot window</dt><dd>Hidden</dd></div>
       <div><dt>Microphone</dt><dd>Off</dd></div>
-      <div><dt>Twitch</dt><dd>Disconnected</dd></div>
+      <div><dt>Speech</dt><dd id="preview-speech">On</dd></div>
     </dl>
   </div>
 </section>
 
 <script>
-  const reaction = document.querySelector<HTMLButtonElement>("#preview-reaction");
+  const sample = document.querySelector<HTMLButtonElement>("#preview-sample");
   const mute = document.querySelector<HTMLButtonElement>("#preview-mute");
   const stop = document.querySelector<HTMLButtonElement>("#preview-stop");
   const resume = document.querySelector<HTMLButtonElement>("#preview-resume");
   const status = document.querySelector<HTMLElement>("#preview-status");
+  const speech = document.querySelector<HTMLElement>("#preview-speech");
   const stage = status?.closest<HTMLElement>(".stage");
 
-  if (reaction && mute && stop && resume && status && stage) {
+  if (sample && mute && stop && resume && status && speech && stage) {
     let playback: ReturnType<typeof setTimeout> | undefined;
     const show = (message: string, speaking = false) => {
       status.textContent = message;
       stage.classList.toggle("speaking", speaking);
     };
+    const setMuted = (muted: boolean) => {
+      mute.setAttribute("aria-pressed", String(muted));
+      speech.textContent = muted ? "Muted" : "On";
+    };
     const clearPlayback = () => clearTimeout(playback);
 
-    reaction.addEventListener("click", () => {
+    sample.addEventListener("click", () => {
       clearPlayback();
       if (mute.getAttribute("aria-pressed") === "true") {
-        show("Silent reaction. Speech is muted.");
+        show("Speech is muted. Unmute it to hear the sample line.");
         return;
       }
-      show("Simulating character speech.", true);
-      playback = setTimeout(() => show("Test reaction finished."), 1600);
+      show("Playing the sample line.", true);
+      playback = setTimeout(() => show("Sample line finished."), 1600);
     });
 
     mute.addEventListener("click", () => {
       clearPlayback();
       const muted = mute.getAttribute("aria-pressed") !== "true";
-      mute.setAttribute("aria-pressed", String(muted));
+      setMuted(muted);
       show(muted ? "Speech muted." : "Speech unmuted.");
     });
 
     stop.addEventListener("click", () => {
       clearPlayback();
-      mute.setAttribute("aria-pressed", "true");
-      reaction.disabled = true;
+      setMuted(true);
+      sample.disabled = true;
       mute.disabled = true;
       resume.hidden = false;
-      show("Stopped. Resume preview to restore the controls.");
+      show("EchoPaw is stopped. Choose Resume to bring the controls back.");
     });
 
     resume.addEventListener("click", () => {
-      reaction.disabled = false;
+      sample.disabled = false;
       mute.disabled = false;
       resume.hidden = true;
-      show("Preview resumed. Speech is still muted.");
-      reaction.focus();
+      show("Resumed. Speech is still muted.");
+      sample.focus();
     });
   }
 </script>
