@@ -66,7 +66,7 @@ final class ScreenshotTourTests: XCTestCase {
     /// window.
     private func tourAtDefaultSize(_ appearance: String) {
         let app = launch(appearance)
-        defer { app.terminate() }
+        defer { quit(app) }
 
         let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 10))
@@ -100,8 +100,8 @@ final class ScreenshotTourTests: XCTestCase {
         restPointer(in: window)
         keepMascot(of: app, as: "tour-\(appearance)-default-09-obs-mascot")
 
-        // EchoPaw asks before quitting while the mascot window is open, so close it before terminate. The shortcut
-        // works even when the panel covers the Dashboard button, since the panel never takes the keyboard.
+        // EchoPaw asks before quitting while the mascot window is open, so close it before the tour quits. The
+        // shortcut works even when the panel covers the Dashboard button, since the panel never takes the keyboard.
         app.typeKey("o", modifierFlags: [.command, .shift])
         XCTAssertTrue(window.buttons["Show mascot window"].waitForExistence(timeout: 5))
     }
@@ -118,7 +118,7 @@ final class ScreenshotTourTests: XCTestCase {
         try FileManager.default.copyItem(at: sample, to: fixture)
 
         let app = launch(appearance, onboardingCompleted: true, choosing: fixture)
-        defer { app.terminate() }
+        defer { quit(app) }
 
         let window = app.windows["dashboard"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
@@ -198,6 +198,21 @@ final class ScreenshotTourTests: XCTestCase {
         dismiss.click()
         XCTAssertTrue(stillOff.waitForNonExistence(timeout: 5), "Dismiss hides the still-off row")
         XCTAssertTrue(window.buttons["Unmute speech"].waitForExistence(timeout: 5), "Dismiss turns nothing back on")
+    }
+
+    /// Quits with Command-Q, as a person does. EchoPaw asks before quitting while the mascot window is open or the
+    /// microphone is listening. The tours turn both off first, but if a failed step left one on, the question would
+    /// hold the quit open, so answer Quit and only then fall back to terminate.
+    private func quit(_ app: XCUIApplication) {
+        guard app.state != .notRunning else { return }
+        app.typeKey("q", modifierFlags: .command)
+        if app.wait(for: .notRunning, timeout: 5) { return }
+        let answer = app.buttons["Quit"]
+        if answer.waitForExistence(timeout: 2) {
+            XCTContext.runActivity(named: "The quit question appeared, so answer Quit") { _ in answer.click() }
+            if app.wait(for: .notRunning, timeout: 5) { return }
+        }
+        app.terminate()
     }
 
     private func launch(_ appearance: String, onboardingCompleted: Bool = false,
