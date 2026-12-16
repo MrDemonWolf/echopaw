@@ -10,15 +10,10 @@ import SwiftUI
 
 /// Shows on Dashboard and Character, and in the Quick Start practice, while Emergency stop is latched. It carries the
 /// only in-window Resume, away from the toolbar Emergency stop, so stopping and resuming are separate actions in
-/// separate places.
-///
-/// Stopped is a safe state the streamer chose, so the banner stays neutral rather than an error color. On
-/// 2026-12-16 its quaternary fill measured about 1.06:1 against the window in light and 1.07:1 in dark on the CI tour,
-/// which read as a plain note, so it uses a stronger neutral fill, a filled stop symbol and, under Increase Contrast,
-/// a visible border (design review round 2, C5).
+/// separate places. Stopped is a safe state the streamer chose, so the banner stays neutral rather than an error
+/// color, with a filled stop symbol and the shared notice panel.
 struct StoppedBanner: View {
     let session: PreviewSession
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(spacing: EP.space3) {
@@ -43,19 +38,38 @@ struct StoppedBanner: View {
                 .fixedSize()
                 .help("Bring the controls back. Nothing turns back on by itself.")
         }
-        .padding(EP.space3)
-        .background(.fill.secondary, in: .rect(cornerRadius: EP.radiusControl))
-        .overlay {
-            if contrast == .increased {
-                RoundedRectangle(cornerRadius: EP.radiusControl)
-                    .strokeBorder(.primary.opacity(0.45))
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-        }
+        .sessionNoticePanel()
         // One container that holds the heading, the message and Resume, so UI tests and VoiceOver find a
         // single banner element with its parts inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("session.stoppedBanner")
+    }
+}
+
+/// The panel the stopped banner and the still-off row share. On 2026-12-16 a quaternary fill measured about 1.06:1
+/// against the window in light and 1.07:1 in dark on the CI tour, which read as a plain note, so both use a stronger
+/// neutral fill and, under Increase Contrast, a visible border (design review round 2, C5).
+private struct SessionNoticePanel: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content
+            .padding(EP.space3)
+            .background(.fill.secondary, in: .rect(cornerRadius: EP.radiusControl))
+            .overlay {
+                if contrast == .increased {
+                    RoundedRectangle(cornerRadius: EP.radiusControl)
+                        .strokeBorder(.primary.opacity(0.45))
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
+extension View {
+    /// The stopped banner's fill, padding and Increase Contrast border.
+    func sessionNoticePanel() -> some View {
+        modifier(SessionNoticePanel())
     }
 }

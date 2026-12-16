@@ -94,8 +94,8 @@ struct StillOffRow: View {
                         .wrapsInFull()
                 }
             }
-            .padding(EP.space3)
-            .background(.fill.quaternary, in: .rect(cornerRadius: EP.radiusControl))
+            // The same fill and Increase Contrast border as the stopped banner, whose place it takes.
+            .sessionNoticePanel()
             // One container with the heading, each part and its button inside, like the stopped banner.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("session.stillOff")
