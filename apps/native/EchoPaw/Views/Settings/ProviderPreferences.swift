@@ -20,6 +20,15 @@ struct ProviderPreferences: View {
     private var modelID: Binding<String> { provider == .openAI ? $openAIModel : $geminiModel }
     private var selectedModel: BrainModel? { provider.models.first { $0.rawValue == modelID.wrappedValue } }
 
+    #if DEBUG
+    private var rehearsalStatus: String? {
+        if keys.brainCheck == .running { return "Waiting for \(provider.title)…" }
+        if session.isStopped { return "Resume the session to try a reply." }
+        if !keys.isSaved(provider.keyProvider) { return "Add your \(provider.title) key to try a reply." }
+        return nil
+    }
+    #endif
+
     var body: some View {
         Form {
             Section {
@@ -58,12 +67,17 @@ struct ProviderPreferences: View {
             }
             #if DEBUG
             Section("Private Brain rehearsal") {
-                if keys.brainCheck == .running {
-                    ProgressView("Waiting for \(provider.title)…").controlSize(.small)
-                    Button("Cancel check") { keys.clearBrainCheck() }
-                } else {
-                    Button("Try a sample reply…") { confirmingCheck = true }
-                        .disabled(!keys.isSaved(provider.keyProvider) || selectedModel == nil || session.isStopped)
+                LabeledContent {
+                    if keys.brainCheck == .running {
+                        ProgressView().controlSize(.small).accessibilityLabel("Waiting for " + provider.title)
+                        Button("Cancel check") { keys.clearBrainCheck() }
+                    } else {
+                        Button("Try a sample reply…") { confirmingCheck = true }
+                            .disabled(!keys.isSaved(provider.keyProvider) || selectedModel == nil || session.isStopped)
+                    }
+                } label: {
+                    Text("Sample reply")
+                    if let rehearsalStatus { Text(rehearsalStatus) }
                 }
                 switch keys.brainCheck {
                 case .reply(let line): LabeledContent("Wolf’s rehearsal line", value: line)
@@ -72,11 +86,6 @@ struct ProviderPreferences: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("brain.rehearsal.error")
                 case .idle, .running: EmptyView()
-                }
-                if session.isStopped {
-                    Text("Resume the session to try a reply.")
-                } else if !keys.isSaved(provider.keyProvider) {
-                    Text("Add your \(provider.title) key to try a reply.")
                 }
             }
             #endif

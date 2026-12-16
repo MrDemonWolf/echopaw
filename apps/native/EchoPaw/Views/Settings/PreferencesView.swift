@@ -22,10 +22,12 @@ struct AudioPreferences: View {
                     Label(error, systemImage: "exclamationmark.triangle")
                 }
             }
-            Section("OBS mascot window") {
+            Section {
                 Toggle("Use green screen", isOn: $session.usesChromaKey)
+            } header: {
+                Text("OBS mascot window")
+            } footer: {
                 Text("Choose EchoPaw Mascot in OBS Window Capture.")
-                    .font(.callout).foregroundStyle(.secondary)
             }
         }
     }
@@ -41,15 +43,19 @@ struct GeneralPreferences: View {
 
     var body: some View {
         Form {
-            Picker("Appearance", selection: $appearance) {
-                Text("System").tag("system")
-                Text("Light").tag("light")
-                Text("Dark").tag("dark")
+            Section("Appearance") {
+                Picker("Appearance", selection: $appearance) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
             }
             Section {
-                Button("Reset EchoPaw…", role: .destructive) {
-                    confirmation = ""
-                    confirmingReset = true
+                LabeledContent("Reset EchoPaw") {
+                    Button("Reset EchoPaw…", role: .destructive) {
+                        confirmation = ""
+                        confirmingReset = true
+                    }
                 }
                 if isResetting {
                     ProgressView("Resetting EchoPaw…").controlSize(.small)
@@ -57,6 +63,8 @@ struct GeneralPreferences: View {
                 if let resetError {
                     Label(resetError, systemImage: "exclamationmark.triangle")
                 }
+            } header: {
+                Text("Saved data")
             } footer: {
                 Text("Clear preferences and saved credentials on this Mac. Onboarding opens the next time you launch EchoPaw.")
             }
