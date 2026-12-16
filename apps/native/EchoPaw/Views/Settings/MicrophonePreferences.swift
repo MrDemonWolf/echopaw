@@ -99,10 +99,11 @@ struct MicrophonePreferences: View {
         .onAppear { mic.refreshInputs() }
     }
 
-    /// Higher sensitivity lowers the level the mouth opens at. The value shows that level in decibels.
+    /// Higher sensitivity lowers the level the mouth opens at, so the decibel number goes down as the slider goes up.
+    /// The value beside the slider names what the number is, and VoiceOver hears a percentage that rises with the
+    /// slider before it (copy pass, 2026-12-16).
     private var sensitivity: some View {
-        let threshold = Self.decibels(mic.opensAt)
-        return LabeledContent {
+        LabeledContent {
             HStack(spacing: EP.space2) {
                 // No step: on macOS a stepped slider draws a tick for each of the 48 decibels. The microphone rounds
                 // to whole decibels instead.
@@ -112,9 +113,9 @@ struct MicrophonePreferences: View {
                 }
                 .labelsHidden()
                 .frame(maxWidth: 200)
-                .accessibilityValue(threshold)
+                .accessibilityValue(Self.sensitivitySpokenValue(mic.opensAt))
                 .accessibilityHint("Higher sensitivity moves the mouth for quieter speech.")
-                Text(threshold)
+                Text(Self.opensAtValue(mic.opensAt))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
@@ -274,6 +275,20 @@ struct MicrophonePreferences: View {
 
     static func decibels(_ value: Double) -> String { "\(Int(value.rounded())) dB" }
 
+    /// The value beside the Sensitivity slider: the level the mouth opens at.
+    static func opensAtValue(_ opensAt: Double) -> String { "Opens at " + decibels(opensAt) }
+
+    /// What VoiceOver reads for the Sensitivity slider. The percentage goes up as the slider does, so an increment
+    /// never sounds like a step down, and the level is spelled out so a minus sign is not skipped or read as a hyphen.
+    /// Reasoned, not measured: no accessibility probe works on this page.
+    static func sensitivitySpokenValue(_ opensAt: Double) -> String {
+        let range = VoiceGate.thresholds
+        let level = min(range.upperBound, max(range.lowerBound, opensAt.rounded()))
+        let percent = Int(((range.upperBound - level) / (range.upperBound - range.lowerBound) * 100).rounded())
+        let spokenLevel = level < 0 ? "minus \(Int(-level))" : "\(Int(level))"
+        return "\(percent)%, mouth opens at \(spokenLevel) decibels"
+    }
+
     @discardableResult
     private func beginTalk() -> UUID? {
         guard canUseTalk, mic.hasTalkAccess else { return nil }
@@ -300,7 +315,7 @@ private struct InputLevelRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel("Input level")
-        .accessibilityValue(mic.inputLevel == nil ? "Off" : "Live. Levels show on screen and are not read aloud.")
+        .accessibilityValue(mic.inputLevel == nil ? "Off" : "On. The level shows on screen and is not read aloud.")
     }
 }
 

@@ -143,6 +143,17 @@ struct MicrophoneLevelTests {
         #expect(reopened.opensAt == -60)
     }
 
+    /// Dragging right lowers the decibel number, so VoiceOver hears a percentage that rises first. Observed on
+    /// 2026-12-16: the value alone read "-37 dB" after an increment from -36 dB.
+    @Test("The Sensitivity value rises with the slider for VoiceOver and names the level on screen")
+    func sensitivityValueExplainsItsDirection() {
+        #expect(MicrophonePreferences.opensAtValue(-36) == "Opens at -36 dB")
+        #expect(MicrophonePreferences.sensitivitySpokenValue(-12) == "0%, mouth opens at minus 12 decibels")
+        #expect(MicrophonePreferences.sensitivitySpokenValue(-36) == "50%, mouth opens at minus 36 decibels")
+        #expect(MicrophonePreferences.sensitivitySpokenValue(-37) == "52%, mouth opens at minus 37 decibels")
+        #expect(MicrophonePreferences.sensitivitySpokenValue(-60) == "100%, mouth opens at minus 60 decibels")
+    }
+
     private static func replay(_ trace: [MicrophoneLevel], opensAt: Double) -> [Bool] {
         var gate = VoiceGate(opensAt: opensAt)
         return trace.map { level in
