@@ -55,8 +55,9 @@ struct OnboardingView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
 
+    private static let progressName = "Setup progress"
     private var progressText: String { "Step \(step.rawValue + 1) of \(Step.allCases.count)" }
-    private var progressLabel: String { "Setup progress. \(progressText): \(step.name)" }
+    private var progressValue: String { "\(progressText): \(step.name)" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -98,7 +99,7 @@ struct OnboardingView: View {
         .frame(minWidth: 500, minHeight: 370)
         .onChange(of: step) { _, _ in
             guard completion == nil else { return }
-            AccessibilityNotification.Announcement(progressLabel).post()
+            AccessibilityNotification.Announcement("\(Self.progressName). \(progressValue)").post()
         }
     }
 
@@ -116,8 +117,12 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
+        // A group with its children ignored reaches macOS as AXUnknown and loses its value unless it is static
+        // text. This is the shape the Twitch sign-in code row was measured with: a name, then the value.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(progressLabel)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(Self.progressName)
+        .accessibilityValue(progressValue)
         .accessibilityIdentifier("onboarding.progress")
     }
 

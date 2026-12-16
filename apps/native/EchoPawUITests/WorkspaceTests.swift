@@ -253,11 +253,14 @@ final class WorkspaceTests: XCTestCase {
         app.launch()
         let guide = app.windows["Quick Start"]
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
+        // Static text with a name and a value, the shape the Twitch sign-in code row reads with on CI.
         let progress = guide.descendants(matching: .any).matching(identifier: "onboarding.progress").firstMatch
-        XCTAssertEqual(progress.label, "Setup progress. Step 1 of 3: Welcome")
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        XCTAssertEqual(progress.label, "Setup progress")
+        XCTAssertTrue(waitForValue("Step 1 of 3: Welcome", of: progress))
         XCTAssertFalse(guide.buttons["Back"].exists)
         guide.buttons["Get started"].click()
-        XCTAssertEqual(progress.label, "Setup progress. Step 2 of 3: Hear your character")
+        XCTAssertTrue(waitForValue("Step 2 of 3: Hear your character", of: progress))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 5))
         guide.buttons["Get started"].click()
@@ -528,6 +531,11 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
         XCTAssertTrue(error.waitForExistence(timeout: 5))
         XCTAssertTrue(window.frame.contains(error.frame), "The Character error should fit with the inspector hidden")
+    }
+
+    private func waitForValue(_ value: String, of element: XCUIElement) -> Bool {
+        let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        return XCTWaiter.wait(for: [matches], timeout: 5) == .completed
     }
 
     private func keepScreenshot(_ name: String, of window: XCUIElement) {
