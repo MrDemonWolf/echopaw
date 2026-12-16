@@ -120,6 +120,7 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist")" = 15.0
           xcrun vtool -show-build "$binary" | grep -Eq 'minos 15\.0$'
           codesign --verify --strict --deep "$app"
+          if grep -aqE 'ECHOPAW_TEST_|ECHOPAW_CONNECTION_TEST_ID' "$binary"; then echo 'Debug test hook found in Release'; exit 1; fi
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/EchoPaw-arm64-test-build.zip"
       - name: Deliver ad hoc test build
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
