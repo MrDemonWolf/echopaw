@@ -565,6 +565,34 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(app.buttons["Add OpenAI key"].waitForExistence(timeout: 5))
     }
 
+    /// Output offers the mascot window beside its OBS settings and dims it while stopped, as the Dashboard does. It
+    /// never opens the panel, which on the 1024 x 768 runner screen would open over this page's trailing controls.
+    func testOutputMascotWindowRowFollowsStop() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        app.launchArguments = ["-useSampleCharacter", "YES", "-onboardingCompleted", "YES",
+                               "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        defer { app.terminate() }
+        let window = app.windows["dashboard"]
+        openSidebarPage("Output", in: app)
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
+        // Wait for a control only Output has, so the Dashboard's own Show mascot window is gone before reading state.
+        let greenScreen = window.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@", "Use green screen", "Use green screen", "Use green screen"
+        )).firstMatch
+        XCTAssertTrue(greenScreen.waitForExistence(timeout: 5))
+        let show = window.buttons["Show mascot window"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        XCTAssertTrue(show.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+
+        let stop = window.buttons["Emergency stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.click()
+        XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        XCTAssertTrue(show.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Show mascot window dims while stopped")
+    }
+
     private func openSidebarPage(_ title: String, in app: XCUIApplication) {
         let row = app.windows["dashboard"].outlines.firstMatch.staticTexts[title]
         XCTAssertTrue(row.waitForExistence(timeout: 5))

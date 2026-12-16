@@ -23,13 +23,29 @@ struct AudioPreferences: View {
                 }
             }
             Section {
+                LabeledContent {
+                    // The same rule and help as the Dashboard button beside the character name.
+                    Button(session.captureActionTitle, action: session.toggleCapture)
+                        .disabled(session.character == nil || session.isStopped)
+                        .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
+                } label: {
+                    Text("Mascot window")
+                    if let captureReason { Text(captureReason) }
+                }
                 Toggle("Use green screen", isOn: $session.usesChromaKey)
             } header: {
                 Text("OBS mascot window")
             } footer: {
-                Text("Choose EchoPaw Mascot in OBS Window Capture.")
+                Text("In OBS, add Window Capture and choose EchoPaw Mascot. Turn on green screen only if OBS shows a solid background, then add a Chroma Key filter in OBS.")
             }
         }
+    }
+
+    /// Why Show mascot window is dimmed. Only Dashboard and Character carry the stopped banner, so this page names it.
+    private var captureReason: String? {
+        if session.isStopped { return "Resume preview first." }
+        if session.character == nil { return "Choose a character first." }
+        return nil
     }
 }
 

@@ -12,4 +12,4 @@ title: Choose an audio output
 2. If an explicit device disappears, stop playback and inspect the device status before choosing a replacement. Confirm the new route with another test.
 3. If you need stream-only routing, leave the Mac's default output physical and send only EchoPaw to the virtual device. Avoid routing OBS monitoring back into that same device.
 
-[OBS setup](/stream/obs/) shows how to keep separate mascot and game tracks without doubling speech.
+The same page shows or hides the mascot window for OBS. [OBS setup](/stream/obs/) shows how to keep separate mascot and game tracks without doubling speech.
