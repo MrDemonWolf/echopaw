@@ -8,6 +8,7 @@
 - [Onboarding](onboarding/setup.md), [screen map](onboarding/screen-map.md) and [design system](product/design-system.md)
 - [Naming](research/naming.md) and [icon direction](../assets/icons/)
 - [Code audit, December 2, 2026](research/code-audit-2026-12-02.md)
+- [AI tools for making a character, December 15, 2026](research/ai-character-tools.md)
 
 ## Architecture
 
