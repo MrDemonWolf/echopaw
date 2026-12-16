@@ -1,6 +1,6 @@
 # EchoPaw design review, round 2, 2026-12-16
 
-Status: Approved by the owner on December 16, 2026 with every recommendation; wave 1 built in fc56022 to 43c2c45; wave 2 built in c0b51b4 to 9fffaf0: B1 as a running experiment (step 1, narrowed to filled accent controls), B7, B9, the shared `NoticeLabel` in B18, B20, A20, C2, C9 and C12. Remaining: B1's later steps, which wait for the next CI tour sample, and B21, which needs OBS hardware. A13, the Twitch half of A10 and the client ID link in B12 no longer apply. The owner calls are in [decisions](../product/decisions.md).
+Status: Approved by the owner on December 16, 2026 with every recommendation; wave 1 built in fc56022 to 43c2c45; wave 2 built in c0b51b4 to 000b9fc: B1 as a running experiment (step 1, narrowed to filled accent controls), B7, B9, the shared `NoticeLabel` in B18, B20, A20, C2, C9 and C12. Remaining: B1's later steps, which wait for the next CI tour sample, and B21, which needs OBS hardware. A13, the Twitch half of A10 and the client ID link in B12 no longer apply. The owner calls are in [decisions](../product/decisions.md).
 
 Owner answers, December 16, 2026: C14, the banner button is Resume. C15, yes: the local character with its mouth following the microphone is usable on a real stream now, and live arming gates only Twitch chat and AI replies. A copy pass makes both renames, so wave 1 leaves the rehearsal and Resume preview strings as they were.
 
