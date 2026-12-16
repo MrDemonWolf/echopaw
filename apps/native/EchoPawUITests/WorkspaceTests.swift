@@ -309,7 +309,8 @@ final class WorkspaceTests: XCTestCase {
             character.click()
 
             let idlePicker = window.buttons["Choose idle image"]
-            if !idlePicker.exists {
+            // Give the Character page time to draw before reading the inspector state.
+            if !idlePicker.waitForExistence(timeout: 2) {
                 window.buttons["Character inspector"].click()
             }
             XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
@@ -378,7 +379,8 @@ final class WorkspaceTests: XCTestCase {
         let preview = window.buttons["Play sample line"]
         let inspector = window.buttons["Character inspector"]
         let idlePicker = window.buttons["Choose idle image"]
-        if !idlePicker.exists { inspector.click() }
+        // CI run 49713351285 read the inspector before it drew, then hid it by clicking.
+        if !idlePicker.waitForExistence(timeout: 2) { inspector.click() }
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
             .withOffset(CGVector(dx: -3, dy: -3))
