@@ -73,3 +73,11 @@ extension View {
         modifier(SessionNoticePanel())
     }
 }
+
+#if DEBUG
+#Preview("Stopped banner") {
+    StoppedBanner(session: PreviewFixture(.stopped).session)
+        .padding()
+        .frame(width: 560)
+}
+#endif

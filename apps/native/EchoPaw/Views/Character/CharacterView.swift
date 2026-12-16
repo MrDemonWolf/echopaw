@@ -354,3 +354,22 @@ struct CharacterView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Character") { CharacterStagePreview(.ready) }
+#Preview("Character, stopped") { CharacterStagePreview(.stopped) }
+#Preview("Character, after Resume") { CharacterStagePreview(.resumed) }
+
+/// The Character page with its inspector, at the default window's detail size.
+private struct CharacterStagePreview: View {
+    let fixture: PreviewFixture
+
+    init(_ state: PreviewFixture.State) { fixture = PreviewFixture(state) }
+
+    var body: some View {
+        CharacterView(session: fixture.session, inspector: .constant(true))
+            .previewFixture(fixture)
+            .frame(width: 764, height: 620)
+    }
+}
+#endif

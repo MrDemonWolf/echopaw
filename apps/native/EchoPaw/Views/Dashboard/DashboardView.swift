@@ -421,3 +421,25 @@ private struct AudioDestination: View {
         .accessibilityIdentifier("dashboard.audioOutput")
     }
 }
+
+#if DEBUG
+// The Dashboard stage in each fixed state. The full window needs the provider keys, Twitch and the stop shortcut, so
+// these draw the stage alone, at the default window's detail size.
+#Preview("Dashboard") { DashboardStagePreview(.ready) }
+#Preview("Dashboard, stopped") { DashboardStagePreview(.stopped) }
+#Preview("Dashboard, after Resume") { DashboardStagePreview(.resumed) }
+#Preview("Dashboard, muted") { DashboardStagePreview(.muted) }
+#Preview("Dashboard, output missing") { DashboardStagePreview(.missingOutput) }
+
+private struct DashboardStagePreview: View {
+    let fixture: PreviewFixture
+
+    init(_ state: PreviewFixture.State) { fixture = PreviewFixture(state) }
+
+    var body: some View {
+        SessionDashboard(session: fixture.session, chooseOutput: {}, tryTalk: {}, openCharacter: {})
+            .previewFixture(fixture)
+            .frame(width: 764, height: 620)
+    }
+}
+#endif
