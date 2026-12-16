@@ -7,7 +7,7 @@ Listening starts off each time EchoPaw opens. Your character’s mouth follows y
 ## Mouth movement
 
 1. Under **Stream** in the sidebar, select **Microphone**.
-2. Under **Mouth movement**, check that **Move my character’s mouth when I speak** is on, then choose **Start listening**. On first use, macOS asks for microphone access. **System Default** works for first use.
+2. Under **Mouth movement**, check that **Move your character’s mouth when you speak** is on, then choose **Start listening**. On first use, macOS asks for microphone access. **System Default** works for first use.
 3. Speak, then pause. The preview beside the controls shows your character. The **Input level** meter shows how loud your microphone is, and its marker shows where the mouth opens.
 4. If the mouth never opens, move **Sensitivity** up until the meter passes the marker while you speak. If it opens for background noise, move it down. The value beside the slider is the level the mouth opens at, -36 dB by default. You can change it while listening, and EchoPaw keeps it for next time.
 
@@ -17,7 +17,7 @@ Mouth movement reads only the input level, on this Mac. It does not transcribe, 
 
 If macOS denied access, the page names the setting that is off. Choose **Open Privacy & Security…**, turn on EchoPaw under **Microphone**, then return to EchoPaw.
 
-After **Emergency stop**, the Microphone page says so and its controls stay off. Resume the preview from the **Dashboard**, the **Character** page or **Session > Resume Preview**, then start listening again.
+After **Emergency stop**, the Microphone page says so and its controls stay off. Choose **Resume** on the **Dashboard** or the **Character** page, or **Session > Resume**, then start listening again.
 
 ## Rehearse Talk offline
 

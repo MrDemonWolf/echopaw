@@ -8,7 +8,7 @@ EchoPaw keeps saved OpenAI, Google Gemini and ElevenLabs keys and each Twitch ac
 
 | Feature | Data path |
 | --- | --- |
-| Offline preview | Local images and a bundled sample line. |
+| Your character on this Mac | Local images and a bundled sample line. |
 | Twitch connection | Twitch verifies the selected role and returns its user ID and login. Live event delivery is pending. |
 | Private Brain rehearsal (developer build) | **Send sample** sends a fixed made-up scene to the selected provider. EchoPaw checks a reaction code and displays a built-in line. [Google data use](https://aistudio.google.com/docs/terms) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) |
 | Cloud dialogue and moderation (planned) | Eligible, approved text goes to the chosen Brain after the required moderation checks. |

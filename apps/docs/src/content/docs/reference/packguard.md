@@ -37,6 +37,6 @@ PackGuard is required before live reactions can ship. The planned checks cover t
 
 No. A [soul.md](/character/soul/) only describes how your character talks. EchoPaw sends it as a description, not as instructions, so it cannot change the rating or turn anything on.
 
-### How do I stop a rehearsal?
+### How do I stop everything?
 
-Choose **Emergency stop** to stop playback and microphone listening and cancel a pending Brain rehearsal. Choose **Resume preview** when you are ready. To stop just the sound, choose **Mute speech**. [Try the offline rehearsal](/start/five-minute-setup/)
+Choose **Emergency stop** to stop playback and microphone listening and cancel a pending Brain rehearsal. Choose **Resume** when you are ready. To stop just the sound, choose **Mute speech**. [Practice the stop in the five-minute setup](/start/five-minute-setup/)

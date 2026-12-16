@@ -30,11 +30,11 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 | Stop from any app | Turn on **General > Stop from any app** first | Control–Option–Command–K, S or Period, as you choose |
 | Get help | **Help > EchoPaw Help**, **Quick Start**, **Privacy Policy** or **Report an Issue** | Command–? for EchoPaw Help |
 
-Drag the mascot window by its image to reposition it on the Mac. It first opens beside the workspace, and EchoPaw remembers where you leave it. The mascot window never takes the keyboard, so Escape and typing stay with the app in front. Right-click it to hide it or to turn the green screen on or off. Use the OBS scene controls to position it in your stream. Use **Resume preview** in the **Rehearsal stopped** banner or **Session > Resume Preview** to restore controls after a stop. The **Still off after the stop** list then shows what is still off, with a button to turn each one back on when ready.
+Drag the mascot window by its image to reposition it on the Mac. It first opens beside the workspace, and EchoPaw remembers where you leave it. The mascot window never takes the keyboard, so Escape and typing stay with the app in front. Right-click it to hide it or to turn the green screen on or off. Use the OBS scene controls to position it in your stream. Use **Resume** in the **EchoPaw is stopped** banner or **Session > Resume** to restore controls after a stop. The **Still off after the stop** list then shows what is still off, with a button to turn each one back on when ready.
 
 ### Dock, menu bar and quitting
 
-Control-click the EchoPaw icon in the Dock for **Emergency Stop**, **Show Mascot Window** or **Hide Mascot Window**, **Mute Speech** or **Unmute Speech** and **Open EchoPaw**. The Dock menu never resumes. The menu bar item shows the microphone state and can start or stop listening. Its **Emergency Stop** and **Resume Preview** items keep their places and dim when they do not apply.
+Control-click the EchoPaw icon in the Dock for **Emergency Stop**, **Show Mascot Window** or **Hide Mascot Window**, **Mute Speech** or **Unmute Speech** and **Open EchoPaw**. The Dock menu never resumes. The menu bar item shows the microphone state and can start or stop listening. Its **Emergency Stop** and **Resume** items keep their places and dim when they do not apply.
 
 **Stop from any app** in **General** is off until you turn it on. It runs Emergency stop while OBS or a game is in front, and it never resumes or unmutes. If another app already uses the shortcut, EchoPaw says so and leaves it off until you choose another one.
 
