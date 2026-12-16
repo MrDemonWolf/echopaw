@@ -82,7 +82,14 @@ struct EchoPawApp: App {
             mic?.stop()
             keys?.clearBrainCheck()
         }
+        #if DEBUG
+        // A synthetic device code lets UI tests see the Twitch sign-in waiting state without contacting Twitch.
+        let twitchAPI = service != nil && environment["ECHOPAW_TEST_TWITCH_WAITING"] == "1"
+            ? TwitchOAuth.waitingFixture : TwitchOAuth()
+        let twitch = TwitchConnections(store: store, defaults: defaults, api: twitchAPI)
+        #else
         let twitch = TwitchConnections(store: store, defaults: defaults)
+        #endif
         reset = EchoPawReset(preferences: defaults, domain: domain, keys: keys, twitch: twitch) {
             try await store.removeConnectionCredentials()
         }
