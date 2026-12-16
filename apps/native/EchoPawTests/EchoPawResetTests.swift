@@ -13,15 +13,17 @@ import Testing
 @MainActor
 struct EchoPawResetTests {
     @Test func resetClearsAllProviderKeysBothTwitchRolesAndOnlyItsOwnPreferences() async throws {
-        let domain = "com.mrdemonwolf.echopaw.tests.reset." + UUID().uuidString
-        let neighborDomain = domain + ".neighbor"
-        let preferences = try #require(UserDefaults(suiteName: domain))
-        let neighborPreferences = try #require(UserDefaults(suiteName: neighborDomain))
-        let store = KeychainSecretStore(service: domain)
-        let neighbor = KeychainSecretStore(service: neighborDomain)
+        let service = "com.mrdemonwolf.echopaw.tests.reset." + UUID().uuidString
+        let ownPreferences = try TestPreferences()
+        let neighborStorage = try TestPreferences()
+        let domain = ownPreferences.domain
+        let preferences = ownPreferences.defaults
+        let neighborPreferences = neighborStorage.defaults
+        let store = KeychainSecretStore(service: service)
+        let neighbor = KeychainSecretStore(service: service + ".neighbor")
         defer {
-            preferences.removePersistentDomain(forName: domain)
-            neighborPreferences.removePersistentDomain(forName: neighborDomain)
+            ownPreferences.remove()
+            neighborStorage.remove()
         }
 
         preferences.set(true, forKey: "onboardingCompleted")
@@ -71,11 +73,12 @@ struct EchoPawResetTests {
     }
 
     @Test func busyResetLeavesRehearsalRunningAndFailedRemovalRestoresConnections() async throws {
-        let domain = "com.mrdemonwolf.echopaw.tests.reset." + UUID().uuidString
-        let preferences = try #require(UserDefaults(suiteName: domain))
-        defer { preferences.removePersistentDomain(forName: domain) }
+        let ownPreferences = try TestPreferences()
+        let domain = ownPreferences.domain
+        let preferences = ownPreferences.defaults
+        defer { ownPreferences.remove() }
         preferences.set(true, forKey: "onboardingCompleted")
-        let store = KeychainSecretStore(service: domain)
+        let store = KeychainSecretStore(service: "com.mrdemonwolf.echopaw.tests.reset." + UUID().uuidString)
         let keys = ProviderKeys(store: store, verification: ProviderKeyVerification { _ in
             try await Task.sleep(for: .seconds(60))
             return 200

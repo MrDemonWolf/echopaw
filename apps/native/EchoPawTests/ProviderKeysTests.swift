@@ -126,11 +126,10 @@ struct ProviderKeysTests {
             await gate.wait()
             return (Data(), 503)
         })
-        let domain = "EchoPaw.BrainTests." + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: domain))
-        defer { defaults.removePersistentDomain(forName: domain) }
-        let session = PreviewSession(preferences: defaults,
-                                     characterStorage: FileManager.default.temporaryDirectory.appending(path: domain))
+        let preferences = try TestPreferences()
+        defer { preferences.remove() }
+        let session = PreviewSession(preferences: preferences.defaults,
+                                     characterStorage: preferences.folder.appending(path: "Characters"))
         session.onEmergencyStop = { keys.clearBrainCheck() }
         try await keys.save("google-fixture", for: .gemini)
         let active = try #require(keys.tryBrain(.gemini, model: .flashLite, session: session))

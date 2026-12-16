@@ -79,9 +79,9 @@ struct TwitchWaitingFixtureTests {
     /// The UI tests rely on this Debug hook, so check that its synthetic code passes the real device flow checks.
     @Test("The Debug fixture reaches the waiting state and keeps it while Twitch says pending")
     func fixtureWaits() async throws {
-        let suite = "com.mrdemonwolf.echopaw.tests.twitchfixture." + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         var pauses = 0
         let twitch = TwitchConnections(store: FixtureStore(), clientID: "eptestclient", defaults: defaults,
                                        api: .waitingFixture, pollSleep: { _ in

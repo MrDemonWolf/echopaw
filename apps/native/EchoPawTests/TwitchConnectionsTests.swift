@@ -73,9 +73,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func publicDeviceFlowWaitsForConsentAndKeepsRolesSeparate() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
@@ -105,9 +105,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func restoreRefreshesOnceAndPreservesRotationAcrossNetworkFailure() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
@@ -138,9 +138,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func cancellationRejectsLateChallengeAndBlocksUntrustedActivationURL() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
@@ -166,9 +166,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func resetDrainsARefreshWithoutDiscardingItsReturnedToken() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         await store.write(server.account(), account: TwitchRole.bot.account)
@@ -192,9 +192,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func deniedAndExpiredCodesCanRetryAndRevokedRefreshEndsSession() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
@@ -220,9 +220,9 @@ struct TwitchConnectionsTests {
     }
 
     @Test func deviceRefusalShowsTwitchReasonAndOnlyInvalidClientAsksForClientID() async throws {
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try TestPreferences()
+        let defaults = preferences.defaults
+        defer { preferences.remove() }
         let store = TwitchTestStore()
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)

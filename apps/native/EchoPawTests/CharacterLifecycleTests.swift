@@ -736,12 +736,13 @@ private actor EmptySecretStore: ConnectionSecretStore {
     func remove(_ account: String) {}
 }
 
-/// A throwaway character folder, storage folder and preferences suite.
+/// A throwaway character folder, storage folder and preferences, all under one temporary root.
 @MainActor
 private struct Workspace {
     let root = FileManager.default.temporaryDirectory
         .appending(path: "EchoPawLifecycle-" + UUID().uuidString, directoryHint: .isDirectory)
-    let suite = "com.mrdemonwolf.echopaw.tests.lifecycle." + UUID().uuidString
+    /// Keeps the plist under `root` instead of ~/Library/Preferences. See TestPreferences.
+    var suite: String { TestPreferences.domain(in: root) }
     let preferences: UserDefaults
 
     var source: URL { root.appending(path: "Pack", directoryHint: .isDirectory) }
@@ -749,7 +750,7 @@ private struct Workspace {
     var savedFile: URL { storage.appending(path: "character.plist") }
 
     init() throws {
-        preferences = try #require(UserDefaults(suiteName: suite))
+        preferences = try #require(UserDefaults(suiteName: TestPreferences.domain(in: root)))
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
     }
 

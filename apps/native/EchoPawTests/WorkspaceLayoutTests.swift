@@ -83,12 +83,13 @@ struct WorkspaceLayoutTests {
 private struct Fixture {
     let root = FileManager.default.temporaryDirectory
         .appending(path: "EchoPawLayout-" + UUID().uuidString, directoryHint: .isDirectory)
-    let suite = "com.mrdemonwolf.echopaw.tests.layout." + UUID().uuidString
+    /// Keeps the plist under `root` instead of ~/Library/Preferences. See TestPreferences.
+    var suite: String { TestPreferences.domain(in: root) }
     let preferences: UserDefaults
     let session: PreviewSession
 
     init(unreadableCharacter: Bool, missingOutput: Bool) throws {
-        preferences = try #require(UserDefaults(suiteName: suite))
+        preferences = try #require(UserDefaults(suiteName: TestPreferences.domain(in: root)))
         let storage = root.appending(path: "Characters", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
         if unreadableCharacter {

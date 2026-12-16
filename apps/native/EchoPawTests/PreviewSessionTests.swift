@@ -285,14 +285,16 @@ struct PreviewSessionTests {
 
     @MainActor
     private struct Fixture {
-        let suite = UUID().uuidString
+        let testPreferences: TestPreferences
         let preferences: UserDefaults
-        let characterStorage = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let characterStorage: URL
         let clock = BlinkClock()
         let session: PreviewSession
 
         init() throws {
-            preferences = try #require(UserDefaults(suiteName: suite))
+            testPreferences = try TestPreferences()
+            preferences = testPreferences.defaults
+            characterStorage = testPreferences.folder.appending(path: "Characters", directoryHint: .isDirectory)
             preferences.set(true, forKey: "useSampleCharacter")
             session = PreviewSession(preferences: preferences, characterStorage: characterStorage,
                                      schedule: clock.schedule, blinkInterval: { .seconds(4) })
@@ -302,7 +304,7 @@ struct PreviewSessionTests {
         func cleanUp() {
             session.setPreviewVisible(false)
             if session.isCaptureVisible { session.toggleCapture() }
-            preferences.removePersistentDomain(forName: suite)
+            testPreferences.remove()
         }
     }
 

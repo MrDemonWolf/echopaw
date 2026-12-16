@@ -27,9 +27,9 @@ struct CharacterImportTests {
         let saved = try CharacterPack.importFolder(files.source, storageRoot: storage)
 
         for (suite, expected) in [(first, saved.name), (second, "Blue wolf")] {
-            let preferences = try #require(UserDefaults(suiteName: suite))
-            defer { preferences.removePersistentDomain(forName: suite) }
-            let session = PreviewSession(preferences: preferences, testSuite: suite)
+            let preferences = try TestPreferences()
+            defer { preferences.remove() }
+            let session = PreviewSession(preferences: preferences.defaults, testSuite: suite)
             #expect(session.characterError == nil)
             #expect(session.character?.name == expected)
         }
@@ -162,11 +162,11 @@ struct CharacterImportTests {
 
     @Test func accessoriesFollowOutfitsPosesAndMirroringInTheSameCaptureWindow() throws {
         let files = try Folders()
-        let domain = "com.mrdemonwolf.echopaw.tests.wardrobe." + UUID().uuidString
-        let preferences = try #require(UserDefaults(suiteName: domain))
+        let testPreferences = try TestPreferences()
+        let preferences = testPreferences.defaults
         defer {
             files.remove()
-            preferences.removePersistentDomain(forName: domain)
+            testPreferences.remove()
         }
         let art = files.source.appending(path: "art")
         try FileManager.default.createDirectory(at: art, withIntermediateDirectories: false)
@@ -260,11 +260,11 @@ struct CharacterImportTests {
 
     @Test func mirroringTheFallbackKeepsTheSavedPackErrorVisible() throws {
         let files = try Folders()
-        let domain = "com.mrdemonwolf.echopaw.tests.wardrobe." + UUID().uuidString
-        let preferences = try #require(UserDefaults(suiteName: domain))
+        let testPreferences = try TestPreferences()
+        let preferences = testPreferences.defaults
         defer {
             files.remove()
-            preferences.removePersistentDomain(forName: domain)
+            testPreferences.remove()
         }
         try FileManager.default.createDirectory(at: files.storage, withIntermediateDirectories: false)
         try Data("invalid pack".utf8).write(to: files.storage.appending(path: "character.plist"))
