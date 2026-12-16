@@ -6,13 +6,25 @@
 //  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
 //
 
+import AppKit
 import SwiftUI
 
 struct MicrophonePreferences: View {
+    /// One name for the feature that moves the character's mouth with the microphone (design review round 2, C11).
+    /// Proposed for the copy pass, which settles it for the Dashboard status and the docs too.
+    static let featureName = "Mouth movement"
+    static let followsVoiceTitle = "Move my character’s mouth when I speak"
+    static let stoppedReason = "Rehearsal stopped. Resume preview to use the microphone."
+    static let followsVoiceOffReason = "Turn on \(followsVoiceTitle) to start."
+    static let inputLockedReason = "Stop listening to change the input."
+    static let talkBlockedReason = "Stop listening to use Talk."
+    /// VoiceOver hears that a Talk turn heard words, never the words, because its speech can reach a captured track
+    /// (design review round 2, C18).
+    static let wordsHeardAnnouncement = "Talk heard words. They show under Heard locally."
+
     let mic: LocalMicrophone
     let session: PreviewSession
-    @AppStorage("micInput") private var input = ""
-    @AppStorage("micFollowsVoice") private var followsVoice = true
+    @AppStorage(LocalMicrophone.Keys.followsVoice) private var followsVoice = true
     @Environment(\.appearsActive) private var windowIsActive
     @GestureState private var holdingTalk = false
     @State private var heldTurn: UUID?
@@ -21,101 +33,155 @@ struct MicrophonePreferences: View {
         windowIsActive && !session.isStopped && (mic.state == .off || mic.isTalkActive)
     }
 
+    /// Listening that moves the mouth holds the microphone, so Talk waits for it to stop.
+    private var listeningBlocksTalk: Bool { mic.state != .off && !mic.isTalkActive }
+
     private var talkStatus: String {
         guard mic.isTalkActive else { return "Up to eight seconds" }
         return mic.state == .listening ? "Listening locally. Speak now." : "Getting the microphone ready…"
     }
 
-    /// Microphone messages that ask for nothing. Any other message, such as a permission or capture failure, is a
-    /// reason the streamer must act on, so it keeps full contrast and a warning symbol.
-    private static let notes: Set<String> = [
-        "No words recognized. Wait for Listening locally before speaking.",
-        "Talk timed out. Start a new rehearsal when ready.",
-        "Wake phrase heard locally.",
-    ]
+    private var microphoneBlocked: Bool { mic.permissions.microphone == .denied }
 
-    static func isNote(_ message: String) -> Bool { notes.contains(message) }
+    private var canToggleListening: Bool {
+        guard !session.isStopped, !mic.isTalkActive, !mic.requestingTalkAccess else { return false }
+        return mic.state != .off || (followsVoice && !microphoneBlocked)
+    }
+
+    /// Why Start listening is disabled. The Rehearsal stopped row above already explains a stop.
+    private var listeningReason: String? {
+        guard mic.state == .off, !session.isStopped else { return nil }
+        if microphoneBlocked { return PrivacyPane.turnOn([.microphone]) }
+        return followsVoice ? nil : Self.followsVoiceOffReason
+    }
 
     var body: some View {
-        Section("Local microphone") {
-            Picker("Input device", selection: $input) {
-                Text("System Default").tag("")
-                ForEach(mic.inputs, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
-                if !input.isEmpty && !mic.inputs.contains(where: { $0.uniqueID == input }) {
-                    Text("Saved input").tag(input)
-                }
+        if session.isStopped {
+            Section {
+                Label(Self.stoppedReason, systemImage: "stop.circle")
+                    .accessibilityIdentifier("microphone.stoppedReason")
             }
-            Toggle("Move my character’s mouth when I speak", isOn: $followsVoice)
         }
-        .disabled(mic.state != .off || session.isStopped)
+        mouthMovement
+        talkRehearsal
+    }
+
+    // MARK: Mouth movement
+
+    private var mouthMovement: some View {
         Section {
-            LabeledContent {
-                Button(mic.state == .off ? "Start listening" : "Stop listening") {
-                    if mic.state != .off { mic.stop(); return }
-                    mic.start(deviceID: input, followsVoice: followsVoice, phrase: nil)
+            Picker(selection: Binding(get: { mic.selectedInput }, set: { mic.selectInput($0) })) {
+                Text("System Default").tag("")
+                ForEach(mic.inputs) { Text($0.name).tag($0.id) }
+                if let missing = mic.missingInputTitle {
+                    Text(missing).tag(mic.selectedInput)
                 }
-                .disabled(session.isStopped || mic.isTalkActive || mic.requestingTalkAccess ||
-                          (mic.state == .off && !followsVoice))
             } label: {
-                Text("Listening")
-                Text(mic.state.rawValue)
+                Text("Input device")
+                // The streamer has to act on this reason, so it keeps full contrast.
+                if mic.state != .off { Text(Self.inputLockedReason).foregroundStyle(.primary) }
             }
-            if let message = mic.message {
-                if Self.isNote(message) {
-                    Text(message).font(.callout).foregroundStyle(.secondary)
-                } else {
-                    Label(message, systemImage: "exclamationmark.triangle")
+            .disabled(mic.state != .off || session.isStopped)
+            Toggle(Self.followsVoiceTitle, isOn: $followsVoice)
+                .disabled(mic.state != .off || session.isStopped)
+            HStack(alignment: .top, spacing: EP.space4) {
+                PreviewSurface(session: session)
+                    .frame(width: 132, height: 152)
+                VStack(alignment: .leading, spacing: EP.space3) {
+                    sensitivity
+                    meter
+                    listeningRow
+                    messages(for: .mouthMovement)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         } header: {
-            Text("Listening")
+            Text(Self.featureName)
         }
         .onAppear { mic.refreshInputs() }
+    }
 
+    /// Higher sensitivity lowers the level the mouth opens at. The value shows that level in decibels.
+    private var sensitivity: some View {
+        let threshold = Self.decibels(mic.opensAt)
+        return LabeledContent {
+            HStack(spacing: EP.space2) {
+                // No step: on macOS a stepped slider draws a tick for each of the 48 decibels. The microphone rounds
+                // to whole decibels instead.
+                Slider(value: Binding(get: { -mic.opensAt }, set: { mic.setOpensAt(-$0) }),
+                       in: -VoiceGate.thresholds.upperBound ... -VoiceGate.thresholds.lowerBound) {
+                    Text("Sensitivity")
+                }
+                .labelsHidden()
+                .frame(maxWidth: 200)
+                .accessibilityValue(threshold)
+                .accessibilityHint("Higher sensitivity moves the mouth for quieter speech.")
+                Text(threshold)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        } label: {
+            Text("Sensitivity")
+        }
+    }
+
+    /// Levels draw on screen only. VoiceOver reads whether the meter is live, never a reading, so nothing is
+    /// announced per tick and no level leaves the page.
+    private var meter: some View {
+        LabeledContent {
+            InputLevelMeter(level: mic.inputLevel, opensAt: mic.opensAt)
+                .frame(maxWidth: 240)
+        } label: {
+            Text("Input level")
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("Input level")
+        .accessibilityValue(mic.inputLevel == nil ? "Off" : "Live. Levels show on screen and are not read aloud.")
+    }
+
+    private var listeningRow: some View {
+        let reason = listeningReason
+        return LabeledContent {
+            HStack(spacing: EP.space2) {
+                if microphoneBlocked && mic.state == .off {
+                    Button(PrivacyPane.openTitle) { NSWorkspace.shared.open(PrivacyPane.microphone.settingsURL) }
+                }
+                Button(mic.state == .off ? "Start listening" : "Stop listening") {
+                    if mic.state != .off { mic.stop(); return }
+                    mic.start(deviceID: mic.selectedInput, followsVoice: followsVoice, phrase: nil)
+                }
+                .disabled(!canToggleListening)
+                .help(reason ?? "")
+                .accessibilityHint(reason ?? "")
+            }
+        } label: {
+            Text("Microphone")
+            Text(mic.state.rawValue)
+            if let reason { Text(reason).foregroundStyle(.primary) }
+        }
+    }
+
+    // MARK: Talk rehearsal
+
+    private var talkRehearsal: some View {
         Section {
+            // The shared playback reason view from the Quick Start work goes under this row.
             LabeledContent("Sample line") {
                 Button(session.testOutputActionTitle, action: session.toggleTestOutput)
                     .disabled(!session.canControlTestOutput)
             }
             if mic.hasTalkAccess {
-                LabeledContent {
-                    HStack {
-                        Label("Hold to Talk", systemImage: holdingTalk ? "mic.fill" : "mic")
-                            .padding(.horizontal, EP.space3)
-                            .padding(.vertical, EP.space2)
-                            // A custom control needs its own press state, so the fill deepens while held.
-                            .background(holdingTalk ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.quaternary),
-                                        in: RoundedRectangle(cornerRadius: EP.radiusControl))
-                            .contentShape(Rectangle())
-                            .gesture(DragGesture(minimumDistance: 0).updating($holdingTalk) { _, pressed, _ in
-                                pressed = true
-                            })
-                            .accessibilityHidden(true)
-                        Button(mic.isTalkActive ? "End Talk" : "Start Talk") {
-                            if mic.isTalkActive { mic.endTalk() } else { beginTalk() }
-                        }
-                        .accessibilityHint("Starts or ends a local microphone test that lasts up to eight seconds.")
-                    }
-                    .disabled(!canUseTalk)
-                } label: {
-                    Text("Talk")
-                    Text(talkStatus)
-                }
+                talkRow
                 if let transcript = mic.rehearsalTranscript {
                     LabeledContent("Heard locally") { Text(transcript) }
                         .privacySensitive()
                 }
             } else {
-                LabeledContent {
-                    Button(mic.requestingTalkAccess ? "Requesting access…" : "Allow microphone and speech access…") {
-                        Task { await mic.requestTalkAccess() }
-                    }
-                    .disabled(!canUseTalk || mic.requestingTalkAccess)
-                } label: {
-                    Text("Microphone access")
-                    Text("Needed for Talk")
-                }
+                accessRow
             }
+            messages(for: .talk)
         } header: {
             Text("Talk rehearsal")
         } footer: {
@@ -137,15 +203,131 @@ struct MicrophonePreferences: View {
                 AccessibilityNotification.Announcement("Listening locally. Speak now.").post()
             }
         }
+        .onChange(of: mic.rehearsalTranscript != nil) { _, heard in
+            if heard { AccessibilityNotification.Announcement(Self.wordsHeardAnnouncement).post() }
+        }
         .onDisappear { mic.cancelTalk() }
     }
+
+    private var talkRow: some View {
+        let reason = listeningBlocksTalk ? Self.talkBlockedReason : nil
+        return LabeledContent {
+            HStack {
+                Label("Hold to Talk", systemImage: holdingTalk ? "mic.fill" : "mic")
+                    // A custom label does not dim itself, so match the disabled Start Talk beside it.
+                    .foregroundStyle(canUseTalk ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                    .padding(.horizontal, EP.space3)
+                    .padding(.vertical, EP.space2)
+                    // A custom control needs its own press state, so the fill deepens while held.
+                    .background(holdingTalk ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.quaternary),
+                                in: RoundedRectangle(cornerRadius: EP.radiusControl))
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).updating($holdingTalk) { _, pressed, _ in
+                        pressed = true
+                    })
+                    .accessibilityHidden(true)
+                Button(mic.isTalkActive ? "End Talk" : "Start Talk") {
+                    if mic.isTalkActive { mic.endTalk() } else { beginTalk() }
+                }
+                .help(reason ?? "")
+                .accessibilityHint(reason ?? "Starts or ends a local microphone test that lasts up to eight seconds.")
+            }
+            .disabled(!canUseTalk)
+        } label: {
+            Text("Talk")
+            if let reason { Text(reason).foregroundStyle(.primary) } else { Text(talkStatus) }
+        }
+    }
+
+    /// Before the first ask, one button asks for both permissions. Once macOS has a denial on record it never asks
+    /// again, so the row names the pane to change and opens Privacy & Security instead.
+    @ViewBuilder
+    private var accessRow: some View {
+        let blocked = mic.permissions.blockedPanes
+        if let pane = blocked.first {
+            LabeledContent {
+                Button(PrivacyPane.openTitle) { NSWorkspace.shared.open(pane.settingsURL) }
+            } label: {
+                Text("Permission needed")
+                Text(PrivacyPane.turnOn(blocked)).foregroundStyle(.primary)
+            }
+        } else {
+            let reason = listeningBlocksTalk ? Self.talkBlockedReason : nil
+            LabeledContent {
+                Button(mic.requestingTalkAccess ? "Requesting access…" : "Allow microphone and speech access…") {
+                    Task { await mic.requestTalkAccess() }
+                }
+                .disabled(!canUseTalk || mic.requestingTalkAccess)
+                .help(reason ?? "")
+                .accessibilityHint(reason ?? "")
+            } label: {
+                Text("Microphone access")
+                if let reason { Text(reason).foregroundStyle(.primary) } else { Text("Needed for Talk") }
+            }
+        }
+    }
+
+    // MARK: Shared
+
+    /// A message under the feature it is about. A note asks for nothing, so it is dimmed. A blocker keeps full
+    /// contrast and a warning symbol. A permission blocker that the status rows already explain is not repeated.
+    @ViewBuilder
+    private func messages(for feature: MicrophoneMessage.Feature) -> some View {
+        if let message = mic.message, message.feature == feature,
+           message.pane.map({ !mic.permissions.blockedPanes.contains($0) }) ?? true {
+            if message.isNote {
+                Text(message.text).font(.callout).foregroundStyle(.secondary)
+            } else {
+                Label(message.text, systemImage: "exclamationmark.triangle")
+                if let pane = message.pane {
+                    Button(PrivacyPane.openTitle) { NSWorkspace.shared.open(pane.settingsURL) }
+                }
+            }
+        }
+    }
+
+    static func decibels(_ value: Double) -> String { "\(Int(value.rounded())) dB" }
 
     @discardableResult
     private func beginTalk() -> UUID? {
         guard canUseTalk, mic.hasTalkAccess else { return nil }
         let session = session
-        return mic.beginTalk(deviceID: input, preparePlayback: session.prepareTalk) { [weak session] in
+        return mic.beginTalk(deviceID: mic.selectedInput, preparePlayback: session.prepareTalk) { [weak session] in
             session?.releaseTalk()
         }
+    }
+}
+
+/// A coarse meter of 24 segments with a marker where the mouth opens. Lit segments past the marker take the accent,
+/// so the streamer can see when speech is loud enough without reading a number.
+private struct InputLevelMeter: View {
+    let level: MicrophoneLevel?
+    let opensAt: Double
+    private static let segments = 24
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                HStack(spacing: 2) {
+                    ForEach(0..<Self.segments, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 1.5).fill(fill(for: index))
+                    }
+                }
+                .frame(height: EP.space2)
+                Capsule()
+                    .fill(.primary)
+                    .frame(width: 2, height: EP.space4)
+                    .offset(x: MicrophoneLevel.fraction(of: opensAt) * proxy.size.width - 1)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: EP.space4)
+    }
+
+    private func fill(for index: Int) -> AnyShapeStyle {
+        let step = -MicrophoneLevel.floor / Double(Self.segments)
+        let low = MicrophoneLevel.floor + Double(index) * step
+        guard let level, level.decibels > low else { return AnyShapeStyle(.quaternary) }
+        return low >= opensAt ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
     }
 }

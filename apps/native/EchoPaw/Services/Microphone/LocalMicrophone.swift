@@ -14,13 +14,34 @@ import os
 @MainActor @Observable
 final class LocalMicrophone {
     enum State: String { case off = "Off", starting = "Starting…", listening = "Listening locally" }
+
+    /// The preference keys the microphone and the Microphone page share. Reset clears them with the rest.
+    enum Keys {
+        static let input = "micInput"
+        /// The picked input's display name, saved with its ID so a missing input can still be named.
+        static let inputName = "micInputName"
+        static let followsVoice = "micFollowsVoice"
+        static let opensAt = "micOpensAt"
+    }
+
     private(set) var state = State.off
-    private(set) var message: String?
-    private(set) var inputs: [AVCaptureDevice] = []
-    private(set) var hasTalkAccess = false
+    private(set) var message: MicrophoneMessage?
+    private(set) var inputs: [MicrophoneInput] = []
+    /// False until microphone access allows EchoPaw to list inputs, so a saved input cannot be called missing yet.
+    private(set) var canListInputs = false
+    private(set) var permissions = TalkPermissions.unknown
+    var hasTalkAccess: Bool { permissions.allowsTalk }
     private(set) var requestingTalkAccess = false
     private(set) var isTalkActive = false
     private(set) var rehearsalTranscript: String?
+    /// The latest coarse input level while listening moves the mouth, or nil while that is off. It stays on this Mac
+    /// and is never logged.
+    private(set) var inputLevel: MicrophoneLevel?
+    /// The input's unique ID, or empty for System Default.
+    private(set) var selectedInput: String
+    private(set) var selectedInputName: String?
+    /// The level in decibels above which the mouth opens. The Sensitivity slider sets it, also while listening.
+    private(set) var opensAt: Double
     @ObservationIgnored private var latestWords = ""
     private var generation = UUID()
     private let worker: any MicrophoneCapture
@@ -31,6 +52,9 @@ final class LocalMicrophone {
     private var onTalkEnd: (() -> Void)?
     private let authorize: () async -> Bool
     private let authorizeSpeech: () async -> Bool
+    private let readPermissions: () -> TalkPermissions
+    private let discoverInputs: @MainActor () -> [MicrophoneInput]
+    private let preferences: UserDefaults
     private let sleep: (Duration) async throws -> Void
     private let activity: (Bool) -> Void
 
@@ -40,22 +64,74 @@ final class LocalMicrophone {
                  SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
              }
          },
+         permissions: @escaping () -> TalkPermissions = TalkPermissions.current,
+         discoverInputs: @escaping @MainActor () -> [MicrophoneInput] = MicrophoneInput.connected,
+         preferences: UserDefaults = .standard,
          worker: (any MicrophoneCapture)? = nil,
          sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          activity: @escaping (Bool) -> Void) {
         self.authorize = authorize
         self.authorizeSpeech = authorizeSpeech
+        readPermissions = permissions
+        self.discoverInputs = discoverInputs
+        self.preferences = preferences
         self.worker = worker ?? InputWorker()
         self.sleep = sleep
         self.activity = activity
+        selectedInput = preferences.string(forKey: Keys.input) ?? ""
+        selectedInputName = preferences.string(forKey: Keys.inputName)
+        opensAt = VoiceGate.clamped(preferences.object(forKey: Keys.opensAt) as? Double ?? VoiceGate.defaultOpensAt)
+        self.worker.setOpensAt(opensAt)
     }
 
+    /// Rereads both permissions, and lists inputs once microphone access allows it. Reading never prompts.
     func refreshInputs() {
-        hasTalkAccess = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized &&
-            SFSpeechRecognizer.authorizationStatus() == .authorized
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
-        inputs = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external],
-                                                  mediaType: .audio, position: .unspecified).devices
+        permissions = readPermissions()
+        canListInputs = permissions.microphone == .allowed
+        guard canListInputs else { return }
+        inputs = discoverInputs()
+        // Keep the saved name current, so it still matches the input if it goes missing later.
+        if let picked = inputs.first(where: { $0.id == selectedInput }), picked.name != selectedInputName {
+            rememberName(picked.name)
+        }
+    }
+
+    /// Saves a new mouth threshold in whole decibels, clamped to the slider's range, and hands it to a running
+    /// capture.
+    func setOpensAt(_ decibels: Double) {
+        let clamped = VoiceGate.clamped(decibels.rounded())
+        guard clamped != opensAt else { return }
+        opensAt = clamped
+        preferences.set(clamped, forKey: Keys.opensAt)
+        worker.setOpensAt(clamped)
+    }
+
+    /// Saves the picked input with its display name. Picking the missing entry again keeps the name it had.
+    func selectInput(_ id: String) {
+        selectedInput = id
+        preferences.set(id, forKey: Keys.input)
+        if id.isEmpty {
+            rememberName(nil)
+        } else if let picked = inputs.first(where: { $0.id == id }) {
+            rememberName(picked.name)
+        }
+    }
+
+    /// The picker entry for a saved input that is not in the list. It says not connected only once the list is real.
+    var missingInputTitle: String? {
+        guard !selectedInput.isEmpty, !inputs.contains(where: { $0.id == selectedInput }) else { return nil }
+        let name = selectedInputName ?? "Saved input"
+        return canListInputs ? "\(name) (not connected)" : name
+    }
+
+    private func rememberName(_ name: String?) {
+        selectedInputName = name
+        preferences.set(name, forKey: Keys.inputName)
+    }
+
+    private func inputName(for id: String) -> String? {
+        guard !id.isEmpty else { return nil }
+        return inputs.first { $0.id == id }?.name ?? (id == selectedInput ? selectedInputName : nil)
     }
 
     func start(deviceID: String, followsVoice: Bool, phrase: String?) {
@@ -64,6 +140,8 @@ final class LocalMicrophone {
                followsVoice: followsVoice)
     }
 
+    /// Asks for microphone access, then speech recognition. A denial leaves no message: the Talk access row reads
+    /// the new status and names the Privacy & Security pane to change.
     func requestTalkAccess() async {
         guard state == .off, !requestingTalkAccess else { return }
         requestingTalkAccess = true
@@ -72,11 +150,10 @@ final class LocalMicrophone {
 
         let micAllowed = await authorize()
         guard generation == turn else { return }
-        let speechAllowed = micAllowed ? await authorizeSpeech() : false
+        if micAllowed { _ = await authorizeSpeech() }
         guard generation == turn else { return }
+        message = nil
         refreshInputs()
-        message = micAllowed && speechAllowed
-            ? nil : "Allow microphone and speech access in System Settings > Privacy & Security."
     }
 
     @discardableResult
@@ -90,7 +167,7 @@ final class LocalMicrophone {
             do { try await sleep(.seconds(8)) } catch { return }
             guard !Task.isCancelled, self?.generation == turn else { return }
             // A lost release must close capture and discard the turn.
-            self?.finish(turn, "Talk timed out. Start a new rehearsal when ready.")
+            self?.finish(turn, .talkTimedOut)
         }
         return turn
     }
@@ -102,7 +179,7 @@ final class LocalMicrophone {
         stop()
         guard wasListening else { return }
         guard !heard.isEmpty else {
-            message = "No words recognized. Wait for Listening locally before speaking."
+            message = .noWordsRecognized
             return
         }
         rehearsalTranscript = heard
@@ -126,6 +203,8 @@ final class LocalMicrophone {
         generation = turn
         let allowed = OSAllocatedUnfairLock(initialState: true)
         runAllowed = allowed
+        let feature: MicrophoneMessage.Feature = mode.isTalk ? .talk : .mouthMovement
+        let name = inputName(for: deviceID)
         startup = Task { [weak self] in
             guard let self, generation == turn else { return }
             if drain > .zero {
@@ -133,7 +212,8 @@ final class LocalMicrophone {
                 guard generation == turn else { return }
             }
             guard await authorize() else {
-                finish(turn, "Allow microphone access in System Settings > Privacy & Security.")
+                refreshInputs()
+                finish(turn, .accessOff(.microphone, for: feature))
                 return
             }
             guard generation == turn else { return }
@@ -142,7 +222,8 @@ final class LocalMicrophone {
                 let permission = await authorizeSpeech()
                 guard generation == turn else { return }
                 guard permission else {
-                    finish(turn, "Allow Speech Recognition in System Settings > Privacy & Security.")
+                    refreshInputs()
+                    finish(turn, .accessOff(.speechRecognition, for: feature))
                     return
                 }
             }
@@ -152,11 +233,13 @@ final class LocalMicrophone {
                     switch event {
                     case .ready: state = .listening
                     case .activity(let active): if followsVoice { activity(active) }
-                    case .keyword: message = "Wake phrase heard locally."
+                    case .level(let level): if followsVoice { inputLevel = level }
+                    case .keyword: message = .wakePhraseHeard
                     case .transcript(let words, let isFinal):
                         latestWords = words
                         if isFinal { endTalk(turn) }
-                    case .failed(let reason): finish(turn, reason)
+                    case .inputUnavailable: finish(turn, .inputNotConnected(named: name, for: feature))
+                    case .failed(let reason): finish(turn, .failure(reason, for: feature))
                     }
                 }
             }
@@ -174,6 +257,7 @@ final class LocalMicrophone {
         clearTranscript()
         state = .off
         message = nil
+        inputLevel = nil
         activity(false)
         worker.stop()
         isTalkActive = false
@@ -184,7 +268,7 @@ final class LocalMicrophone {
 
     func setPlaying(_ playing: Bool) { worker.setPlaying(playing) }
 
-    private func finish(_ turn: UUID, _ reason: String) {
+    private func finish(_ turn: UUID, _ reason: MicrophoneMessage) {
         guard generation == turn else { return }
         stop()
         message = reason
@@ -205,10 +289,19 @@ enum MicrophoneMode: Sendable {
         if case .activity = self { return false }
         return true
     }
+
+    var isTalk: Bool {
+        if case .talk = self { return true }
+        return false
+    }
 }
 
 enum MicrophoneEvent: Sendable {
     case ready, activity(Bool), keyword, transcript(String, isFinal: Bool), failed(String)
+    /// A coarse meter reading while listening moves the mouth.
+    case level(MicrophoneLevel)
+    /// The input is missing or was unplugged, so the microphone can name it.
+    case inputUnavailable
 }
 
 protocol MicrophoneCapture: Sendable {
@@ -216,6 +309,13 @@ protocol MicrophoneCapture: Sendable {
                notify: @escaping @Sendable (MicrophoneEvent) -> Void)
     func stop()
     func setPlaying(_ value: Bool)
+    /// Moves the mouth threshold, also while capture runs.
+    func setOpensAt(_ decibels: Double)
+}
+
+extension MicrophoneCapture {
+    /// Test doubles that never gate levels can ignore the threshold.
+    func setOpensAt(_ decibels: Double) {}
 }
 
 // Session setup stays on sessionQueue. sampleQueue only retains a buffer and hops it onward,
@@ -238,7 +338,9 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
     private var recognition: SFSpeechRecognitionTask?
     private var notify: (@Sendable (MicrophoneEvent) -> Void)?
     private var allowed: OSAllocatedUnfairLock<Bool>?
-    private var lastActive = false
+    private var gate = VoiceGate()
+    private var meter = MicrophoneLevelReporter()
+    private var reportsLevels = false
     private var suppressUntil = ContinuousClock.now
     private var playing = false
     private var token = UUID()
@@ -252,16 +354,20 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
             guard allowed.withLock({ $0 }) else { return }
             self.allowed = allowed
             self.notify = notify
+            reportsLevels = !mode.requiresSpeech
             guard let device = id.isEmpty ? AVCaptureDevice.default(for: .audio) : AVCaptureDevice(uniqueID: id),
-                  device.isConnected, let input = try? AVCaptureDeviceInput(device: device) else {
-                fail("The selected microphone is unavailable. Choose another input.")
+                  device.isConnected else {
+                lose()
                 return
             }
             let session = AVCaptureSession()
             let output = AVCaptureAudioDataOutput()
-            guard session.canAddInput(input) else { fail("The microphone input could not be opened."); return }
+            guard let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
+                fail(Self.couldNotStart)
+                return
+            }
             session.addInput(input)
-            guard session.canAddOutput(output) else { fail("The microphone output could not be opened."); return }
+            guard session.canAddOutput(output) else { fail(Self.couldNotStart); return }
             session.addOutput(output)
             output.setSampleBufferDelegate(self, queue: sampleQueue)
             audioOutput = output
@@ -270,10 +376,15 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
             let run = token
             for (name, object) in [(AVCaptureSession.runtimeErrorNotification, session as AnyObject),
                                    (AVCaptureDevice.wasDisconnectedNotification, device as AnyObject)] {
+                let unplugged = name == AVCaptureDevice.wasDisconnectedNotification
                 let observer = NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self] _ in
                     self?.sessionQueue.async { [weak self] in
                         guard let self, token == run else { return }
-                        fail("Microphone capture was interrupted. Check the input and try again.")
+                        if unplugged {
+                            lose()
+                        } else {
+                            fail("Microphone capture was interrupted. Check the input and try again.")
+                        }
                     }
                 }
                 observers.append(observer)
@@ -342,13 +453,20 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
         }
     }
 
+    /// One message for an input that is there but will not open (design review round 2, A16, 2026-12-16).
+    private static let couldNotStart = "This microphone could not start. Reconnect it or choose another input."
+
     func setPlaying(_ value: Bool) {
         let tail = ContinuousClock.now.advanced(by: .milliseconds(400))
         sessionQueue.async { [self] in
             playing = value
             suppressUntil = tail
-            if lastActive { lastActive = false; notify?(.activity(false)) }
+            if gate.close() { notify?(.activity(false)) }
         }
+    }
+
+    func setOpensAt(_ decibels: Double) {
+        sessionQueue.async { [self] in gate.opensAt = decibels }
     }
 
     func stop() { sessionQueue.async { [self] in tearDown() } }
@@ -364,10 +482,12 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
         sessionQueue.async { [self] in
             // Free the sample's slot first, so a run that is playing or suppressed keeps admitting.
             guard sampleGate.withLock({ $0.take(sample.token) }) else { return }
-            guard self.token == sample.token, allowed?.withLock({ $0 }) == true,
-                  !playing, ContinuousClock.now >= suppressUntil else { return }
-            let active = sample.peak > (lastActive ? -43 : -36)
-            if lastActive != active { lastActive = active; notify?(.activity(active)) }
+            guard self.token == sample.token, allowed?.withLock({ $0 }) == true else { return }
+            let level = MicrophoneLevel(decibels: Double(sample.peak))
+            // The meter shows what the input hears, also while the sample line plays. Only the mouth waits.
+            if reportsLevels, let reading = meter.report(level, at: .now) { notify?(.level(reading)) }
+            guard !playing, ContinuousClock.now >= suppressUntil else { return }
+            if let active = gate.update(level) { notify?(.activity(active)) }
             request?.appendAudioSampleBuffer(sample.buffer)
         }
     }
@@ -382,6 +502,12 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
 
     private func fail(_ reason: String) {
         notify?(.failed(reason))
+        tearDown()
+    }
+
+    /// The input is missing or unplugged. The microphone words the message, because it knows the input's name.
+    private func lose() {
+        notify?(.inputUnavailable)
         tearDown()
     }
 
@@ -402,7 +528,9 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
         allowed = nil
         lastMatchEnd = -1
         lastHeard = .now
-        lastActive = false
+        _ = gate.close()
+        meter.reset()
+        reportsLevels = false
     }
 
     /// `token` is only changed on sessionQueue. The gate publishes that value to the sample queue.

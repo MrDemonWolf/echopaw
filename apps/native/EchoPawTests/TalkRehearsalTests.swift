@@ -152,7 +152,7 @@ struct TalkRehearsalTests {
         await drainMainQueue()
 
         #expect(mic.rehearsalTranscript == nil)
-        #expect(mic.message == "No words recognized. Wait for Listening locally before speaking.")
+        #expect(mic.message == .noWordsRecognized)
     }
 
     @Test func restartIgnoresWordsFromTheStoppedRun() async throws {
@@ -176,7 +176,7 @@ struct TalkRehearsalTests {
         mic.endTalk()
 
         #expect(mic.rehearsalTranscript == nil)
-        #expect(mic.message == "No words recognized. Wait for Listening locally before speaking.")
+        #expect(mic.message == .noWordsRecognized)
     }
 
     @Test func captureFailureEndsTalkAndDropsLaterEvents() async throws {
@@ -195,7 +195,7 @@ struct TalkRehearsalTests {
         #expect(mic.state == .off)
         #expect(!mic.isTalkActive)
         #expect(released)
-        #expect(mic.message == reason)
+        #expect(mic.message?.text == reason)
         #expect(mic.rehearsalTranscript == nil)
         #expect(!input.acceptsAudio)
     }

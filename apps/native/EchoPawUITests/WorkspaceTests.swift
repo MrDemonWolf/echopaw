@@ -140,7 +140,11 @@ final class WorkspaceTests: XCTestCase {
         window.buttons["Try Talk…"].click()
         XCTAssertTrue(window.buttons["Start listening"].waitForExistence(timeout: 5))
         XCTAssertEqual(window.title, "Microphone")
-        XCTAssertTrue(window.buttons["Start Talk"].exists || window.buttons["Allow microphone and speech access…"].exists)
+        // The Talk row depends on this Mac's permissions: granted, not yet asked, or denied, which opens Settings.
+        let talkTitles = ["Start Talk", "Allow microphone and speech access…", "Open Privacy & Security…"]
+        let talkEntry = window.buttons
+            .matching(NSPredicate(format: "label IN %@ OR title IN %@", talkTitles, talkTitles)).firstMatch
+        XCTAssertTrue(talkEntry.waitForExistence(timeout: 5))
         XCTAssertFalse(window.buttons["End Talk"].exists)
         // The View menu numbers the pages in sidebar order, so Command-1 goes back to the Dashboard.
         app.typeKey("1", modifierFlags: .command)
