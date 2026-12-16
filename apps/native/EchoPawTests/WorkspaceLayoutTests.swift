@@ -33,7 +33,7 @@ struct WorkspaceLayoutTests {
         try #require((session.audio.lastError != nil) == (notice != .savedCharacter))
 
         let minimum = Self.minimumSize(of: SessionDashboard(session: session, chooseOutput: {}, tryTalk: {},
-                                                            openCharacter: {}))
+                                                            openCharacter: {}), in: fixture)
         #expect(minimum.height <= EP.workspaceMinHeight)
         #expect(minimum.width <= Self.detailWidth)
     }
@@ -44,7 +44,8 @@ struct WorkspaceLayoutTests {
         defer { fixture.remove() }
         try #require(fixture.session.characterError != nil)
 
-        let minimum = Self.minimumSize(of: CharacterView(session: fixture.session, inspector: .constant(inspector)))
+        let minimum = Self.minimumSize(of: CharacterView(session: fixture.session, inspector: .constant(inspector)),
+                                       in: fixture)
         #expect(minimum.height <= EP.workspaceMinHeight)
         #expect(minimum.width <= Self.detailWidth)
     }
@@ -64,18 +65,39 @@ struct WorkspaceLayoutTests {
 
         let minimum = switch page {
         case .dashboard:
-            Self.minimumSize(of: SessionDashboard(session: session, chooseOutput: {}, tryTalk: {}, openCharacter: {}))
+            Self.minimumSize(of: SessionDashboard(session: session, chooseOutput: {}, tryTalk: {}, openCharacter: {}),
+                             in: fixture)
         case .characterWithInspector:
-            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(true)))
+            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(true)), in: fixture)
         case .characterWithoutInspector:
-            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(false)))
+            Self.minimumSize(of: CharacterView(session: session, inspector: .constant(false)), in: fixture)
         }
         #expect(minimum.height <= EP.workspaceMinHeight)
         #expect(minimum.width <= Self.detailWidth)
     }
 
-    private static func minimumSize(of view: some View) -> CGSize {
-        NSHostingController(rootView: view).sizeThatFits(in: .zero)
+    /// After Resume the still-off row lists all three parts, each with a button, and the OBS hint wraps. It takes the
+    /// banner's place, so it must fit the minimum window too.
+    @Test("The still-off row fits the minimum window")
+    func stillOffRowFits() throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        let session = fixture.session
+        session.emergencyStop()
+        session.resume()
+        try #require(session.stillOffAfterResume == PreviewSession.SessionPart.allCases)
+
+        let minimum = Self.minimumSize(of: SessionDashboard(session: session, chooseOutput: {}, tryTalk: {},
+                                                            openCharacter: {}), in: fixture)
+        #expect(minimum.height <= EP.workspaceMinHeight)
+        #expect(minimum.width <= Self.detailWidth)
+    }
+
+    /// Measures with the microphone and throwaway preferences the workspace window provides, so the Dashboard shows
+    /// its state line, Start listening and the still-off row's listening part as in the app.
+    private static func minimumSize(of view: some View, in fixture: Fixture) -> CGSize {
+        NSHostingController(rootView: view.environment(fixture.mic).defaultAppStorage(fixture.preferences))
+            .sizeThatFits(in: .zero)
     }
 }
 
@@ -87,6 +109,8 @@ private struct Fixture {
     var suite: String { TestPreferences.domain(in: root) }
     let preferences: UserDefaults
     let session: PreviewSession
+    /// Never started, and it refuses access if anything asks.
+    let mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }) { _ in }
 
     init(unreadableCharacter: Bool, missingOutput: Bool) throws {
         preferences = try #require(UserDefaults(suiteName: TestPreferences.domain(in: root)))

@@ -9,9 +9,9 @@
 import AppKit
 import XCTest
 
-/// Captures every workspace page, the onboarding welcome and finish screens, the OBS mascot window and the stopped
-/// rehearsal in light and dark, so design reviews can see the app without running it. Shots are named
-/// tour-<appearance>-<size>-<page> with pages numbered in sidebar order, and CI uploads them as the
+/// Captures every workspace page, the onboarding welcome and finish screens, the OBS mascot window, the stopped
+/// rehearsal and what stays off after Resume in light and dark, so design reviews can see the app without running it.
+/// Shots are named tour-<appearance>-<size>-<page> with pages numbered in sidebar order, and CI uploads them as the
 /// ui-tour-screenshots artifact. The tour uses the starter wolf and a synthetic PNG, and it never signs in or calls a
 /// provider.
 @MainActor
@@ -107,7 +107,7 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     /// Dashboard and Character at the minimum size, with the inspector shown, holding four picks and hidden, then
-    /// both pages while Emergency stop is latched.
+    /// both pages while Emergency stop is latched and Dashboard after Resume.
     private func tourAtMinimumSize(_ appearance: String) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -161,7 +161,8 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     /// The Rehearsal stopped banner on Character with the inspector shown, where the stage is narrowest, and on
-    /// Dashboard. Then Resume preview, so the toolbar Emergency stop is enabled again.
+    /// Dashboard. Then Resume preview, so the toolbar Emergency stop is enabled again, and the still-off row it leaves,
+    /// which Dismiss hides without turning anything on.
     private func keepStopped(_ window: XCUIElement, appearance: String) {
         let stop = window.buttons["Emergency stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
@@ -181,6 +182,16 @@ final class ScreenshotTourTests: XCTestCase {
         resume.click()
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
         XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+
+        let stillOff = window.descendants(matching: .any).matching(identifier: "session.stillOff").firstMatch
+        XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Dashboard should list what is still off after Resume")
+        XCTAssertTrue(window.buttons["stillOff.speech"].waitForExistence(timeout: 5))
+        keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard-resumed")
+        let dismiss = window.buttons["stillOff.dismiss"]
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
+        dismiss.click()
+        XCTAssertTrue(stillOff.waitForNonExistence(timeout: 5), "Dismiss hides the still-off row")
+        XCTAssertTrue(window.buttons["Unmute speech"].waitForExistence(timeout: 5), "Dismiss turns nothing back on")
     }
 
     private func launch(_ appearance: String, onboardingCompleted: Bool = false,

@@ -119,7 +119,18 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
         XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertFalse(preview.isEnabled)
-        app.buttons["Unmute speech"].click()
+        // After Resume the still-off row lists what the stop left off, each with its own button. Its buttons share
+        // titles with the header and the control row, so use their identifiers.
+        let stillOff = window.descendants(matching: .any).matching(identifier: "session.stillOff").firstMatch
+        XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Dashboard should list what is still off")
+        XCTAssertTrue(window.buttons["stillOff.mascotWindow"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.buttons["stillOff.listening"].waitForExistence(timeout: 5))
+        let unmute = window.buttons["stillOff.speech"]
+        XCTAssertTrue(unmute.waitForExistence(timeout: 5))
+        unmute.click()
+        XCTAssertTrue(unmute.waitForNonExistence(timeout: 5), "Speech leaves the list once it is back on")
+        XCTAssertTrue(window.buttons["Mute speech"].waitForExistence(timeout: 5))
+        XCTAssertTrue(stillOff.exists, "The mascot window and listening are still off")
         sidebar.staticTexts["Character"].click()
         let blink = app.buttons["Preview blink"]
         XCTAssertTrue(blink.waitForExistence(timeout: 4))

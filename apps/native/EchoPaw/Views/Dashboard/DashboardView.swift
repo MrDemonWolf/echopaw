@@ -55,6 +55,7 @@ struct DashboardView: View {
     let isResetting: Bool
     let resetApp: () async throws -> Void
     @SceneStorage("characterInspector") private var inspector = true
+    @AppStorage("micFollowsVoice") private var followsVoice = true
     @State private var columns: NavigationSplitViewVisibility = .all
     /// Set on toggle and synced from `columns`, which SwiftUI updates when AppKit collapses the item, as on a divider drag.
     /// Do not write `columns` on the AppKit path, because that resizes the window.
@@ -126,7 +127,18 @@ struct DashboardView: View {
         .onAppear { session.setPreviewVisible(true) }
         .onDisappear { session.setPreviewVisible(false) }
         .onChange(of: session.isStopped) { _, stopped in
-            if stopped { AccessibilityNotification.Announcement("Stopped. Resume preview when ready.").post() }
+            if stopped {
+                AccessibilityNotification.Announcement("Stopped. Resume preview when ready.").post()
+            } else {
+                // One announcement for Resume that names what is still off, here rather than in the row, which can
+                // appear on two pages.
+                let parts = StillOffRow.parts(session: session, mic: mic, followsVoice: followsVoice)
+                AccessibilityNotification.Announcement(StillOffRow.announcement(for: parts)).post()
+            }
+        }
+        // Listening can start on Dashboard or Microphone, both in this window, so the still-off list hears it here.
+        .onChange(of: mic.state) { _, state in
+            if state == .listening { session.markBackOn(.listening) }
         }
         // One confirmation for both Change character and the Character menu, shown on any page.
         .confirmationDialog("Remove imported character?", isPresented: $session.isConfirmingCharacterRemoval) {
@@ -237,9 +249,7 @@ struct SessionDashboard: View {
                     .disabled(session.character == nil || session.isStopped)
             }
 
-            if session.isStopped {
-                StoppedBanner(session: session)
-            }
+            StopNotices(session: session, showsStates: false)
 
             if session.savedCharacterFailedToLoad {
                 savedCharacterNotice

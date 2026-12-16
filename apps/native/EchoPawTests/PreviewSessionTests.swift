@@ -268,8 +268,66 @@ struct PreviewSessionTests {
         #expect(!session.isStopped)
         #expect(session.isMuted)
         #expect(!session.canTestOutput)
+        #expect(!session.isCaptureVisible)
+        #expect(session.stillOffAfterResume == [.mascotWindow, .listening, .speech])
         session.toggleMute()
         #expect(session.canTestOutput)
+        #expect(session.stillOffAfterResume == [.mascotWindow, .listening])
+        session.toggleCapture()
+        #expect(session.isCaptureVisible)
+        #expect(session.stillOffAfterResume == [.listening])
+    }
+
+    @Test("After Resume the still-off list shrinks only as the streamer turns parts back on, and never turns one on")
+    func stillOffAfterResume() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        #expect(session.stillOffAfterResume.isEmpty)
+        session.emergencyStop()
+        #expect(session.stillOffAfterResume.isEmpty, "The stopped banner covers the stop itself")
+        session.resume()
+        #expect(session.stillOffAfterResume == [.mascotWindow, .listening, .speech])
+        #expect(session.isMuted)
+        #expect(!session.isCaptureVisible)
+
+        session.markBackOn(.listening)
+        #expect(session.stillOffAfterResume == [.mascotWindow, .speech])
+        session.toggleMute()
+        session.toggleMute()
+        #expect(session.isMuted)
+        #expect(session.stillOffAfterResume == [.mascotWindow], "Muting again is a choice, so speech stays off the list")
+
+        session.dismissStillOff()
+        #expect(session.stillOffAfterResume.isEmpty)
+        #expect(session.isMuted)
+        #expect(!session.isCaptureVisible)
+
+        session.emergencyStop()
+        session.resume()
+        #expect(session.stillOffAfterResume.count == 3)
+        session.emergencyStop()
+        #expect(session.stillOffAfterResume.isEmpty, "A new stop replaces the list with the banner")
+    }
+
+    @Test("The still-off row lists listening only while Start listening could run")
+    func stillOffRowParts() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        let mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }) { _ in }
+        session.emergencyStop()
+        session.resume()
+        #expect(StillOffRow.parts(session: session, mic: mic, followsVoice: true) == [.mascotWindow, .listening, .speech])
+        #expect(StillOffRow.parts(session: session, mic: mic, followsVoice: false) == [.mascotWindow, .speech])
+        #expect(StillOffRow.parts(session: session, mic: nil, followsVoice: true) == [.mascotWindow, .speech])
+        // The list follows the Mac's locale, so check the parts rather than the punctuation.
+        let announcement = StillOffRow.announcement(for: [.mascotWindow, .listening, .speech])
+        #expect(announcement.hasPrefix("Resumed. Still off: Mascot window, Microphone"))
+        #expect(announcement.hasSuffix(" Speech."))
+        #expect(StillOffRow.announcement(for: []) == "Resumed.")
+        session.toggleMute()
+        #expect(StillOffRow.parts(session: session, mic: mic, followsVoice: true) == [.mascotWindow, .listening])
     }
 
     @Test("Recent activity keeps the last five actions in memory, newest first, each with its time")

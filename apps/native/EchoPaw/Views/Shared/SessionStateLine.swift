@@ -75,6 +75,8 @@ struct SessionStateLine: View {
 struct SessionStateLabel: View {
     let part: PreviewSession.SessionPart
     let status: PreviewSession.SessionPart.Status
+    /// Keeps identifiers unique when the state line and the still-off row show at once.
+    var identifierPrefix = "session.state."
 
     var body: some View {
         Label {
@@ -96,6 +98,6 @@ struct SessionStateLabel: View {
         .accessibilityLabel(part.name)
         .accessibilityValue(status.state)
         .accessibilityAddTraits(.isStaticText)
-        .accessibilityIdentifier("session.state." + part.identifier)
+        .accessibilityIdentifier(identifierPrefix + part.identifier)
     }
 }

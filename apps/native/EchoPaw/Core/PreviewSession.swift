@@ -147,6 +147,11 @@ final class PreviewSession {
     private(set) var activityLog: [ActivityEntry] = []
     /// The names in `activityLog`, for checks that do not need the time.
     var recentActivity: [String] { activityLog.map(\.event) }
+    /// What Resume left off, in display order, so Dashboard and Character can list it. A part leaves once the
+    /// streamer turns it back on, and Dismiss clears the rest. Nothing here turns anything on (design review round 2,
+    /// B2). Listening is listed every time, because the microphone belongs to the app, and the views hide it while
+    /// it is on.
+    private(set) var stillOffAfterResume: [SessionPart] = []
     private var previewVisible = false
 
     var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -261,6 +266,7 @@ final class PreviewSession {
         capture.onVisibilityChange = { [weak self] visible in
             guard let self else { return }
             updateBlinkSurfaces { isCaptureVisible = visible }
+            if visible { markBackOn(.mascotWindow) }
             record(visible ? "Opened mascot window" : "Closed mascot window")
         }
         capture.onChromaKeyToggle = { [weak self] in self?.usesChromaKey.toggle() }
@@ -564,13 +570,14 @@ final class PreviewSession {
     func toggleMute() {
         guard !isStopped else { return }
         isMuted.toggle()
-        if isMuted { audio.stop() }
+        if isMuted { audio.stop() } else { markBackOn(.speech) }
         record(isMuted ? "Muted speech" : "Unmuted speech")
     }
 
     func emergencyStop() {
         guard !isStopped else { return }
         isStopped = true
+        stillOffAfterResume = []
         isMuted = true
         isMicrophoneActive = false
         audio.stop()
@@ -583,8 +590,21 @@ final class PreviewSession {
     func resume() {
         guard isStopped else { return }
         isStopped = false
+        // A stop turns off the mascot window, listening and speech, and Resume brings none of them back.
+        stillOffAfterResume = SessionPart.allCases
         scheduleBlinking()
         record("Resumed preview")
+    }
+
+    /// Takes a part off the still-off list once the streamer turns it back on. Turning it off again does not bring it
+    /// back, because that was the streamer's choice.
+    func markBackOn(_ part: SessionPart) {
+        stillOffAfterResume.removeAll { $0 == part }
+    }
+
+    /// Hides the still-off list. It turns nothing on.
+    func dismissStillOff() {
+        stillOffAfterResume = []
     }
 
     func toggleCapture() {
