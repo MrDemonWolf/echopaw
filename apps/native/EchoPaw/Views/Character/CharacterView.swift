@@ -122,7 +122,7 @@ struct CharacterView: View {
                 Text("Blink images are optional. They show the same pose with eyes closed.")
             }
             if let character = session.character {
-                Section("Appearance") {
+                Section("Look") {
                     if !character.outfits.isEmpty {
                         Picker("Outfit", selection: Binding(
                             get: { session.outfitID },
@@ -170,8 +170,8 @@ struct CharacterView: View {
 
     /// Why Apply images cannot use the current picks yet, or nil when it can.
     private var applyBlocker: String? {
-        session.applyImagesBlocker(idle: picks[.idle] != nil, speaking: picks[.speaking] != nil,
-                                   blinks: picks[.idleBlink] != nil || picks[.speakingBlink] != nil)
+        session.applyImagesBlocker(idle: picks[.idle] != nil, speaking: picks[.talking] != nil,
+                                   blinks: picks[.idleBlink] != nil || picks[.talkingBlink] != nil)
     }
 
     /// Cancel, then the prominent Apply images on the trailing side, as in a dialog.
@@ -182,8 +182,8 @@ struct CharacterView: View {
                 Button("Cancel") { picks = [:] }
                     .help("Discard the pending PNG selections")
                 Button("Apply images") {
-                    session.importCharacterImages(idle: picks[.idle], speaking: picks[.speaking],
-                                                  blinking: picks[.idleBlink], talkingBlinking: picks[.speakingBlink])
+                    session.importCharacterImages(idle: picks[.idle], speaking: picks[.talking],
+                                                  blinking: picks[.idleBlink], talkingBlinking: picks[.talkingBlink])
                     clearDraftAfterImport()
                 }
                 .buttonStyle(.borderedProminent)
@@ -293,48 +293,48 @@ struct CharacterView: View {
 
     /// The four PNGtuber frames, in pose order. Blink frames are optional.
     private enum Slot: CaseIterable {
-        case idle, speaking, idleBlink, speakingBlink
+        case idle, talking, idleBlink, talkingBlink
 
         var label: String {
             switch self {
             case .idle: "Idle"
-            case .speaking: "Speaking"
+            case .talking: "Talking"
             case .idleBlink: "Idle blink"
-            case .speakingBlink: "Speaking blink"
+            case .talkingBlink: "Talking blink"
             }
         }
 
         var title: String {
             switch self {
             case .idle: "Choose idle image"
-            case .speaking: "Choose speaking image"
+            case .talking: "Choose talking image"
             case .idleBlink: "Choose idle blink image"
-            case .speakingBlink: "Choose speaking blink image"
+            case .talkingBlink: "Choose talking blink image"
             }
         }
 
         var help: String {
             switch self {
             case .idle: "Choose the idle image: eyes open, mouth closed."
-            case .speaking: "Choose the speaking image: eyes open, mouth open."
+            case .talking: "Choose the talking image: eyes open, mouth open."
             case .idleBlink: "Choose the idle blink image: eyes closed, mouth closed. Optional."
-            case .speakingBlink: "Choose the speaking blink image: eyes closed, mouth open. Optional."
+            case .talkingBlink: "Choose the talking blink image: eyes closed, mouth open. Optional."
             }
         }
 
         var emptySymbol: String {
             switch self {
-            case .idle, .speaking: "photo"
-            case .idleBlink, .speakingBlink: "eye.slash"
+            case .idle, .talking: "photo"
+            case .idleBlink, .talkingBlink: "eye.slash"
             }
         }
 
         @MainActor func pose(in character: CharacterPack?) -> NSImage? {
             switch self {
             case .idle: character?.idle
-            case .speaking: character?.talking
+            case .talking: character?.talking
             case .idleBlink: character?.blinking
-            case .speakingBlink: character?.talkingBlinking
+            case .talkingBlink: character?.talkingBlinking
             }
         }
     }

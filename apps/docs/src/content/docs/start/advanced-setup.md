@@ -7,7 +7,7 @@ After [first-run onboarding](/start/five-minute-setup/), use the guides below fo
 
 | Step | Why it matters | Test |
 | --- | --- | --- |
-| [Character images](/character/import/) | Use a matching idle and speaking PNG. | Play the sample and check that both poses align. |
+| [Character images](/character/import/) | Use a matching idle and talking PNG. | Play the sample and check that both poses align. |
 | [Audio](/stream/audio/) and [mascot window](/stream/obs/) | Choose where the wolf speaks and show it in OBS. | Make a local recording and listen for one copy of the sample. |
 | [Microphone](/stream/microphone/) | Move the wolf’s mouth from your voice. | Choose **Start listening**, speak and pause, then choose **Stop listening**. |
 | API keys | Choose [OpenAI](/connect/openai/) or [Gemini](/connect/gemini/) for the Brain. Set up [ElevenLabs](/connect/elevenlabs/) separately for Voice. | Look for **Key saved** after the provider accepts the read-only check. |

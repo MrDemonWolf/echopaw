@@ -10,7 +10,7 @@ capture the mascot in OBS. The first rehearsal runs offline without keys.
 
 ## Features
 
-- **Bring two PNGs.** Choose idle and speaking poses. Add closed-eye art
+- **Bring two PNGs.** Choose idle and talking poses. Add closed-eye art
   for blinking during speech, or use the included wolf.
 - **Rehearse privately.** Test playback, mute speech, and check the
   mascot-only window before streaming.
@@ -35,7 +35,7 @@ cd echopaw
    the spoken line drives its mouth.
 2. On the dashboard, choose **Show mascot window**. In OBS, select
    **EchoPaw Mascot** and make a short test recording.
-3. In **Character**, replace the idle and speaking PNGs when you’re ready.
+3. In **Character**, replace the idle and talking PNGs when you’re ready.
 
 For optional setup, see the [audio routing guide](apps/docs/src/content/docs/stream/audio.md),
 [character import guide](apps/docs/src/content/docs/character/import.md)

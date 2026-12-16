@@ -97,7 +97,7 @@ final class WorkspaceTests: XCTestCase {
         if !app.buttons["Choose idle image"].exists {
             app.buttons["Character inspector"].click()
         }
-        for label in ["Choose idle image", "Choose speaking image", "Play sample line", "Preview blink"] {
+        for label in ["Choose idle image", "Choose talking image", "Play sample line", "Preview blink"] {
             XCTAssertTrue(app.buttons[label].isHittable, "\(label) should be reachable with the inspector open")
         }
         blink.click()
@@ -323,8 +323,8 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(window.frame.height, 544)
             XCTAssertLessThanOrEqual(window.frame.height, 544 + 96)
 
-            for title in ["Choose idle image", "Choose speaking image", "Choose idle blink image",
-                          "Choose speaking blink image", "Play sample line", "Preview blink"] {
+            for title in ["Choose idle image", "Choose talking image", "Choose idle blink image",
+                          "Choose talking blink image", "Play sample line", "Preview blink"] {
                 let control = window.buttons[title]
                 XCTAssertTrue(control.isHittable, "\(title) at minimum size in \(appearance) appearance")
                 XCTAssertTrue(window.frame.contains(control.frame), "\(title) should fit inside the window")
@@ -346,7 +346,7 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertEqual(idlePicker.value as? String, filename)
             XCTAssertEqual(window.frame.width, 864, accuracy: 4)
             keepScreenshot("Pending long filename " + appearance, of: window)
-            XCTAssertTrue(window.buttons["Choose speaking image"].isHittable)
+            XCTAssertTrue(window.buttons["Choose talking image"].isHittable)
             XCTAssertFalse(window.buttons["Apply images"].isEnabled)
             XCTAssertTrue(window.staticTexts["character.applyReason"].exists)
             window.buttons["Cancel"].click()
@@ -362,7 +362,7 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [pickedBlink], timeout: 5), .completed)
             XCTAssertFalse(window.buttons["Apply images"].isEnabled)
             XCTAssertTrue(window.staticTexts["character.applyReason"].exists)
-            for title in ["Choose idle image", "Choose speaking image", "Choose speaking blink image"] {
+            for title in ["Choose idle image", "Choose talking image", "Choose talking blink image"] {
                 window.buttons[title].click()
             }
             XCTAssertTrue(window.buttons["Apply images"].isEnabled)

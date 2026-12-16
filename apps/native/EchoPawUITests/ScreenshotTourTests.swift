@@ -42,8 +42,8 @@ final class ScreenshotTourTests: XCTestCase {
     private static let minimumWidth: CGFloat = 864
     private static let minimumHeight: CGFloat = 544
     private static let fixtureName = "sample-pose.png"
-    private static let imagePickers = ["Choose idle image", "Choose speaking image",
-                                       "Choose idle blink image", "Choose speaking blink image"]
+    private static let imagePickers = ["Choose idle image", "Choose talking image",
+                                       "Choose idle blink image", "Choose talking blink image"]
 
     func testDarkDefaultSize() {
         tourAtDefaultSize("dark")
