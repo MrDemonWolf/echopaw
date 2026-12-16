@@ -56,4 +56,15 @@ struct TwitchClientIDTests {
         #expect(!TwitchClientID.allowsEnvironmentFallback)
         #endif
     }
+
+    #if DEBUG
+    @Test("UI tests get a client ID only with the waiting fixture and only a synthetic eptest ID")
+    func testSuiteIDNeedsFixtureAndSyntheticID() {
+        let synthetic = ["ECHOPAW_TEST_TWITCH_CLIENT_ID": "eptestclient"]
+        #expect(TwitchClientID.testSuiteID(synthetic, waitingFixture: false) == nil)
+        #expect(TwitchClientID.testSuiteID(["ECHOPAW_TEST_TWITCH_CLIENT_ID": "abc123"], waitingFixture: true) == nil)
+        #expect(TwitchClientID.testSuiteID([:], waitingFixture: true) == nil)
+        #expect(TwitchClientID.testSuiteID(synthetic, waitingFixture: true) == "eptestclient")
+    }
+    #endif
 }

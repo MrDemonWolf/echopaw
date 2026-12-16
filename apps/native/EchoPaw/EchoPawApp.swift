@@ -111,11 +111,14 @@ struct EchoPawApp: App {
         }
         #if DEBUG
         // A synthetic device code lets UI tests see the Twitch sign-in waiting state without contacting Twitch.
-        let twitchAPI = service != nil && environment["ECHOPAW_TEST_TWITCH_WAITING"] == "1"
-            ? TwitchOAuth.waitingFixture : TwitchOAuth()
-        let twitch = TwitchConnections(store: store, defaults: defaults, api: twitchAPI)
+        let twitchFixture = service != nil && environment["ECHOPAW_TEST_TWITCH_WAITING"] == "1"
+        let twitchAPI = twitchFixture ? TwitchOAuth.waitingFixture : TwitchOAuth()
+        // Under a test suite the app ignores the built-in and developer client IDs, so tests act the same on every Mac.
+        let twitchClientID = service == nil
+            ? TwitchClientID.bundled : TwitchClientID.testSuiteID(environment, waitingFixture: twitchFixture)
+        let twitch = TwitchConnections(store: store, clientID: twitchClientID, defaults: defaults, api: twitchAPI)
         #else
-        let twitch = TwitchConnections(store: store, defaults: defaults)
+        let twitch = TwitchConnections(store: store, clientID: TwitchClientID.bundled, defaults: defaults)
         #endif
         reset = EchoPawReset(preferences: defaults, domain: domain, keys: keys, twitch: twitch) {
             try await store.removeConnectionCredentials()

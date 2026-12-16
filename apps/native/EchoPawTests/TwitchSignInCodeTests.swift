@@ -45,23 +45,23 @@ struct TwitchSignInCodeTests {
 
 @Suite("Twitch Connect reason")
 struct TwitchConnectBlockerTests {
-    @Test("A missing or unsaved client ID asks for a saved client ID")
-    func clientIDReason() {
-        #expect(TwitchConnectBlocker(hasSavedClientID: false, hasUnsavedID: false, otherSignInActive: false) == .clientID)
-        #expect(TwitchConnectBlocker(hasSavedClientID: true, hasUnsavedID: true, otherSignInActive: false) == .clientID)
-        #expect(TwitchConnectBlocker.clientID.reason == "Save a client ID above to connect.")
+    @Test("A build without a client ID says so first, even during another sign-in")
+    func notConfiguredReason() {
+        #expect(TwitchConnectBlocker(hasClientID: false, otherSignInActive: false) == .notConfigured)
+        #expect(TwitchConnectBlocker(hasClientID: false, otherSignInActive: true) == .notConfigured)
+        #expect(TwitchConnectBlocker.notConfigured.reason
+                == "This build has no Twitch client ID. Use a build from GitHub, or add one to Config.xcconfig.")
     }
 
-    @Test("The other role's sign-in comes first, because it locks the client ID field")
+    @Test("With a client ID, the other role's sign-in is the reason")
     func otherSignInReason() {
-        #expect(TwitchConnectBlocker(hasSavedClientID: true, hasUnsavedID: false, otherSignInActive: true) == .otherSignIn)
-        #expect(TwitchConnectBlocker(hasSavedClientID: true, hasUnsavedID: true, otherSignInActive: true) == .otherSignIn)
+        #expect(TwitchConnectBlocker(hasClientID: true, otherSignInActive: true) == .otherSignIn)
         #expect(TwitchConnectBlocker.otherSignIn.reason == "Finish or cancel the other sign-in first.")
     }
 
     @Test("Nothing to fix gives no reason")
     func noReason() {
-        #expect(TwitchConnectBlocker(hasSavedClientID: true, hasUnsavedID: false, otherSignInActive: false) == nil)
+        #expect(TwitchConnectBlocker(hasClientID: true, otherSignInActive: false) == nil)
     }
 }
 
@@ -83,15 +83,14 @@ struct TwitchWaitingFixtureTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         var pauses = 0
-        let twitch = TwitchConnections(store: FixtureStore(), defaults: defaults, api: .waitingFixture,
-                                       pollSleep: { _ in
+        let twitch = TwitchConnections(store: FixtureStore(), clientID: "eptestclient", defaults: defaults,
+                                       api: .waitingFixture, pollSleep: { _ in
             pauses += 1
             // Let one poll through, then wait as a real sign-in would.
             if pauses > 1 { try await Task.sleep(for: .seconds(3600)) }
         })
         twitch.restore()
-        try await waitUntil { twitch.canEditClientID }
-        try twitch.saveClientID("eptestclient")
+        try await waitUntil { twitch.canConnect(.broadcaster) }
         twitch.connect(.broadcaster)
         try await waitUntil { pauses == 2 }
 

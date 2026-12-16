@@ -26,7 +26,8 @@ final class TwitchConnections {
         var tokens: TwitchTokenPair
     }
 
-    private(set) var clientID: String
+    /// The public client ID built into this app, or nil when the build has none and Twitch Connect stays off.
+    let clientID: String?
     private(set) var activeSignIn: TwitchRole?
     private var states = [TwitchRole: TwitchConnectionState]()
     private var saved = Set<TwitchRole>()
@@ -34,41 +35,33 @@ final class TwitchConnections {
     private var resetting = false
     @ObservationIgnored private var tasks = [TwitchRole: Task<Void, Never>]()
     private let store: any ConnectionSecretStore
-    private let defaults: UserDefaults
     private let api: TwitchOAuth
     private let now: () -> Date
     private let pollSleep: (TimeInterval) async throws -> Void
     @ObservationIgnored private var removing = Set<TwitchRole>()
     private static let unconfirmedRevoke = "Removed from this Mac. Check Twitch Settings > Connections to confirm revocation."
 
-    init(store: any ConnectionSecretStore, defaults: UserDefaults = .standard,
+    /// `clientID` has no default. The app passes `TwitchClientID.bundled`, and tests pass a synthetic ID, because
+    /// unit tests run hosted in the app and would otherwise pick up a developer's own ID.
+    init(store: any ConnectionSecretStore, clientID: String?, defaults: UserDefaults = .standard,
          api: TwitchOAuth = .init(), now: @escaping () -> Date = Date.init,
          pollSleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) {
         self.store = store
-        self.defaults = defaults
+        self.clientID = TwitchClientID.validated(clientID)
         self.api = api
         self.now = now
         self.pollSleep = pollSleep
-        clientID = defaults.string(forKey: "twitchPublicClientID") ?? ""
+        // Earlier builds kept a pasted client ID here. The built-in ID replaces it, so remove the old value.
+        defaults.removeObject(forKey: Self.legacyClientIDKey)
     }
+
+    static let legacyClientIDKey = "twitchPublicClientID"
 
     func state(for role: TwitchRole) -> TwitchConnectionState { states[role] ?? .checking }
     func hasSavedAccount(_ role: TwitchRole) -> Bool { saved.contains(role) }
 
-    var canEditClientID: Bool {
-        !resetting && started && activeSignIn == nil && saved.isEmpty && TwitchRole.allCases.allSatisfy { state(for: $0) != .checking }
-    }
-
-    func saveClientID(_ value: String) throws {
-        let id = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canEditClientID else { throw TwitchAuthError.configurationLocked }
-        guard id.utf8.count <= 128, id.utf8.allSatisfy({ $0.isASCIIAlphaNumeric }) else { throw TwitchAuthError.clientID }
-        clientID = id
-        defaults.set(id, forKey: "twitchPublicClientID")
-    }
-
     func canConnect(_ role: TwitchRole) -> Bool {
-        guard !resetting, !clientID.isEmpty, activeSignIn == nil, !saved.contains(role) else { return false }
+        guard !resetting, clientID != nil, activeSignIn == nil, !saved.contains(role) else { return false }
         switch state(for: role) {
         case .disconnected, .problem: return true
         default: return false
@@ -147,6 +140,14 @@ final class TwitchConnections {
     func retryValidation(_ role: TwitchRole) {
         guard !resetting, activeSignIn != role, !removing.contains(role), states[role] != .checking else { return }
         tasks[role]?.cancel()
+        guard let clientID else {
+            // Fail closed without a built-in client ID: no Keychain read and no request. A saved account stays in
+            // Keychain unused, and Reset still removes it.
+            tasks[role] = nil
+            saved.remove(role)
+            states[role] = .disconnected
+            return
+        }
         states[role] = .checking
         tasks[role] = Task {
             do {
@@ -158,7 +159,10 @@ final class TwitchConnections {
                 }
                 try Task.checkCancellation()
                 saved.insert(role)
-                guard account.clientID == clientID else { throw TwitchAuthError.differentApp }
+                guard account.clientID == clientID else {
+                    await forget(account, role: role, revokingWith: account.clientID)
+                    return
+                }
                 let identity: TwitchIdentity
                 do {
                     identity = try await api.validate(account.tokens.access_token)
@@ -170,6 +174,10 @@ final class TwitchConnections {
                     identity = try await api.validate(account.tokens.access_token)
                 }
                 try Task.checkCancellation()
+                guard identity.client_id == clientID else {
+                    await forget(account, role: role, revokingWith: identity.client_id)
+                    return
+                }
                 try check(identity, role: role, expectedID: account.userID)
                 validated(identity, role: role)
             } catch {
@@ -188,16 +196,35 @@ final class TwitchConnections {
                 } else {
                     // A locked Keychain is different from an absent account.
                     saved.insert(role)
-                    let failure = error as? TwitchAuthError
-                    if failure != .differentApp && failure != .storage { scheduleValidation(role, after: 60) }
+                    if (error as? TwitchAuthError) != .storage { scheduleValidation(role, after: 60) }
                 }
                 states[role] = .problem(Self.message(error))
             }
         }
     }
 
+    /// Removes an account that another client ID signed in, such as one saved with an ID pasted into an earlier
+    /// build. It tries to revoke the token with that client ID, ignores the result, and shows Not connected.
+    private func forget(_ account: Account, role: TwitchRole, revokingWith otherClientID: String) async {
+        do {
+            try await store.remove(role.account)
+        } catch {
+            guard !Task.isCancelled else { return }
+            states[role] = .problem(TwitchAuthError.storage.rawValue)
+            return
+        }
+        saved.remove(role)
+        try? await api.revoke(clientID: otherClientID, token: account.tokens.access_token)
+        guard !Task.isCancelled else { return }
+        states[role] = .disconnected
+    }
+
     private func authorize(_ role: TwitchRole) async {
         defer { if !Task.isCancelled { activeSignIn = nil } }
+        guard let clientID else {
+            states[role] = .disconnected
+            return
+        }
         do {
             let code = try await api.device(clientID: clientID, role: role)
             try Task.checkCancellation()
@@ -218,6 +245,7 @@ final class TwitchConnections {
                     continue
                 }
                 let identity = try await api.validate(tokens.access_token)
+                guard identity.client_id == clientID else { throw TwitchAuthError.invalidGrant }
                 try check(identity, role: role, expectedID: nil)
                 let other = try await read(role == .bot ? .broadcaster : .bot)
                 try Task.checkCancellation()
@@ -236,8 +264,10 @@ final class TwitchConnections {
         }
     }
 
+    /// The client ID is compared before this, because a token from another client ID is removed rather than
+    /// reported as a problem.
     private func check(_ identity: TwitchIdentity, role: TwitchRole, expectedID: String?) throws {
-        guard identity.client_id == clientID, !identity.user_id.isEmpty, !identity.login.isEmpty,
+        guard !identity.user_id.isEmpty, !identity.login.isEmpty,
               expectedID == nil || identity.user_id == expectedID,
               Set(identity.scopes ?? []) == Set(role.scopes) else { throw TwitchAuthError.invalidGrant }
     }
@@ -270,8 +300,4 @@ final class TwitchConnections {
     private static func message(_ error: Error) -> String {
         (error as? TwitchAuthError)?.rawValue ?? TwitchAuthError.service.rawValue
     }
-}
-
-private extension UInt8 {
-    var isASCIIAlphaNumeric: Bool { (48...57).contains(self) || (65...90).contains(self) || (97...122).contains(self) }
 }

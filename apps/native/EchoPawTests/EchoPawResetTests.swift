@@ -29,11 +29,10 @@ struct EchoPawResetTests {
         preferences.set(true, forKey: "onboardingWolfPlayed")
         preferences.set(Data("checklist-fixture".utf8), forKey: "advancedSetupProgress")
         preferences.set("dark", forKey: "windowAppearance")
-        preferences.set("fixtureClient", forKey: "twitchPublicClientID")
         neighborPreferences.set(true, forKey: "onboardingCompleted")
         let verification = ProviderKeyVerification { _ in 200 }
         let keys = ProviderKeys(store: store, verification: verification)
-        let twitch = TwitchConnections(store: store, defaults: preferences)
+        let twitch = TwitchConnections(store: store, clientID: "fixtureClient", defaults: preferences)
         let reset = EchoPawReset(preferences: preferences, domain: domain, keys: keys, twitch: twitch) {
             try await store.removeConnectionCredentials()
         }
@@ -76,13 +75,12 @@ struct EchoPawResetTests {
         let preferences = try #require(UserDefaults(suiteName: domain))
         defer { preferences.removePersistentDomain(forName: domain) }
         preferences.set(true, forKey: "onboardingCompleted")
-        preferences.set("fixtureClient", forKey: "twitchPublicClientID")
         let store = KeychainSecretStore(service: domain)
         let keys = ProviderKeys(store: store, verification: ProviderKeyVerification { _ in
             try await Task.sleep(for: .seconds(60))
             return 200
         })
-        let twitch = TwitchConnections(store: store, defaults: preferences)
+        let twitch = TwitchConnections(store: store, clientID: "fixtureClient", defaults: preferences)
         twitch.restore()
         var removals = 0
         var stops = 0

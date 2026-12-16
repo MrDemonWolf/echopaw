@@ -17,7 +17,6 @@ enum TwitchRole: String, CaseIterable {
 
 enum TwitchAuthError: LocalizedError, Equatable {
     case clientID
-    case configurationLocked
     case pending
     case slowDown
     case expired
@@ -25,7 +24,6 @@ enum TwitchAuthError: LocalizedError, Equatable {
     case unauthorized
     case invalidRefresh
     case invalidGrant
-    case differentApp
     case duplicate
     case service
     case storage
@@ -36,8 +34,7 @@ enum TwitchAuthError: LocalizedError, Equatable {
     /// The message the Settings screen shows for this error.
     var rawValue: String {
         switch self {
-        case .clientID: "Enter the Client ID of a public Twitch application."
-        case .configurationLocked: "Disconnect both Twitch accounts before changing the Client ID."
+        case .clientID: "Twitch did not accept this build’s client ID. Use a build from GitHub, or check Config.xcconfig."
         case .pending: "Waiting for Twitch authorization."
         case .slowDown: "Twitch requested a longer polling interval."
         case .expired: "The sign-in code expired. Start a new sign-in."
@@ -45,7 +42,6 @@ enum TwitchAuthError: LocalizedError, Equatable {
         case .unauthorized: "The Twitch access token is no longer valid."
         case .invalidRefresh: "The Twitch session expired or was revoked. Sign in again."
         case .invalidGrant: "Twitch returned a different identity, app, or permission set. Sign in again."
-        case .differentApp: "This account belongs to another Twitch client ID. Disconnect it before signing in again."
         case .duplicate: "This account is already linked to the other role. Choose a different Twitch account."
         case .service: "Could not complete the request to Twitch. Check your connection and try again."
         case .storage: "Could not access the Twitch account in Keychain. Check Keychain access and retry."

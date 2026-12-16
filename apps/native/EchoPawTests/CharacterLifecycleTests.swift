@@ -193,7 +193,7 @@ struct CharacterLifecycleTests {
 
         let store = EmptySecretStore()
         let keys = ProviderKeys(store: store, verification: ProviderKeyVerification { _ in 200 })
-        let twitch = TwitchConnections(store: store, defaults: workspace.preferences)
+        let twitch = TwitchConnections(store: store, clientID: nil, defaults: workspace.preferences)
         let reset = EchoPawReset(preferences: workspace.preferences, domain: workspace.suite,
                                  keys: keys, twitch: twitch) {}
         try await reset.run(stopping: session.emergencyStop)

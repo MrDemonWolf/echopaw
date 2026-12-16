@@ -179,8 +179,10 @@ final class ScreenshotTourTests: XCTestCase {
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
         // Opening a page must not ask for microphone access, so a request stops the app instead of showing a prompt.
         app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
-        // Twitch sign-in gets a synthetic device code from the Debug app and never contacts Twitch.
+        // Twitch sign-in gets a synthetic device code from the Debug app and never contacts Twitch. The synthetic
+        // client ID turns Connect on the way the built-in ID does in a GitHub build.
         app.launchEnvironment["ECHOPAW_TEST_TWITCH_WAITING"] = "1"
+        app.launchEnvironment["ECHOPAW_TEST_TWITCH_CLIENT_ID"] = "eptestclient"
         if let image {
             // 2026-12-15: XCUITest could not see the open panel on the hosted macOS 26 runner (run 49707422970).
             app.launchEnvironment["ECHOPAW_TEST_CHOOSE_PNG"] = image.path
@@ -217,23 +219,16 @@ final class ScreenshotTourTests: XCTestCase {
                 format: "label == %@ OR title == %@ OR value == %@", "Use green screen", "Use green screen", "Use green screen"
             )).firstMatch
         case .microphone: window.buttons["Start listening"]
-        case .twitch: window.textFields["Client ID"]
+        case .twitch: window.buttons["Connect broadcaster"]
         case .apiKeys: window.buttons["Add OpenAI key"]
         case .general: window.buttons["Reset EchoPaw…"]
         }
     }
 
     /// The broadcaster sign-in waiting for approval, shot with its code hidden as every new sign-in starts. Then it
-    /// checks Show code, Hide code and Copy code, and cancels so the later pages are unchanged. The Debug app hands
-    /// out the synthetic code TESTCODE, so this never contacts Twitch.
+    /// checks Show code, Hide code and Copy code, and cancels so the later pages are unchanged. The Debug app uses
+    /// the synthetic client ID eptestclient and hands out the synthetic code TESTCODE, so this never contacts Twitch.
     private func keepTwitchSignIn(in window: XCUIElement, as name: String) {
-        let field = window.textFields["Client ID"]
-        XCTAssertTrue(field.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-        field.click()
-        field.typeText("eptestclient")
-        let save = window.buttons["Save Twitch client ID"]
-        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-        save.click()
         let connect = window.buttons["Connect broadcaster"]
         XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         connect.click()

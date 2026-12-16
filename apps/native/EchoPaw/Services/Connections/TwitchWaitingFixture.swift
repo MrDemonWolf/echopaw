@@ -35,4 +35,14 @@ extension TwitchOAuth {
         }
     }
 }
+
+extension TwitchClientID {
+    /// UI tests may set ECHOPAW_TEST_TWITCH_CLIENT_ID, but only with the waiting fixture and only a synthetic eptest
+    /// ID, so a test never sends a real ID or reaches Twitch.
+    static func testSuiteID(_ environment: [String: String], waitingFixture: Bool) -> String? {
+        guard waitingFixture, let id = validated(environment["ECHOPAW_TEST_TWITCH_CLIENT_ID"]),
+              id.hasPrefix("eptest") else { return nil }
+        return id
+    }
+}
 #endif

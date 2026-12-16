@@ -218,10 +218,18 @@ final class WorkspaceTests: XCTestCase {
         openSidebarPage("API keys", in: app)
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Add ElevenLabs key"].exists)
+        // UI tests ignore the built-in client ID, so without the Twitch fixture this build has none.
         openSidebarPage("Twitch", in: app)
         XCTAssertFalse(app.buttons["Connect broadcaster"].isEnabled)
         XCTAssertFalse(app.buttons["Connect bot"].isEnabled)
-        XCTAssertTrue(app.textFields["Client ID"].exists)
+        XCTAssertFalse(app.textFields["Client ID"].exists)
+        XCTAssertFalse(app.links["Open Twitch developer console"].exists)
+        // The reason sits under Not connected. Match it whether the row reads its texts apart or joined.
+        let reason = "This build has no Twitch client ID. Use a build from GitHub, or add one to Config.xcconfig."
+        let reasonLine = app.windows["dashboard"].descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR title CONTAINS %@ OR value == %@", reason, reason, reason
+        )).firstMatch
+        XCTAssertTrue(reasonLine.waitForExistence(timeout: 5), "Connect should say why it is off")
     }
 
     func testOnboardingRehearsalAndResume() {
@@ -399,8 +407,8 @@ final class WorkspaceTests: XCTestCase {
 
             keepScreenshot("Dashboard " + appearance, of: window)
             openSidebarPage("Twitch", in: app)
-            XCTAssertTrue(window.textFields["Client ID"].isHittable)
             XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
+            XCTAssertTrue(window.buttons["Connect bot"].isHittable)
         }
     }
 

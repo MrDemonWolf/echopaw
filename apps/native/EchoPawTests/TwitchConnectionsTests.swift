@@ -12,7 +12,11 @@ import Testing
 
 private actor TwitchTestStore: ConnectionSecretStore {
     private var items = [String: Data]()
-    func read(_ account: String) -> Data? { items[account] }
+    private(set) var reads = 0
+    func read(_ account: String) -> Data? {
+        reads += 1
+        return items[account]
+    }
     func write(_ data: Data, account: String) { items[account] = data }
     func remove(_ account: String) { items.removeValue(forKey: account) }
 }
@@ -28,9 +32,13 @@ private final class TwitchTestServer {
 
     let challenge = #"{"device_code":"fixture-device","user_code":"FROST","verification_uri":"https://www.twitch.tv/activate?device-code=FROST","interval":5,"expires_in":60}"#
     let tokens = #"{"access_token":"access-fixture","refresh_token":"refresh+fixture"}"#
-    func identity(_ id: String, bot: Bool = false) -> String {
+    func identity(_ id: String, bot: Bool = false, client: String = "fixtureClient") -> String {
         let scopes = bot ? #"["user:read:chat"]"# : "[]"
-        return #"{"client_id":"fixtureClient","user_id":"\#(id)","login":"user\#(id)","scopes":\#(scopes),"expires_in":6000}"#
+        return #"{"client_id":"\#(client)","user_id":"\#(id)","login":"user\#(id)","scopes":\#(scopes),"expires_in":6000}"#
+    }
+
+    func account(client: String = "fixtureClient") -> Data {
+        Data(#"{"clientID":"\#(client)","userID":"202","tokens":\#(tokens)}"#.utf8)
     }
 
     var api: TwitchOAuth {
@@ -48,8 +56,8 @@ private final class TwitchTestServer {
         }
     }
 
-    func model(_ store: TwitchTestStore, defaults: UserDefaults) -> TwitchConnections {
-        TwitchConnections(store: store, defaults: defaults, api: api, now: { self.time }) { seconds in
+    func model(_ store: TwitchTestStore, defaults: UserDefaults, clientID: String? = "fixtureClient") -> TwitchConnections {
+        TwitchConnections(store: store, clientID: clientID, defaults: defaults, api: api, now: { self.time }) { seconds in
             self.pauses.append(seconds)
             self.time.addTimeInterval(seconds)
         }
@@ -72,9 +80,8 @@ struct TwitchConnectionsTests {
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
         model.restore()
-        try await waitUntil { model.canEditClientID }
+        try await waitUntil { model.canConnect(.broadcaster) }
         #expect(server.requests.isEmpty)
-        try model.saveClientID(" fixtureClient ")
         server.replies = [(200, server.challenge), (400, #"{"message":"authorization_pending"}"#),
                           (400, #"{"error":"slow_down"}"#), (200, server.tokens), (200, server.identity("101"))]
         model.connect(.broadcaster)
@@ -84,7 +91,6 @@ struct TwitchConnectionsTests {
         #expect(server.requests.map { $0.url?.lastPathComponent } == ["device", "token", "token", "token", "validate"])
         #expect(String(decoding: server.requests[0].httpBody ?? Data(), as: UTF8.self) == "client_id=fixtureClient&scopes=")
         #expect(server.requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer access-fixture")
-        #expect(!model.canEditClientID)
         #expect(model.state(for: .bot) == .disconnected)
 
         server.replies = [(200, server.challenge), (200, server.tokens), (200, server.identity("101", bot: true))]
@@ -106,8 +112,7 @@ struct TwitchConnectionsTests {
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
         model.restore()
-        try await waitUntil { model.canEditClientID }
-        try model.saveClientID("fixtureClient")
+        try await waitUntil { model.canConnect(.bot) }
         server.replies = [(200, server.challenge), (200, server.tokens), (200, server.identity("202", bot: true))]
         model.connect(.bot)
         try await waitUntil { model.hasSavedAccount(.bot) }
@@ -140,8 +145,7 @@ struct TwitchConnectionsTests {
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
         model.restore()
-        try await waitUntil { model.canEditClientID }
-        try model.saveClientID("fixtureClient")
+        try await waitUntil { model.canConnect(.bot) }
         server.suspendedEndpoint = "device"
         server.replies = [(200, server.challenge)]
         model.connect(.bot)
@@ -165,12 +169,10 @@ struct TwitchConnectionsTests {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set("fixtureClient", forKey: "twitchPublicClientID")
         let store = TwitchTestStore()
         let server = TwitchTestServer()
-        let storedAccount = #"{"clientID":"fixtureClient","userID":"202","tokens":\#(server.tokens)}"#
-        await store.write(Data(storedAccount.utf8), account: TwitchRole.bot.account)
-        let model = server.model(store, defaults: defaults)
+        await store.write(server.account(), account: TwitchRole.bot.account)
+        let model = server.model(store, defaults: defaults, clientID: "fixtureClient")
         server.replies = [(401, "{}"), (200, #"{"access_token":"rotated-access","refresh_token":"rotated-refresh"}"#)]
         server.suspendedEndpoint = "token"
         defer { server.waitForRequest?.resume() }
@@ -197,8 +199,7 @@ struct TwitchConnectionsTests {
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
         model.restore()
-        try await waitUntil { model.canEditClientID }
-        try model.saveClientID("fixtureClient")
+        try await waitUntil { model.canConnect(.bot) }
         server.replies = [(200, server.challenge), (403, #"{"error":"access_denied"}"#)]
         model.connect(.bot)
         try await waitUntil { model.state(for: .bot) == .problem(TwitchAuthError.denied.rawValue) }
@@ -226,8 +227,7 @@ struct TwitchConnectionsTests {
         let server = TwitchTestServer()
         let model = server.model(store, defaults: defaults)
         model.restore()
-        try await waitUntil { model.canEditClientID }
-        try model.saveClientID("fixtureClient")
+        try await waitUntil { model.canConnect(.broadcaster) }
         server.replies = [(400, #"{"status":400,"message":"missing scopes"}"#)]
         model.connect(.broadcaster)
         try await waitUntil { model.state(for: .broadcaster) == .problem("Twitch rejected the request: “missing scopes”.") }
@@ -237,6 +237,81 @@ struct TwitchConnectionsTests {
         model.connect(.broadcaster)
         try await waitUntil { model.state(for: .broadcaster) == .problem(TwitchAuthError.clientID.rawValue) }
         #expect(await store.read(TwitchRole.broadcaster.account) == nil)
+    }
+
+    @Test func legacyPastedClientIDIsClearedAndIgnored() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("eptestold", forKey: TwitchConnections.legacyClientIDKey)
+        let model = TwitchTestServer().model(TwitchTestStore(), defaults: defaults, clientID: "eptestclient")
+        #expect(defaults.object(forKey: TwitchConnections.legacyClientIDKey) == nil)
+        #expect(model.clientID == "eptestclient")
+    }
+
+    @Test func noBuiltInClientIDKeepsConnectOffAndLeavesSavedAccountsAlone() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TwitchTestStore()
+        let server = TwitchTestServer()
+        await store.write(server.account(), account: TwitchRole.bot.account)
+        let model = server.model(store, defaults: defaults, clientID: nil)
+        model.restore()
+        model.connect(.broadcaster)
+        model.retryValidation(.bot)
+        for _ in 0..<20 { await Task.yield() }
+
+        #expect(model.clientID == nil)
+        for role in TwitchRole.allCases {
+            #expect(model.state(for: role) == .disconnected)
+            #expect(!model.canConnect(role))
+            #expect(!model.hasSavedAccount(role))
+        }
+        #expect(model.activeSignIn == nil)
+        #expect(server.requests.isEmpty)
+        #expect(await store.reads == 0)
+        #expect(await store.read(TwitchRole.bot.account) == server.account())
+    }
+
+    @Test func accountFromAnotherClientIDShowsDisconnected() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TwitchTestStore()
+        let server = TwitchTestServer()
+        await store.write(server.account(client: "eptestold"), account: TwitchRole.bot.account)
+        let model = server.model(store, defaults: defaults)
+        server.replies = [(200, "")]
+        model.restore()
+        try await waitUntil { model.state(for: .bot) == .disconnected }
+
+        #expect(await store.read(TwitchRole.bot.account) == nil)
+        #expect(!model.hasSavedAccount(.bot))
+        #expect(model.canConnect(.bot))
+        #expect(server.requests.map { $0.url?.lastPathComponent } == ["revoke"])
+        let body = String(decoding: server.requests.first?.httpBody ?? Data(), as: UTF8.self)
+        #expect(body.contains("client_id=eptestold"))
+        #expect(body.contains("token=access-fixture"))
+    }
+
+    @Test func validatedTokenFromAnotherClientShowsDisconnected() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TwitchTestStore()
+        let server = TwitchTestServer()
+        await store.write(server.account(), account: TwitchRole.bot.account)
+        let model = server.model(store, defaults: defaults)
+        server.replies = [(200, server.identity("202", bot: true, client: "eptestother")), (200, "")]
+        model.restore()
+        try await waitUntil { model.state(for: .bot) == .disconnected }
+
+        #expect(await store.read(TwitchRole.bot.account) == nil)
+        #expect(!model.hasSavedAccount(.bot))
+        #expect(server.requests.map { $0.url?.lastPathComponent } == ["validate", "revoke"])
+        let body = String(decoding: server.requests.last?.httpBody ?? Data(), as: UTF8.self)
+        #expect(body.contains("client_id=eptestother"))
     }
 }
 
