@@ -326,6 +326,8 @@ struct SessionControls: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize()
+            .accessibilityLabel("Playback")
+            .accessibilityValue(session.playbackLabel)
     }
 }
 
