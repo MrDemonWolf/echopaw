@@ -11,7 +11,7 @@ Audited 2026-12-02 at commit `7641109`, covering the work from 2026-11-18 to 202
 | M3 | Fixed | `44a8670` |
 | M4 | Fixed. Apply images keeps the pack's name, blinks and wardrobe, and asks first when the starter wolf hides a saved character. | `0c6d9e2`, `f483768` |
 | M5 | Fixed | `af6d476`, `858cbb2`, `6de5cd6` |
-| M6 | Partly fixed. Only Twitch's invalid-client reply maps to the Client ID message. The live empty-scope gate stays open. | `af2ff30`, `32183e1`, `f2f7b35` |
+| M6 | Partly fixed. Only an invalid-client reply maps to the Client ID message. The `invalid client` string on `/device` and `/token` is assumed, not yet measured. The live empty-scope gate stays open. | `af2ff30`, `32183e1`, `f2f7b35` |
 | M7 | Fixed | `68d374e` |
 | M8 | Fixed | `3ac69a4`, `30ea391` |
 | M9 | Fixed | `ad9a0bf` |

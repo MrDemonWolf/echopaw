@@ -155,7 +155,9 @@ struct TwitchOAuth {
         case "access_denied", "authorization_declined": throw TwitchAuthError.denied
         case "invalid refresh token", "invalid_grant":
             throw fields["grant_type"] == "refresh_token" ? TwitchAuthError.invalidRefresh : TwitchAuthError.expired
-        // Twitch's invalid-client replies. /revoke documents 404 "client does not exist".
+        // /revoke documents 404 "client does not exist". "invalid client" is the assumed /device and /token
+        // reply for an unknown Client ID. Twitch does not document it, so the live check in
+        // docs/architecture/twitch.md must confirm it.
         case "invalid client", "client does not exist": throw TwitchAuthError.clientID
         default:
             let secrets = Self.secretFields.compactMap { fields[$0] } + [bearer].compactMap { $0 }
