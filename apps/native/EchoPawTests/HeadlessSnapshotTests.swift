@@ -346,7 +346,10 @@ struct HeadlessSnapshotTests {
         let target = try #require(base.data).bindMemory(to: UInt8.self, capacity: count)
         let source = try #require(full.data).bindMemory(to: UInt8.self, capacity: count)
         let sRGB = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        // Doubles, so the blend below never mixes CGFloat and Double. Swift 6.2 in Xcode 26.3 found `*` ambiguous
+        // there (CI run 49902097891, 2026-12-16).
         let ink = try #require(label.converted(to: sRGB, intent: .defaultIntent, options: nil)?.components)
+            .map(Double.init)
         // Both captures are opaque, so the alpha byte of `full` can hold the coverage.
         var pixel = 0
         while pixel < count {
