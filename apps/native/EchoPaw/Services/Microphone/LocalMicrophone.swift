@@ -218,13 +218,9 @@ protocol MicrophoneCapture: Sendable {
     func setPlaying(_ value: Bool)
 }
 
-// Session setup stays on sessionQueue. sampleQueue only retains a buffer and hops it onward.
+// Session setup stays on sessionQueue. sampleQueue only retains a buffer and hops it onward,
+// and MicrophoneSampleGate bounds how many buffers wait there.
 private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, MicrophoneCapture, @unchecked Sendable {
-    private struct SampleGate: Sendable {
-        var accepting = false
-        var token = UUID()
-    }
-
     /// CMSampleBuffer is not Sendable. The sample queue retains it here, and only sessionQueue reads it.
     private struct ForwardedSample: @unchecked Sendable {
         let buffer: CMSampleBuffer
@@ -234,7 +230,7 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
 
     private let sessionQueue = DispatchQueue(label: "dev.echopaw.local-input.session")
     private let sampleQueue = DispatchQueue(label: "dev.echopaw.local-input.samples")
-    private let sampleGate = OSAllocatedUnfairLock(initialState: SampleGate())
+    private let sampleGate = OSAllocatedUnfairLock(initialState: MicrophoneSampleGate())
     private var capture: AVCaptureSession?
     private var audioOutput: AVCaptureAudioDataOutput?
     private var observers: [NSObjectProtocol] = []
@@ -359,17 +355,15 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard output is AVCaptureAudioDataOutput else { return }
-        let generation = sampleGate.withLock { gate -> UUID? in
-            guard gate.accepting else { return nil }
-            return gate.token
-        }
-        guard let generation else { return }
+        guard let generation = sampleGate.withLock({ $0.admit() }) else { return }
         let sample = ForwardedSample(
             buffer: sampleBuffer,
             peak: connection.audioChannels.map(\.averagePowerLevel).max() ?? -160,
             token: generation
         )
         sessionQueue.async { [self] in
+            // Free the sample's slot first, so a run that is playing or suppressed keeps admitting.
+            guard sampleGate.withLock({ $0.take(sample.token) }) else { return }
             guard self.token == sample.token, allowed?.withLock({ $0 }) == true,
                   !playing, ContinuousClock.now >= suppressUntil else { return }
             let active = sample.peak > (lastActive ? -43 : -36)
@@ -415,9 +409,46 @@ private final class InputWorker: NSObject, AVCaptureAudioDataOutputSampleBufferD
     private func setSampleAcceptance(_ accepting: Bool) {
         let token = self.token
         sampleGate.withLock { gate in
-            gate.accepting = accepting
-            gate.token = token
+            if accepting { gate.open(token) } else { gate.close() }
         }
+    }
+}
+
+/// Decides which capture buffers reach sessionQueue. AVFoundation drops late samples only while
+/// they are processed on the delegate queue (see `setSampleBufferDelegate(_:queue:)`), so this
+/// hop caps its own backlog instead.
+struct MicrophoneSampleGate: Sendable {
+    /// Later buffers are dropped until sessionQueue takes one.
+    static let maximumInFlight = 8
+    /// The run that accepts samples, or nil while capture is closed.
+    private(set) var token: UUID?
+    /// Admitted samples of the open run that sessionQueue has not taken yet.
+    private(set) var inFlight = 0
+
+    /// sessionQueue: accept samples for a new run. Samples stamped by earlier runs are never taken.
+    mutating func open(_ token: UUID) {
+        self.token = token
+        inFlight = 0
+    }
+
+    /// sessionQueue: stop accepting samples.
+    mutating func close() {
+        token = nil
+        inFlight = 0
+    }
+
+    /// Capture queue: stamps a sample with the open run, or returns nil when capture is closed or full.
+    mutating func admit() -> UUID? {
+        guard let token, inFlight < Self.maximumInFlight else { return nil }
+        inFlight += 1
+        return token
+    }
+
+    /// sessionQueue: true when a stamped sample still belongs to the open run. Taking it frees its slot.
+    mutating func take(_ stamped: UUID) -> Bool {
+        guard stamped == token else { return false }
+        inFlight -= 1
+        return true
     }
 }
 
