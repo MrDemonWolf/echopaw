@@ -60,6 +60,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Tests never need the Twitch client ID. This job gets no secret and no Config.xcconfig, so the app's built-in
+      # ID stays empty, and UI tests that sign in use a synthetic one from the Debug fixture.
       - name: Build tests on Apple silicon
         id: build
         run: |
@@ -146,7 +148,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The public Twitch client ID stays out of the repository, so forks register their own Twitch app. Fork pull
+      # requests get no secrets and build with Connect off. Never echo the value.
+      - name: Add the Twitch client ID
+        env:
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+        run: |
+          if [ -z "$TWITCH_CLIENT_ID" ]; then
+            echo '::warning::No TWITCH_CLIENT_ID secret, so this build has Twitch Connect off.'
+            exit 0
+          fi
+          # Letters and digits only, matched against the whole value, so it cannot add other build settings.
+          if ! [[ "$TWITCH_CLIENT_ID" =~ ^[A-Za-z0-9]{1,128}$ ]]; then
+            echo '::error::The TWITCH_CLIENT_ID secret must be 1 to 128 ASCII letters and digits.'
+            exit 1
+          fi
+          printf 'TWITCH_CLIENT_ID = %s\n' "$TWITCH_CLIENT_ID" > apps/native/Config/Config.xcconfig
       - name: Build and verify the app
+        env:
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
         run: |
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'generic/platform=macOS' -configuration Release \
@@ -155,6 +175,12 @@ jobs:
           binary="$app/Contents/MacOS/EchoPaw"
           test "$(xcrun lipo -archs "$binary")" = arm64
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist")" = 15.0
+          # The built-in client ID equals the secret, or is empty without one. Compare it without printing it.
+          built_id="$(/usr/libexec/PlistBuddy -c 'Print :TWITCH_CLIENT_ID' "$app/Contents/Info.plist")"
+          if [ "$built_id" != "$TWITCH_CLIENT_ID" ]; then
+            echo '::error::The built Info.plist does not carry the expected Twitch client ID.'
+            exit 1
+          fi
           xcrun vtool -show-build "$binary" | grep -Eq 'minos 15\.0$'
           codesign --verify --strict --deep "$app"
           if grep -aqE 'ECHOPAW_TEST_|ECHOPAW_CONNECTION_TEST_ID' "$binary"; then echo 'Debug test hook found in Release'; exit 1; fi
