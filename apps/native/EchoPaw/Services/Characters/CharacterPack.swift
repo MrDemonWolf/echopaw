@@ -161,8 +161,9 @@ struct CharacterPack {
         var stored = try newStoredPack(idle: idle, speaking: speaking)
         var removals: [String] = []
         var savedName: String?
-        // A saved pack that no longer opens is replaced, just like Import folder replaces it.
-        if let saved = try? savedStoredPack(storageRoot: storageRoot) {
+        // A saved pack that no longer opens, or no longer passes PackGuard, is replaced,
+        // just like Import folder replaces it.
+        if let saved = try? savedStoredPack(storageRoot: storageRoot), (try? Self(saved)) != nil {
             savedName = displayName(saved.name, fallback: importedFallbackName)
             removals = keepExtras(from: saved, in: &stored)
         }
@@ -178,10 +179,12 @@ struct CharacterPack {
             stored.wardrobe = wardrobe.map { .init(outfits: $0.outfits, props: [:], anchors: $0.anchors) }
             pack = try Self(stored)
         }
+        // Check the size before asking, so the streamer never agrees to a pack that cannot be saved.
+        let data = try encoded(stored)
         guard !askingFirst, Set(removals).isSubset(of: approved) else {
             throw ReplacementNeedsConfirmation(removals: removals, savedName: savedName)
         }
-        try write(stored, storageRoot: storageRoot)
+        try write(data, storageRoot: storageRoot)
         return pack
     }
 
@@ -253,11 +256,27 @@ struct CharacterPack {
 
     private static func save(_ stored: StoredPack, storageRoot: URL?) throws -> Self {
         let pack = try Self(stored)
-        try write(stored, storageRoot: storageRoot)
+        try write(encoded(stored), storageRoot: storageRoot)
         return pack
     }
 
-    private static func write(_ stored: StoredPack, storageRoot: URL?) throws {
+    /// The saved file's bytes. Apply images carries saved extras onto new art without reading
+    /// them again, so this checks the encoded size: saved() refuses anything larger, and writing
+    /// it would replace a working character with one that never opens.
+    private static func encoded(_ stored: StoredPack) throws -> Data {
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let data: Data
+        do {
+            data = try encoder.encode(stored)
+        } catch {
+            throw PackError.saveFailed
+        }
+        guard data.count <= maximumStoredBytes else { throw PackError.packTooLarge }
+        return data
+    }
+
+    private static func write(_ data: Data, storageRoot: URL?) throws {
         let url = try storageFile(in: storageRoot)
 
         do {
@@ -266,9 +285,7 @@ struct CharacterPack {
                 withIntermediateDirectories: true
             )
             // Both original PNGs are committed together, so a partial import cannot replace a pack.
-            let encoder = PropertyListEncoder()
-            encoder.outputFormat = .binary
-            try encoder.encode(stored).write(to: url, options: .atomic)
+            try data.write(to: url, options: .atomic)
         } catch {
             throw PackError.saveFailed
         }

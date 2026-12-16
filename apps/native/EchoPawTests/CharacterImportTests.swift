@@ -765,6 +765,55 @@ struct PackGuardTests {
         #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
     }
 
+    @Test("Apply images refuses a pack the saved size cap would reject and keeps the saved character")
+    func applyImagesKeepsTheSavedSizeCap() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try makePNG(width: 16, at: files.idle)
+        try makePNG(width: 16, at: files.talking)
+        try FileManager.default.createDirectory(at: files.file("art"), withIntermediateDirectories: false)
+        try files.writeManifest(["version": 1, "outfits": ["a": ["idle": "art/a-idle.png", "talking": "art/a-talking.png"]]])
+        let idle = files.root.appending(path: "quiet.png")
+        let speaking = files.root.appending(path: "loud.png")
+        // About 64 MiB of saved extras plus two new poses near the 16 MiB file cap. Each file is padded
+        // to its own size, so no two PNGs are identical and the saved file holds every byte.
+        let extras = ["blinking.png", "talking-blinking.png", "art/a-idle.png", "art/a-talking.png"].map(files.file)
+        for (index, url) in (extras + [idle, speaking]).enumerated() {
+            try makePNG(width: 16, at: url)
+            try setSize(of: url, to: PackLimit.fileBytes - index)
+        }
+        _ = try files.importPack()
+        let before = try Data(contentsOf: files.savedFile)
+
+        #expect(throws: PackError.packTooLarge) {
+            try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage)
+        }
+        #expect(try Data(contentsOf: files.savedFile) == before)
+        #expect(try files.savedPack()?.outfits.map(\.id) == ["a"])
+    }
+
+    @Test("Apply images treats a saved pack that fails PackGuard like one that will not open")
+    func applyImagesReplacesASavedPackThatFailsPackGuard() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        // The plist decodes, but nine props break the wardrobe limit, so launch would refuse it.
+        try writeSavedPack(savedWardrobe(.nineProps), to: files.savedFile)
+        let idle = files.file("quiet.png")
+        let speaking = files.file("loud.png")
+        try makePNG(width: 16, at: idle)
+        try makePNG(width: 16, at: speaking)
+
+        let confirmation = #expect(throws: CharacterPack.ReplacementNeedsConfirmation.self) {
+            try CharacterPack.importImages(idle: idle, speaking: speaking, storageRoot: files.storage, askingFirst: true)
+        }
+        #expect(confirmation?.savedName == nil)
+        #expect(confirmation?.removals == [])
+        let pack = try CharacterPack.startCharacter(idle: idle, speaking: speaking, storageRoot: files.storage)
+        #expect(pack.name == "quiet")
+        #expect(pack.accessories.isEmpty)
+        #expect(try files.savedPack()?.name == "quiet")
+    }
+
     private func glassesManifest(_ prop: [String: Any] = [:], anchors: [String: Any] = [:]) -> [String: Any] {
         let glasses: [String: Any] = ["name": "Glasses", "image": "art/glasses.png"]
         return ["version": 1, "anchors": anchors, "props": ["glasses": glasses.merging(prop) { $1 }]]
