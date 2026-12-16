@@ -63,9 +63,13 @@ struct DashboardView: View {
     var body: some View {
         // Follow WolfWave Settings: keep the toggle in the detail toolbar during sidebar collapse.
         NavigationSplitView(columnVisibility: $columns) {
+            // Order matters: the column width must come after the toolbar removal. With the width first, the 2026-12-16
+            // tour drew the sidebar about 148 points wide, and an offscreen probe on macOS 27.0.1 drew 144 with no
+            // maximum. In this order the probe drew 176, kept the system toggle removed and kept the window width
+            // through a collapse (design review round 2, C3).
             sidebar
-                .navigationSplitViewColumnWidth(EP.sidebarWidth)
                 .toolbar(removing: .sidebarToggle)
+                .navigationSplitViewColumnWidth(EP.sidebarWidth)
         } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
