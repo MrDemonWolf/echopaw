@@ -85,19 +85,19 @@ struct DashboardView: View {
                             .accessibilityIdentifier("workspace.sidebarToggle")
                     }
                     // Emergency stop never turns into Resume, so a fast double click cannot stop and then resume.
-                    // Resume lives in the Rehearsal stopped banner and the Session menu.
+                    // Resume lives in the stopped banner and the Session menu.
                     ToolbarItemGroup(placement: .primaryAction) {
                         if mic.state != .off {
                             Button(ListeningButton.variant(for: mic.state).title, systemImage: "mic.fill", action: mic.stop)
                                 .labelStyle(.iconOnly)
-                                .help("Turn off microphone listening")
+                                .help(ListeningButton.stopHelp)
                         }
                         Button("Emergency stop", systemImage: "stop.circle", action: session.emergencyStop)
                             .labelStyle(.titleAndIcon)
                             .disabled(session.isStopped)
                             // Only Dashboard and Character show the banner, so the help names every way back.
                             .help(session.isStopped
-                                ? "Stopped. Resume from Dashboard, Character or Session > Resume Preview."
+                                ? "Stopped. Resume from Dashboard, Character or Session > Resume."
                                 : "Stop the session immediately (⇧⌘K)")
                     }
                     // A layout toggle gets its own item, so it does not share a capsule with the safety action.
@@ -128,7 +128,7 @@ struct DashboardView: View {
         .onDisappear { session.setPreviewVisible(false) }
         .onChange(of: session.isStopped) { _, stopped in
             if stopped {
-                AccessibilityNotification.Announcement("Stopped. Resume preview when ready.").post()
+                AccessibilityNotification.Announcement("Stopped. Resume when you are ready.").post()
             } else {
                 // One announcement for Resume that names what is still off, here rather than in the row, which can
                 // appear on two pages.
@@ -232,8 +232,8 @@ struct SessionDashboard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: StageLayout.spacing) {
             StageHeader(title: session.character?.name ?? "Character preview") {
-                // The Rehearsal stopped banner below reports a stop, so this line keeps naming the mode.
-                Label("Offline rehearsal", systemImage: "headphones")
+                // The stopped banner below reports a stop, so this line keeps naming what is off.
+                Label(PreviewSession.modeLabel, systemImage: "headphones")
             } trailing: {
                 Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
                     .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
@@ -338,7 +338,7 @@ struct SessionControls: View {
             }
             if let tryTalk {
                 Button("Try Talk…", systemImage: "mic", action: tryTalk)
-                    .help("Open local microphone rehearsal")
+                    .help("Open Microphone to try Talk")
             }
         }
         .controlSize(.large)

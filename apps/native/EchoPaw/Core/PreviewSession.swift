@@ -195,6 +195,16 @@ final class PreviewSession {
     }
 
     var canControlTestOutput: Bool { audio.isPlaying || canTestOutput }
+    /// The one Resume title: the stopped banner, the Quick Start fix and the Session and menu bar items all use it.
+    /// One word reads the same in sentence case and Title Case (owner call C14, 2026-12-16).
+    static let resumeTitle = "Resume"
+    /// Names what is off, not a rehearsal: the local character is ready for a real stream, and live arming gates only
+    /// Twitch chat and AI replies (owner call C15, 2026-12-16).
+    static let modeLabel = "Twitch chat and AI replies are off"
+    /// The stopped banner heading. The menu bar item says the same state after the app name.
+    static let stoppedTitle = "EchoPaw is stopped"
+    static let stoppedMenuBarLabel = "EchoPaw, stopped"
+
     var testOutputActionTitle: String { audio.isPlaying ? "Stop sample line" : "Play sample line" }
     var captureActionTitle: String { isCaptureVisible ? "Hide mascot window" : "Show mascot window" }
 
@@ -594,7 +604,7 @@ final class PreviewSession {
         // A stop turns off the mascot window, listening and speech, and Resume brings none of them back.
         stillOffAfterResume = SessionPart.allCases
         scheduleBlinking()
-        record("Resumed preview")
+        record("Resumed")
     }
 
     /// Takes a part off the still-off list once the streamer turns it back on. Turning it off again does not bring it

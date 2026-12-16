@@ -34,7 +34,7 @@ struct PlaybackReason: View {
     }
 
     let session: PreviewSession
-    /// Only Quick Start offers Resume preview. Dashboard and Character keep it in the Rehearsal stopped banner, so a
+    /// Only Quick Start offers Resume. Dashboard and Character keep it in the stopped banner, so a
     /// page never shows a second Resume.
     var offersResume = false
     /// Character turns this off, because its Playback line already names the state. An error still shows.
@@ -46,7 +46,7 @@ struct PlaybackReason: View {
         switch Reason(session) {
         case .stopped:
             row(session.playbackLabel, systemImage: "stop.circle") {
-                if offersResume { Button("Resume preview", action: session.resume) }
+                if offersResume { Button(PreviewSession.resumeTitle, action: session.resume) }
             }
         case .outputMissing:
             row(session.audio.lastError ?? session.playbackLabel, systemImage: "exclamationmark.triangle") {

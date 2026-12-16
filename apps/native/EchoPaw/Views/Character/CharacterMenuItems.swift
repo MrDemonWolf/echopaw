@@ -59,7 +59,8 @@ struct CharacterLookMenuItems: View {
             set: { session.setMirrored($0) }
         ))
         .disabled(session.character == nil)
-        Toggle("Auto-blink", isOn: $session.blinksAutomatically)
+        // Title Case in a menu, so the second word takes a capital. The inspector switch stays Auto-blink.
+        Toggle("Auto-Blink", isOn: $session.blinksAutomatically)
             .disabled(!session.hasBlinkFrames)
     }
 }

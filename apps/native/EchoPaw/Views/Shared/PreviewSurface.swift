@@ -116,7 +116,7 @@ extension PreviewSession {
     /// button. The last one left is Talk holding the microphone.
     var testOutputUnavailableReason: String? {
         guard !canControlTestOutput else { return nil }
-        if isStopped { return "Stopped. Resume preview to play the sample line." }
+        if isStopped { return "Stopped. Resume to play the sample line." }
         if character == nil { return "Choose a character to play the sample line." }
         if !audio.isSelectedOutputAvailable {
             return PreviewAudio.notConnectedStatus + ". Choose an output on the Output page."

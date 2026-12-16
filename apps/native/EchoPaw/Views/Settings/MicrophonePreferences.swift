@@ -11,10 +11,11 @@ import SwiftUI
 
 struct MicrophonePreferences: View {
     /// One name for the feature that moves the character's mouth with the microphone (design review round 2, C11).
-    /// Proposed for the copy pass. The Playback status on Dashboard and Character reads it too.
+    /// Settled in the copy pass on 2026-12-16. The Playback status on Dashboard and Character reads it too, and the
+    /// docs use the same two words.
     static let featureName = "Mouth movement"
-    static let followsVoiceTitle = "Move my character’s mouth when I speak"
-    static let stoppedReason = "Rehearsal stopped. Resume preview to use the microphone."
+    static let followsVoiceTitle = "Move your character’s mouth when you speak"
+    static let stoppedReason = "Stopped. Resume to use the microphone."
     static let followsVoiceOffReason = "Turn on \(followsVoiceTitle) to start."
     static let inputLockedReason = "Stop listening to change the input."
     static let talkBlockedReason = "Stop listening to use Talk."
@@ -50,7 +51,7 @@ struct MicrophonePreferences: View {
         return mic.canStartListening(followsVoice: followsVoice, isStopped: session.isStopped)
     }
 
-    /// Why Start listening is disabled. The Rehearsal stopped row above already explains a stop.
+    /// Why Start listening is disabled. The stopped row above already explains a stop.
     private var listeningReason: String? {
         guard mic.state == .off, !session.isStopped else { return nil }
         if microphoneBlocked { return PrivacyPane.turnOn([.microphone]) }
@@ -173,7 +174,7 @@ struct MicrophonePreferences: View {
                 Button(session.testOutputActionTitle, action: session.toggleTestOutput)
                     .disabled(!session.canControlTestOutput)
             }
-            // The Rehearsal stopped row at the top of the page already names a stop, so this row covers a missing
+            // The stopped row at the top of the page already names a stop, so this row covers a missing
             // output, mute and errors. Resume stays on Dashboard, Character and the Session menu.
             if !session.isStopped {
                 PlaybackReason(session: session, chooseOutput: chooseOutput)

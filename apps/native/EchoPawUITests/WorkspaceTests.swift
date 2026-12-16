@@ -85,12 +85,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(app.menuItems["Preview Blink"].waitForExistence(timeout: 5))
         // Disabled items still exist, so Use Imported Character is listed with only the starter wolf saved.
         for title in ["Use Starter Wolf", "Use Imported Character", "Import Character Folder…",
-                      "Mirror Horizontally", "Auto-blink", "Remove Imported Character…"] {
+                      "Mirror Horizontally", "Auto-Blink", "Remove Imported Character…"] {
             XCTAssertTrue(app.menuItems[title].exists, "The Character menu should offer \(title)")
         }
         app.typeKey(.escape, modifierFlags: [])
         app.menuBars.menuBarItems["Session"].click()
         XCTAssertTrue(app.menuItems["Emergency Stop"].exists)
+        XCTAssertTrue(app.menuItems["Resume"].exists, "The Session menu should offer Resume, dimmed until a stop")
         // Only look: listening could ask for microphone access, which a UI test must never do.
         XCTAssertTrue(app.menuItems["Start Listening"].waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
@@ -99,7 +100,7 @@ final class WorkspaceTests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         let preview = app.buttons["Play sample line"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Offline rehearsal"].exists)
+        XCTAssertTrue(app.staticTexts["Twitch chat and AI replies are off"].exists)
         XCTAssertFalse(app.buttons["Resume AI"].exists)
         XCTAssertTrue(sidebar.staticTexts["Connections"].exists)
         XCTAssertEqual(window.staticTexts.matching(identifier: "Connections").count, 1)
@@ -115,12 +116,12 @@ final class WorkspaceTests: XCTestCase {
         let banner = window.descendants(matching: .any).matching(identifier: "session.stoppedBanner").firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 5))
         XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: false, timeout: 5))
-        XCTAssertEqual(window.buttons.matching(NSPredicate(format: "label == %@", "Resume preview")).count, 1,
-                       "Only the Rehearsal stopped banner should offer Resume preview")
+        XCTAssertEqual(window.buttons.matching(NSPredicate(format: "label == %@", "Resume")).count, 1,
+                       "Only the stopped banner should offer Resume")
         XCTAssertFalse(app.buttons["Unmute speech"].isEnabled)
         sidebar.staticTexts["Character"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the Rehearsal stopped banner")
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the stopped banner")
         // Output has no banner, and its Show mascot window dims while stopped, as the Dashboard's does.
         sidebar.staticTexts["Output"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
@@ -129,7 +130,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(outputMascot.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Show mascot window dims while stopped")
         sidebar.staticTexts["Dashboard"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
-        let resume = window.buttons["Resume preview"]
+        let resume = window.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         resume.click()
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
@@ -333,7 +334,7 @@ final class WorkspaceTests: XCTestCase {
         app.launch()
         XCTAssertTrue(guide.staticTexts["Check OBS"].waitForExistence(timeout: 5))
         guide.buttons["Skip OBS"].click()
-        XCTAssertTrue(guide.staticTexts["Ready to rehearse"].waitForExistence(timeout: 5))
+        XCTAssertTrue(guide.staticTexts["Your character is ready"].waitForExistence(timeout: 5))
         XCTAssertTrue(guide.staticTexts["Sample line played"].exists)
         XCTAssertTrue(guide.staticTexts["OBS check skipped"].exists)
 
@@ -342,9 +343,9 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(tryStop.waitForExistence(timeout: 5))
         tryStop.click()
         let banner = guide.descendants(matching: .any).matching(identifier: "session.stoppedBanner").firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Practice the stop should show the Rehearsal stopped banner")
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Practice the stop should show the stopped banner")
         XCTAssertTrue(tryStop.wait(for: \.isEnabled, toEqual: false, timeout: 5), "The stop stays, disabled")
-        let resume = guide.buttons["Resume preview"]
+        let resume = guide.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         resume.click()
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))

@@ -39,7 +39,7 @@ struct SampleLineHelpTests {
         #expect(session.testOutputUnavailableReason == "Speech is muted. Unmute speech to play the sample line.")
 
         session.emergencyStop()
-        #expect(session.testOutputUnavailableReason == "Stopped. Resume preview to play the sample line.")
+        #expect(session.testOutputUnavailableReason == "Stopped. Resume to play the sample line.")
 
         session.resume()
         #expect(session.isMuted, "Resume leaves speech muted")

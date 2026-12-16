@@ -43,7 +43,7 @@ struct AudioPreferences: View {
 
     /// Why Show mascot window is dimmed. Only Dashboard and Character carry the stopped banner, so this page names it.
     private var captureReason: String? {
-        if session.isStopped { return "Resume preview first." }
+        if session.isStopped { return "Stopped. Resume first." }
         if session.character == nil { return "Choose a character first." }
         return nil
     }

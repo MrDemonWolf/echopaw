@@ -36,7 +36,7 @@ struct OnboardingView: View {
         let obsChecked: Bool
         let skippedSetup: Bool
 
-        var title: String { skippedSetup ? "Setup skipped" : "Ready to rehearse" }
+        var title: String { skippedSetup ? "Setup skipped" : "Your character is ready" }
     }
 
     let session: PreviewSession
@@ -288,7 +288,7 @@ struct OnboardingView: View {
     }
 
     /// An optional first stop, so the streamer's first Emergency stop does not happen live. It is the real stop with
-    /// the real banner, and only Resume preview in that banner brings the controls back.
+    /// the real banner, and only Resume in that banner brings the controls back.
     private var practiceStop: some View {
         VStack(alignment: .leading, spacing: EP.space2) {
             Text("Practice the stop (optional)")
@@ -305,7 +305,7 @@ struct OnboardingView: View {
             if session.isStopped {
                 StoppedBanner(session: session)
             } else {
-                // Resume preview keeps speech muted, so say so here and offer the fix.
+                // Resume keeps speech muted, so say so here and offer the fix.
                 PlaybackReason(session: session, chooseOutput: { showPage(.audio) })
             }
             Text("You can also stop from the EchoPaw menu bar item while another app is in front.")

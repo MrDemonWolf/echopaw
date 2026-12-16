@@ -202,7 +202,7 @@ struct EchoPawApp: App {
                 Button("Emergency Stop", action: session.emergencyStop)
                     .keyboardShortcut("k", modifiers: [.command, .shift])
                     .disabled(session.isStopped)
-                Button("Resume Preview", action: session.resume)
+                Button(PreviewSession.resumeTitle, action: session.resume)
                     .disabled(!session.isStopped || shell.isResetting)
             }
         }
@@ -239,7 +239,7 @@ struct EchoPawApp: App {
             }
         } label: {
             if session.isStopped {
-                Label("EchoPaw, rehearsal stopped", systemImage: "stop.circle")
+                Label(PreviewSession.stoppedMenuBarLabel, systemImage: "stop.circle")
             } else if mic.state != .off {
                 Label("EchoPaw, microphone: \(mic.state.rawValue)", systemImage: "mic.fill")
             } else {
@@ -305,7 +305,7 @@ private struct PreviewMenu: View {
         Divider()
         Button("Emergency Stop", action: session.emergencyStop)
             .disabled(session.isStopped)
-        Button("Resume Preview", action: session.resume)
+        Button(PreviewSession.resumeTitle, action: session.resume)
             .disabled(!session.isStopped)
         Divider()
         Button("Quit EchoPaw") { NSApp.terminate(nil) }

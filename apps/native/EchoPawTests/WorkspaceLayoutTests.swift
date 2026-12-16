@@ -55,7 +55,7 @@ struct WorkspaceLayoutTests {
     }
 
     /// The banner's message wraps, so it must not repeat the one character per line measurement above.
-    @Test("The Rehearsal stopped banner fits the minimum window", arguments: StoppedPage.allCases)
+    @Test("The stopped banner fits the minimum window", arguments: StoppedPage.allCases)
     func stoppedBannerFits(_ page: StoppedPage) throws {
         let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
         defer { fixture.remove() }
@@ -107,7 +107,7 @@ struct WorkspaceLayoutTests {
         let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
         defer { fixture.remove() }
         let filled = StageHeader(title: "Blue wolf") {
-            Label("Offline rehearsal", systemImage: "headphones")
+            Label(PreviewSession.modeLabel, systemImage: "headphones")
         } trailing: {
             Button("Show mascot window", systemImage: "macwindow.on.rectangle") {}
         } detail: {

@@ -28,7 +28,7 @@ struct StoppedBanner: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: EP.space1) {
                     // A heading, so the VoiceOver Headings rotor lands on the stop.
-                    Text("Rehearsal stopped")
+                    Text(PreviewSession.stoppedTitle)
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                     // No vertical fixedSize here: the split view measures a zero size proposal, and a fixed height
@@ -39,9 +39,9 @@ struct StoppedBanner: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Resume preview", systemImage: "play.circle", action: session.resume)
+            Button(PreviewSession.resumeTitle, systemImage: "play.circle", action: session.resume)
                 .fixedSize()
-                .help("Restore controls. Nothing turns back on by itself.")
+                .help("Bring the controls back. Nothing turns back on by itself.")
         }
         .padding(EP.space3)
         .background(.fill.secondary, in: .rect(cornerRadius: EP.radiusControl))
@@ -53,7 +53,7 @@ struct StoppedBanner: View {
                     .allowsHitTesting(false)
             }
         }
-        // One container that holds the heading, the message and Resume preview, so UI tests and VoiceOver find a
+        // One container that holds the heading, the message and Resume, so UI tests and VoiceOver find a
         // single banner element with its parts inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("session.stoppedBanner")

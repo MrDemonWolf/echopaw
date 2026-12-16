@@ -56,6 +56,8 @@ struct ListeningButton: View {
     static let start = SteadyLabel.Variant(title: "Start listening", systemImage: "waveform.slash")
     static let stop = SteadyLabel.Variant(title: "Stop listening", systemImage: "waveform")
     static let cancel = SteadyLabel.Variant(title: "Cancel listening", systemImage: "waveform")
+    /// Help for a stop, shared with the toolbar microphone button.
+    static let stopHelp = "Stop microphone listening"
 
     /// The title and symbol for a microphone state. The symbol shows the current state, as Mute speech does.
     static func variant(for state: LocalMicrophone.State) -> SteadyLabel.Variant {
@@ -84,12 +86,12 @@ struct ListeningButton: View {
     }
 
     private var help: String {
-        if mic.state != .off { return "Turn off microphone listening" }
-        if session.isStopped { return "Resume first to start listening." }
-        if mic.isTalkActive || mic.requestingTalkAccess { return "Finish Talk to start listening." }
+        if mic.state != .off { return ListeningButton.stopHelp }
+        if session.isStopped { return "Stopped. Resume to start listening." }
+        if mic.isTalkActive || mic.requestingTalkAccess { return "End Talk to start listening." }
         if mic.permissions.microphone == .denied { return PrivacyPane.turnOn([.microphone]) }
-        if !followsVoice { return "Turn on Move my character’s mouth when I speak on Microphone to start listening." }
-        return "Move your character’s mouth when you speak. Listening stays on this Mac."
+        if !followsVoice { return "On Microphone, turn on \(MicrophonePreferences.followsVoiceTitle) to start listening." }
+        return "Moves your character’s mouth when you speak. Listening stays on this Mac."
     }
 
     private func toggle() {

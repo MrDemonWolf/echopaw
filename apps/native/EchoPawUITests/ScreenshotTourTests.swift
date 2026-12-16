@@ -10,7 +10,7 @@ import AppKit
 import XCTest
 
 /// Captures every workspace page, the onboarding welcome and finish screens, the OBS mascot window, the stopped
-/// rehearsal and what stays off after Resume in light and dark, so design reviews can see the app without running it.
+/// banner and what stays off after Resume in light and dark, so design reviews can see the app without running it.
 /// Shots are named tour-<appearance>-<size>-<page> with pages numbered in sidebar order, and CI uploads them as the
 /// ui-tour-screenshots artifact. The tour uses the starter wolf and a synthetic PNG, and it never signs in or calls a
 /// provider.
@@ -160,23 +160,23 @@ final class ScreenshotTourTests: XCTestCase {
         settle()
     }
 
-    /// The Rehearsal stopped banner on Character with the inspector shown, where the stage is narrowest, and on
-    /// Dashboard. Then Resume preview, so the toolbar Emergency stop is enabled again, and the still-off row it leaves,
+    /// The stopped banner on Character with the inspector shown, where the stage is narrowest, and on
+    /// Dashboard. Then Resume, so the toolbar Emergency stop is enabled again, and the still-off row it leaves,
     /// which Dismiss hides without turning anything on.
     private func keepStopped(_ window: XCUIElement, appearance: String) {
         let stop = window.buttons["Emergency stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         stop.click()
         let banner = window.descendants(matching: .any).matching(identifier: "session.stoppedBanner").firstMatch
-        let resume = window.buttons["Resume preview"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the Rehearsal stopped banner")
+        let resume = window.buttons["Resume"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the stopped banner")
         XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Emergency stop stays, disabled")
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        XCTAssertTrue(window.frame.contains(resume.frame), "Resume preview should fit beside the inspector")
+        XCTAssertTrue(window.frame.contains(resume.frame), "Resume should fit beside the inspector")
         keepWorkspace(window, as: "tour-\(appearance)-minimum-02-character-stopped")
 
         show(.dashboard, in: window)
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Dashboard should show the Rehearsal stopped banner")
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Dashboard should show the stopped banner")
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         keepWorkspace(window, as: "tour-\(appearance)-minimum-01-dashboard-stopped")
         resume.click()

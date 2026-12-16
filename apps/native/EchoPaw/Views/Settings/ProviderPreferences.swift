@@ -23,7 +23,7 @@ struct ProviderPreferences: View {
     #if DEBUG
     private var rehearsalStatus: String? {
         if keys.brainCheck == .running { return "Waiting for \(provider.title)…" }
-        if session.isStopped { return "Resume preview to try a reply." }
+        if session.isStopped { return "Stopped. Resume to try a reply." }
         if !keys.isSaved(provider.keyProvider) { return "Add your \(provider.title) key to try a reply." }
         return nil
     }
