@@ -141,6 +141,106 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The app supports macOS 15.0, but every other test and screenshot runs on macOS 26 (design review round 2, C9).
+  # This job reports what differs there without blocking: continue-on-error keeps the run passing when it fails,
+  # and the Release job does not need it.
+  native-macos15:
+    name: Native check on macOS 15 (non-blocking)
+    runs-on: macos-15
+    continue-on-error: true
+    # Stay above the sum of the step limits below, so a hung step cannot cancel the uploads.
+    timeout-minutes: 50
+    env:
+      # The newest Xcode on the hosted macos-15 arm64 image, with the macOS 26.2 SDK. The image lists Xcode 16.0 to
+      # 16.4 and 26.0.1 to 26.3 (actions/runner-images, images/macos/macos-15-arm64-Readme.md, image 20261207.0585.1,
+      # read 2026-12-16). The native job's Xcode 26.6 is not on this image. GitHub plans to retire the image by
+      # November 29, 2027 (actions/runner-images issue 15456).
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build tests on Apple silicon
+        id: build
+        timeout-minutes: 15
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          xcodebuild -version
+          xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/build" build-for-testing
+      - name: Run EchoPawTests
+        timeout-minutes: 10
+        run: |
+          xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
+            -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawTests.xcresult" \
+            -only-testing:EchoPawTests test-without-building
+      - name: Run the light default screenshot tour
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        # One test, with the native job's 180-second allowance and room for the launch.
+        timeout-minutes: 6
+        env:
+          # xcodebuild hands this to the test runner as ECHOPAW_TOUR_SUFFIX, and the tour adds -macos15 to each name.
+          TEST_RUNNER_ECHOPAW_TOUR_SUFFIX: macos15
+        run: |
+          xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
+            -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/EchoPawUITests.xcresult" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+            -only-testing:EchoPawUITests/ScreenshotTourTests/testLightDefaultSize test-without-building
+      # The same export as the native job. These two steps report problems without failing the job.
+      - name: Export UI tour screenshots
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          bundle="$RUNNER_TEMP/EchoPawUITests.xcresult"
+          exported="$RUNNER_TEMP/ui-attachments"
+          tour="$RUNNER_TEMP/ui-tour-screenshots"
+          if [ ! -d "$bundle" ]; then
+            echo "No UI test result bundle, so there are no tour screenshots."
+            exit 0
+          fi
+          mkdir -p "$exported"
+          xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported"
+          mkdir -p "$tour"
+          shots='def tour: (.suggestedHumanReadableName // "") | startswith("tour-");
+            def file: (.suggestedHumanReadableName | capture("^(?<name>tour-[a-z0-9-]+)").name) + ".png";'
+          jq -r "$shots"' .[].attachments[] | select(tour) | [.exportedFileName, file] | @tsv' "$exported/manifest.json" |
+            while IFS=$'\t' read -r exported_file file; do cp "$exported/$exported_file" "$tour/$file"; done
+          jq "$shots"' [.[] | {testIdentifier, attachments: [.attachments[] | select(tour) | {fileName: file, timestamp}]}
+            | select(.attachments | length > 0)]' "$exported/manifest.json" > "$tour/manifest.json"
+          echo "Kept $(find "$tour" -name 'tour-*.png' | wc -l | tr -d ' ') tour screenshots."
+          # A name without the suffix means the test runner never got ECHOPAW_TOUR_SUFFIX.
+          if [ -n "$(find "$tour" -name 'tour-*.png' ! -name '*-macos15.png')" ]; then
+            echo '::warning::Some macOS 15 tour screenshots lack the -macos15 suffix.'
+          fi
+      - name: Save UI tour screenshots
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-tour-screenshots-macos15
+          path: ${{ runner.temp }}/ui-tour-screenshots/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 3
+      - name: Save failure diagnostics
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-test-results-macos15
+          path: |
+            ${{ runner.temp }}/EchoPawTests.xcresult
+            ${{ runner.temp }}/EchoPawUITests.xcresult
+          if-no-files-found: ignore
+          retention-days: 3
+
   build:
     name: Verify arm64 Release
     runs-on: macos-26
