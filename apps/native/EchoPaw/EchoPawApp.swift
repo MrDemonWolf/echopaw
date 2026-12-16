@@ -51,6 +51,9 @@ struct EchoPawApp: App {
     @State private var shell: AppShell
     private let preferences: UserDefaults
     private let reset: EchoPawReset
+    /// Tells VoiceOver about Stop, Resume, a lost output, a microphone blocker and Twitch outcomes for as long as the app
+    /// runs, so they are heard with the workspace window closed too.
+    private let announcements: StatusAnnouncements
 
     init() {
         BrandType.registerFonts()
@@ -127,6 +130,7 @@ struct EchoPawApp: App {
         }
         _providerKeys = State(initialValue: keys)
         _twitch = State(initialValue: twitch)
+        announcements = StatusAnnouncements(session: session, mic: mic, twitch: twitch, preferences: defaults)
         // The shortcut only ever stops. It registers after launch, and only once the streamer turns it on in General.
         let stopShortcut = StopShortcut(preferences: defaults) { [weak session] in session?.emergencyStop() }
         let shell = AppShell(session: session, mic: mic, stopShortcut: stopShortcut)

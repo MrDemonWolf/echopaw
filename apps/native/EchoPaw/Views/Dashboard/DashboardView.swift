@@ -55,7 +55,6 @@ struct DashboardView: View {
     let isResetting: Bool
     let resetApp: () async throws -> Void
     @SceneStorage("characterInspector") private var inspector = true
-    @AppStorage(LocalMicrophone.Keys.followsVoice) private var followsVoice = true
     @State private var columns: NavigationSplitViewVisibility = .all
     /// Set on toggle and synced from `columns`, which SwiftUI updates when AppKit collapses the item, as on a divider drag.
     /// Do not write `columns` on the AppKit path, because that resizes the window.
@@ -127,16 +126,6 @@ struct DashboardView: View {
             toggleInspector: toggleInspector
         ))
         .onChange(of: columns) { _, visibility in sidebarCollapsed = visibility == .detailOnly }
-        .onChange(of: session.isStopped) { _, stopped in
-            if stopped {
-                AccessibilityNotification.Announcement("Stopped. Resume when you are ready.").post()
-            } else {
-                // One announcement for Resume that names what is still off, here rather than in the row, which can
-                // appear on two pages.
-                let parts = StillOffRow.parts(session: session, mic: mic, followsVoice: followsVoice)
-                AccessibilityNotification.Announcement(StillOffRow.announcement(for: parts)).post()
-            }
-        }
         // One confirmation for both Change character and the Character menu, shown on any page.
         .confirmationDialog("Remove imported character?", isPresented: $session.isConfirmingCharacterRemoval) {
             Button("Remove character", role: .destructive, action: session.removeImportedCharacter)
