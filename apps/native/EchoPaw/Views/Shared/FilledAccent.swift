@@ -15,7 +15,9 @@ extension Color {
     ///
     /// Design review round 2, B1 step 2. `Color.accentColor` drew the capsules and the welcome symbols in system blue
     /// (0,122,255) on the CI tour, light and dark (run 49902097891, 2026-12-16), and a tint does not change what it
-    /// resolves to. The tour skips setup, so it never draws a finish check mark: that one is reasoned, not measured.
+    /// resolves to. With this color, run 49925681806 (2026-12-16) drew the capsules at 17,120,184 and the welcome
+    /// symbols in Blue 600 on macOS 26 and 15. The tour skips setup, so it never draws a finish check mark: that one
+    /// is reasoned, not measured.
     static var controlAccent: Color { Color(nsColor: .controlAccentColor) }
 }
 
@@ -32,8 +34,9 @@ extension View {
     /// It sets the bordered prominent style too, because macOS 15 ignored the tint on a default button in the
     /// automatic style. The macOS 15 job in run 49915356605 (2026-12-16) drew Get started as a top-to-bottom gradient
     /// from 41,145,255 to 2,123,255, system blue, while Play sample line, already bordered prominent, ran from about
-    /// 40,117,186 to 20,104,178 near Blue 600. A default button in that style is not measured on macOS 15 yet: the
-    /// tour checks Play sample line, Get started and the step capsules on both jobs.
+    /// 40,117,186 to 20,104,178 near Blue 600. With the style set here, run 49925681806 (2026-12-16) drew Get started
+    /// on macOS 15 from 48,122,188 to 10,98,176, near Blue 600. The tour checks Play sample line, Get started and the
+    /// step capsules on both jobs.
     ///
     /// The first try tinted the whole workspace. A headless render on macOS 27.0.1 (2026-12-16) then drew every
     /// bordered button and popup label in Blue 600 on a pale tinted fill, 4.46:1 in light and 3.37:1 in dark. With
