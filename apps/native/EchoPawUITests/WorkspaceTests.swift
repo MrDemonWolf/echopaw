@@ -24,9 +24,16 @@ final class WorkspaceTests: XCTestCase {
         let titleBar = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: 22))
         let screen = try XCTUnwrap(NSScreen.main).visibleFrame
         let topLeft = window.coordinate(withNormalizedOffset: .zero)
-        titleBar.click(forDuration: 0.1, thenDragTo: topLeft.withOffset(
-            CGVector(dx: 330 - window.frame.minX, dy: 60 - window.frame.minY)
-        ))
+        // Move the window to a known place only where it fits there, so its corner stays on screen for the drags
+        // below. Window frames count down from the top of the screen, and the visible frame counts up from the
+        // bottom. On the hosted runner's 1024 x 768 screen the 940-point window would put its corner off screen at x
+        // 330, so it stays where it opened, inside the visible screen (CI run 49910714636, 2026-12-16).
+        let visibleBottom = try XCTUnwrap(NSScreen.main).frame.maxY - screen.minY
+        if 330 + window.frame.width + 12 <= screen.maxX, 60 + window.frame.height + 12 <= visibleBottom {
+            titleBar.click(forDuration: 0.1, thenDragTo: topLeft.withOffset(
+                CGVector(dx: 330 - window.frame.minX, dy: 60 - window.frame.minY)
+            ))
+        }
 
         func dragCorner(by offset: CGVector) {
             let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
@@ -43,7 +50,7 @@ final class WorkspaceTests: XCTestCase {
                                 dy: screen.height - corner.y - 12))
         XCTAssertLessThanOrEqual(window.frame.width, 1441)
         XCTAssertLessThanOrEqual(window.frame.height, 897 + chrome)
-        if screen.width > 1550 { XCTAssertEqual(window.frame.width, 1440, accuracy: 4) }
+        if screen.width >= window.frame.minX + 1452 { XCTAssertEqual(window.frame.width, 1440, accuracy: 4) }
         let beforeShortcut = window.frame
         app.typeKey("f", modifierFlags: [.command, .control])
         XCTAssertTrue(window.buttons["Emergency stop"].isHittable)
