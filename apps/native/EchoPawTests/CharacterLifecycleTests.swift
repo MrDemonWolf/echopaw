@@ -259,6 +259,29 @@ struct CharacterLifecycleTests {
         #expect(session.recentActivity.first == "Applied character images")
     }
 
+    @Test("Asking to remove art clears an earlier Apply images error")
+    func confirmationClearsAStaleError() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writeFoxPack()
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Fixture Fox")
+        let idle = try workspace.writePNG("new/quiet.png", width: 24)
+        let small = try workspace.writePNG("new/small.png", width: 16)
+        let speaking = try workspace.writePNG("new/loud.png", width: 24)
+
+        session.importCharacterImages(idle: idle, speaking: small)
+        #expect(session.characterError == PackError.canvasMismatch("talking.png").errorDescription)
+        #expect(session.pendingImageReplacement == nil)
+
+        session.importCharacterImages(idle: idle, speaking: speaking)
+        #expect(session.pendingImageReplacement != nil)
+        #expect(session.characterError == nil)
+        session.isConfirmingImageReplacement = false
+        #expect(session.characterError == nil)
+    }
+
     @Test("Replacing images without an answer never touches the saved character")
     func replacingImagesFailsClosed() throws {
         let workspace = try Workspace()
@@ -383,6 +406,7 @@ struct CharacterLifecycleTests {
         session.importCharacterImages(idle: idle, speaking: speaking)
         let pending = try #require(session.pendingImageReplacement)
         #expect(pending.hiddenCharacter == .unreadable)
+        #expect(session.characterError == PackError.savedUnavailable.errorDescription)
         #expect(try Data(contentsOf: workspace.savedFile) == Data("not a character".utf8))
 
         session.startCharacter(from: pending)

@@ -312,6 +312,9 @@ final class PreviewSession {
             } else {
                 .unreadable
             }
+            // An earlier failure no longer applies to these images, but a saved character that
+            // failed at launch stays reported until the streamer picks a character.
+            importError = savedCharacterFailedToLoad ? PackError.savedUnavailable.localizedDescription : nil
             pendingImageReplacement = ImageReplacement(idle: idle, speaking: speaking,
                                                        removals: confirmation.removals, hiddenCharacter: hidden)
             return
