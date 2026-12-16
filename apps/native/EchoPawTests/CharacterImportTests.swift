@@ -1099,12 +1099,12 @@ enum BlinkSlot: CaseIterable, Sendable {
     }
 }
 
-/// Whether a picked blink comes with new Idle and Speaking art or goes onto the saved character alone.
+/// Whether a picked blink comes with new Idle and Talking art or goes onto the saved character alone.
 enum ApplyMode: CaseIterable, Sendable {
     case withBaseArt, blinkOnly
 }
 
-/// A picked blink frame takes every PackGuard check that Idle and Speaking take, with the same errors,
+/// A picked blink frame takes every PackGuard check that Idle and Talking take, with the same errors,
 /// whether it comes with new base art or goes onto the saved character alone. Each rejection leaves the
 /// saved character byte for byte as it was.
 @MainActor
@@ -1252,7 +1252,7 @@ struct PickedBlinkImageTests {
         #expect(pack.outfits.map(\.id) == ["a"])
     }
 
-    @Test("Blink images alone need a saved character, and Idle and Speaking only apply together")
+    @Test("Blink images alone need a saved character, and Idle and Talking only apply together")
     func baseImagesNeeded() throws {
         let files = try Folders()
         defer { files.remove() }
@@ -1306,7 +1306,7 @@ struct PickedBlinkImageTests {
         }
     }
 
-    /// Saves a 16 px pack without blink frames and writes 16 px Idle and Speaking picks beside it.
+    /// Saves a 16 px pack without blink frames and writes 16 px Idle and Talking picks beside it.
     /// Returns the saved bytes, so a test can show that a rejection left them alone.
     private func saveBasePack(in files: Folders) throws -> Data {
         for url in [files.idle, files.talking, files.root.appending(path: "quiet.png"),
@@ -1317,7 +1317,7 @@ struct PickedBlinkImageTests {
         return try Data(contentsOf: files.savedFile)
     }
 
-    /// Applies `pick` in `slot`, together with the Idle and Speaking picks in `withBaseArt` mode.
+    /// Applies `pick` in `slot`, together with the Idle and Talking picks in `withBaseArt` mode.
     @discardableResult
     private func apply(_ pick: URL, as slot: BlinkSlot, _ mode: ApplyMode, in files: Folders) throws -> CharacterPack {
         let base = mode == .withBaseArt

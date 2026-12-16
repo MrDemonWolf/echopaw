@@ -150,7 +150,7 @@ struct CharacterPack {
         return try save(stored, storageRoot: storageRoot)
     }
 
-    /// Replaces only the picked art of the saved imported character. With Idle and Speaking, its
+    /// Replaces only the picked art of the saved imported character. With Idle and Talking, its
     /// name, unpicked blink frames, outfits and accessories stay whenever they still fit the new
     /// images. Blink images alone go onto the saved character as it is, so it has to open and pass
     /// PackGuard first. Either way, `Self(stored)` below checks every picked frame just like Import
@@ -521,7 +521,7 @@ enum PackError: LocalizedError, Equatable {
         case .removeFailed:
             "The saved character could not be removed. Check folder permissions and try again."
         case .baseImagesNeeded:
-            "Choose both Idle and Speaking images. To add only blink images, switch to your imported character first."
+            "Choose both Idle and Talking images. To add only blink images, switch to your imported character first."
         }
     }
 }

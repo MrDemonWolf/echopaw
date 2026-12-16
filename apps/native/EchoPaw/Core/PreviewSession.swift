@@ -55,7 +55,7 @@ final class PreviewSession {
                 } else {
                     "Its name, blink frames, outfits and accessories stay."
                 }
-                let art = picksBlinks ? "matching art" : "Idle and Speaking art"
+                let art = picksBlinks ? "matching art" : "Idle and Talking art"
                 let images = picksBlinks ? "these images" : "these two images"
                 return "The starter wolf is on screen. These images replace the \(art) of \(name), "
                     + "your saved character. \(kept) To start fresh, choose Start new character. "
@@ -318,18 +318,18 @@ final class PreviewSession {
 
     /// Why Apply images cannot use these picks yet, or nil when it can.
     func applyImagesBlocker(idle: Bool, speaking: Bool, blinks: Bool) -> String? {
-        if idle != speaking { return "Choose Idle and Speaking together." }
+        if idle != speaking { return "Choose Idle and Talking together." }
         if idle { return nil }
         if !blinks { return PackError.baseImagesNeeded.localizedDescription }
         if !usesStarterWolf, hasSavedCharacter, character != nil { return nil }
         if canUseImportedCharacter, !savedCharacterFailedToLoad {
-            return "Switch to your imported character to add only blink images, or choose Idle and Speaking too."
+            return "Switch to your imported character to add only blink images, or choose Idle and Talking too."
         }
-        return "The starter wolf is built in. Choose Idle and Speaking too to make your own character."
+        return "The starter wolf is built in. Choose Idle and Talking too to make your own character."
     }
 
     /// Starts a new character from just the picked images. This replaces the saved character, so
-    /// only the confirmation that says so calls it. It needs Idle and Speaking.
+    /// only the confirmation that says so calls it. It needs Idle and Talking.
     func startCharacter(from approved: ImageReplacement) {
         pendingImageReplacement = nil
         guard let idle = approved.idle, let speaking = approved.speaking else {

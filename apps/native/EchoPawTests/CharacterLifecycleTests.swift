@@ -356,7 +356,7 @@ struct CharacterLifecycleTests {
         #expect(pending.hiddenCharacter == .named("Fixture Fox"))
         #expect(pending.removals.isEmpty)
         #expect(pending.title == "Replace the art of Fixture Fox?")
-        #expect(pending.message.contains("Idle and Speaking art of Fixture Fox"))
+        #expect(pending.message.contains("Idle and Talking art of Fixture Fox"))
         #expect(pending.message.contains("Its name, blink frames, outfits and accessories stay."))
         #expect(try Data(contentsOf: workspace.savedFile) == before)
         #expect(session.character?.name == "Blue wolf")
@@ -538,7 +538,7 @@ struct CharacterLifecycleTests {
         #expect(saved.accessories.map(\.id) == ["hat"])
     }
 
-    @Test("A Speaking blink picked with new base art replaces only the talking blink frame")
+    @Test("A Talking blink picked with new base art replaces only the talking blink frame")
     func speakingBlinkWithBaseArt() throws {
         let workspace = try Workspace()
         defer { workspace.remove() }
@@ -608,7 +608,7 @@ struct CharacterLifecycleTests {
 
         session.importCharacterImages(idle: nil, speaking: nil, blinking: blink)
         #expect(session.characterError
-            == "The starter wolf is built in. Choose Idle and Speaking too to make your own character.")
+            == "The starter wolf is built in. Choose Idle and Talking too to make your own character.")
         #expect(session.pendingImageReplacement == nil)
         #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
 
@@ -619,7 +619,7 @@ struct CharacterLifecycleTests {
         let before = try Data(contentsOf: workspace.savedFile)
         session.importCharacterImages(idle: nil, speaking: nil, talkingBlinking: blink)
         #expect(session.characterError
-            == "Switch to your imported character to add only blink images, or choose Idle and Speaking too.")
+            == "Switch to your imported character to add only blink images, or choose Idle and Talking too.")
         #expect(session.pendingImageReplacement == nil)
         #expect(session.character?.name == "Blue wolf")
         #expect(try Data(contentsOf: workspace.savedFile) == before)
@@ -628,7 +628,7 @@ struct CharacterLifecycleTests {
         #expect(session.applyImagesBlocker(idle: false, speaking: false, blinks: true) == nil)
     }
 
-    @Test("Idle without Speaking is refused before any file is read")
+    @Test("Idle without Talking is refused before any file is read")
     func idleWithoutSpeaking() throws {
         let workspace = try Workspace()
         defer { workspace.remove() }
@@ -637,7 +637,7 @@ struct CharacterLifecycleTests {
         let session = workspace.session()
 
         session.importCharacterImages(idle: idle, speaking: nil, blinking: blink)
-        #expect(session.characterError == "Choose Idle and Speaking together.")
+        #expect(session.characterError == "Choose Idle and Talking together.")
         #expect(session.pendingImageReplacement == nil)
         #expect(!FileManager.default.fileExists(atPath: workspace.savedFile.path))
     }
@@ -682,7 +682,7 @@ struct CharacterLifecycleTests {
         #expect(pending.message.contains("matching art of Fixture Fox"))
         #expect(pending.message.contains("Everything else stays."))
         #expect(pending.message.contains("just these images"))
-        #expect(!pending.message.contains("Idle and Speaking art"))
+        #expect(!pending.message.contains("Idle and Talking art"))
         #expect(try Data(contentsOf: workspace.savedFile) == before)
     }
 
@@ -712,7 +712,7 @@ struct CharacterLifecycleTests {
         #expect(saved.outfits.isEmpty && saved.accessories.isEmpty)
     }
 
-    @Test("Start new character needs Idle and Speaking and writes nothing without them")
+    @Test("Start new character needs Idle and Talking and writes nothing without them")
     func startNewCharacterNeedsBaseArt() throws {
         let workspace = try Workspace()
         defer { workspace.remove() }
