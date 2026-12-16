@@ -30,6 +30,8 @@ struct EchoPawResetTests {
         preferences.set(2, forKey: "onboardingStep")
         preferences.set(true, forKey: "onboardingWolfPlayed")
         preferences.set(Data("checklist-fixture".utf8), forKey: "advancedSetupProgress")
+        preferences.set("ep-test-output", forKey: "outputDeviceUID")
+        preferences.set("Fixture Headphones", forKey: "outputDeviceName")
         preferences.set("dark", forKey: "windowAppearance")
         neighborPreferences.set(true, forKey: "onboardingCompleted")
         let verification = ProviderKeyVerification { _ in 200 }
