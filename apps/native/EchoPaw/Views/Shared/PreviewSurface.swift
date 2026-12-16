@@ -101,7 +101,6 @@ struct TalkingButton: View {
                 ReplacingSymbol(systemName: session.audio.isPlaying ? "stop.fill" : "play.fill")
             }
         }
-        .buttonStyle(.borderedProminent)
         .filledAccent()
         .accessibilityLabel(session.testOutputActionTitle)
         .disabled(!session.canControlTestOutput)

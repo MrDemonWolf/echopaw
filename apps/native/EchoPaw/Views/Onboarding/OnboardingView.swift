@@ -123,7 +123,7 @@ struct OnboardingView: View {
             HStack(spacing: EP.space1) {
                 ForEach(Step.allCases, id: \.rawValue) { marker in
                     Capsule()
-                        .fill(marker.rawValue <= step.rawValue ? Color.accentColor : Color.secondary.opacity(0.3))
+                        .fill(marker.rawValue <= step.rawValue ? Color.controlAccent : Color.secondary.opacity(0.3))
                         .frame(width: marker == step ? EP.space6 : EP.space2, height: EP.space2)
                 }
             }
@@ -190,7 +190,7 @@ struct OnboardingView: View {
                     VStack(spacing: EP.space1) {
                         Image(systemName: feature.symbol)
                             .font(.title3)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.controlAccent)
                             .accessibilityHidden(true)
                         Text(feature.title)
                             .font(.callout.weight(.semibold))
@@ -292,7 +292,7 @@ struct OnboardingView: View {
     private func outcome(_ isDone: Bool, done: String, skipped: String) -> some View {
         HStack {
             Image(systemName: isDone ? "checkmark.circle.fill" : "minus.circle")
-                .foregroundStyle(isDone ? Color.accentColor : Color.secondary)
+                .foregroundStyle(isDone ? Color.controlAccent : Color.secondary)
                 .accessibilityHidden(true)
             Text(isDone ? done : skipped)
         }

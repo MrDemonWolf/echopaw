@@ -239,7 +239,6 @@ struct CharacterView: View {
                 Button("Cancel") { characterImport.picks = [:] }
                     .help("Discard the pending PNG selections")
                 Button("Apply images", action: characterImport.applyPicks)
-                    .buttonStyle(.borderedProminent)
                     .filledAccent()
                     .disabled(applyBlocker != nil)
                     .help(applyBlocker ?? "")

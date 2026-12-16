@@ -73,6 +73,11 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(guide.staticTexts["Welcome to EchoPaw"].waitForExistence(timeout: 10))
         XCTAssertTrue(guide.buttons["Get started"].waitForExistence(timeout: 5))
         keep(guide, as: "tour-\(appearance)-default-08-onboarding-welcome")
+        checkAccent(of: guide.buttons["Get started"].firstMatch, named: "Get started", minimum: 400)
+        // At the welcome step only the first capsule is filled: 24 x 8 points, 160 full-color pixels at 1x in runs
+        // 49902097891 and 49915356605 (2026-12-16).
+        checkAccent(of: guide.descendants(matching: .any).matching(identifier: "onboarding.progress").firstMatch,
+                    named: "The Quick Start step capsules", minimum: 100)
         guide.buttons["Skip setup"].click()
         let openDashboard = guide.buttons["Open Dashboard"]
         XCTAssertTrue(openDashboard.waitForExistence(timeout: 5))
@@ -91,6 +96,9 @@ final class ScreenshotTourTests: XCTestCase {
         for page in Page.allCases {
             show(page, in: window)
             keepWorkspace(window, as: "tour-\(appearance)-default-\(page.slug)")
+            if page == .dashboard {
+                checkAccent(of: window.buttons["Play sample line"].firstMatch, named: "Play sample line", minimum: 400)
+            }
             if page == .twitch { keepTwitchSignIn(in: window, as: "tour-\(appearance)-default-05-twitch-waiting") }
         }
 
@@ -435,6 +443,49 @@ final class ScreenshotTourTests: XCTestCase {
                 add(attachment(XCUIScreen.main.screenshot(), named: name))
             }
         }
+    }
+
+    /// Checks that an element draws the app accent, Blue 600 (17,120,184), and no system blue (0,122,255). The runner
+    /// keeps the Multicolor accent setting, where the control accent is the app's own (design review round 2, B1).
+    /// Before B1 the CI tour drew all three in system blue, and the capsules kept it through CI run 49902097891
+    /// (2026-12-16). On macOS 15 a filled button is a gradient: run 49915356605 measured Play sample line within 25 of
+    /// Blue 600 from top to bottom, which is why the brand radius is 40.
+    private func checkAccent(of element: XCUIElement, named name: String, minimum: Int) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(name) should be on screen")
+        guard element.exists else { return }
+        guard let pixels = accentPixels(in: element.screenshot().image) else {
+            return XCTFail("\(name) could not be read as sRGB pixels")
+        }
+        XCTAssertGreaterThanOrEqual(pixels.brand, minimum,
+                                    "\(name) should draw Blue 600: \(pixels.brand) pixels near 17,120,184")
+        XCTAssertLessThan(pixels.system, 20, "\(name) should not draw system blue: \(pixels.system) pixels near 0,122,255")
+    }
+
+    /// Counts the pixels within 40 of Blue 600 and within 24 of system blue, in sRGB. The two colors are 73 apart, so
+    /// no pixel counts for both. The runner's screenshots carry the Apple Virtual profile, which converts to sRGB
+    /// unchanged (checked on the run 49915356605 shots, 2026-12-16).
+    private func accentPixels(in image: NSImage) -> (brand: Int, system: Int)? {
+        guard let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let sRGB = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: sRGB, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        guard let data = context.data else { return nil }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        func isNear(_ pixel: Int, _ red: Int, _ green: Int, _ blue: Int, within radius: Int) -> Bool {
+            let dr = Int(bytes[pixel]) - red, dg = Int(bytes[pixel + 1]) - green, db = Int(bytes[pixel + 2]) - blue
+            return dr * dr + dg * dg + db * db <= radius * radius
+        }
+        var brand = 0, system = 0
+        for row in 0..<picture.height {
+            for column in 0..<picture.width {
+                let pixel = row * context.bytesPerRow + column * 4
+                if isNear(pixel, 17, 120, 184, within: 40) { brand += 1 }
+                if isNear(pixel, 0, 122, 255, within: 24) { system += 1 }
+            }
+        }
+        return (brand, system)
     }
 
     private func keepWorkspace(_ window: XCUIElement, as name: String) {
