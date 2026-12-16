@@ -38,6 +38,13 @@ struct EchoPawApp: App {
             domain = suite
             service = suite
             defaults = UserDefaults(suiteName: suite)!
+            // The UI test runner is sandboxed and cannot write to this app's temporary folder, so the
+            // app seeds a saved character that will not open into its own throwaway test storage.
+            if environment["ECHOPAW_TEST_UNREADABLE_CHARACTER"] == "1" {
+                let storage = FileManager.default.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
+                try? FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
+                try? Data("not a character".utf8).write(to: storage.appending(path: "character.plist"))
+            }
         }
         #endif
         preferences = defaults

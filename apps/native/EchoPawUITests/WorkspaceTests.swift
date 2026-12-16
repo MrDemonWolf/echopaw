@@ -419,6 +419,32 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
     }
 
+    func testUnreadableSavedCharacterStaysVisible() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        // This runner's sandbox cannot reach the app's storage, so the Debug app writes the bad file itself.
+        app.launchEnvironment["ECHOPAW_TEST_UNREADABLE_CHARACTER"] = "1"
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-onboardingCompleted", "YES"]
+        app.launch()
+        defer { app.terminate() }
+
+        let window = app.windows["dashboard"]
+        let notice = window.descendants(matching: .any).matching(identifier: "dashboard.characterError").firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        window.buttons["Open Character"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
+
+        let idlePicker = window.buttons["Choose idle image"]
+        if !idlePicker.waitForExistence(timeout: 2) { window.buttons["Character inspector"].click() }
+        XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
+        let error = window.descendants(matching: .any).matching(identifier: "character.error").firstMatch
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        // The error belongs in the Character header, so hiding the inspector must not hide it.
+        app.typeKey("i", modifierFlags: [.command, .control])
+        XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+    }
+
     private func keepScreenshot(_ name: String, of window: XCUIElement) {
         let attachment = XCTAttachment(screenshot: window.screenshot())
         attachment.name = name
