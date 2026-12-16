@@ -24,6 +24,13 @@ struct TwitchSignInCode: Equatable {
     var visibilityTitle: String { isShown ? "Hide code" : "Show code" }
     /// Stays "Copied" until a new code arrives, with no timer.
     var copyTitle: String { isCopied ? "Copied" : "Copy code" }
+
+    /// A press of Show code or Hide code. The button swaps its title in place, so it goes through the double click
+    /// guard with showing as the direction to hold back: a double click on Hide code never shows the code again where
+    /// a display capture could put it on stream, and mashing the button always ends with the code hidden.
+    @MainActor static func toggleShown(_ isShown: inout Bool, clickGuard: DoubleClickGuard = .shared) {
+        clickGuard.run(turnsOff: isShown) { isShown.toggle() }
+    }
 }
 
 /// The Twitch device code, hidden until the streamer chooses Show code. Copy code works while it is hidden.
@@ -38,7 +45,7 @@ struct TwitchSignInCodeRow: View {
 
     var body: some View {
         LabeledContent {
-            Button(display.visibilityTitle) { showsCode.toggle() }
+            Button(display.visibilityTitle) { TwitchSignInCode.toggleShown(&showsCode) }
             Button(display.copyTitle) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(code, forType: .string)

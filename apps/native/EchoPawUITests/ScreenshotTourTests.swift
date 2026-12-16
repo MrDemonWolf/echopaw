@@ -284,8 +284,9 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     /// The broadcaster sign-in waiting for approval, shot with its code hidden as every new sign-in starts. Then it
-    /// checks Show code, Hide code and Copy code, and cancels so the later pages are unchanged. The Debug app uses
-    /// the synthetic client ID eptestclient and hands out the synthetic code TESTCODE, so this never contacts Twitch.
+    /// checks Show code, a double click on Hide code and Copy code, and cancels so the later pages are unchanged. The
+    /// Debug app uses the synthetic client ID eptestclient and hands out the synthetic code TESTCODE, so this never
+    /// contacts Twitch.
     private func keepTwitchSignIn(in window: XCUIElement, as name: String) {
         let connect = window.buttons["Connect broadcaster"]
         XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 5))
@@ -304,10 +305,14 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(show.waitForExistence(timeout: 5))
         show.click()
         XCTAssertTrue(waitForValue("T E S T C O D E", of: code), "Show code reveals the code, spelled out")
+        // Show code takes Hide code's place, so the second click of a double click lands on it. The guard ignores
+        // that click, and the code stays hidden.
         let hide = window.buttons["Hide code"]
         XCTAssertTrue(hide.waitForExistence(timeout: 5))
-        hide.click()
+        hide.doubleClick()
         XCTAssertTrue(waitForValue("Hidden", of: code), "Hide code masks it again")
+        settle()
+        XCTAssertEqual(code.value as? String, "Hidden", "The second click must not show the code again")
         let copy = window.buttons["Copy code"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.click()

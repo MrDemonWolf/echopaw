@@ -14,12 +14,12 @@ import AppKit
 /// becomes Unmute speech, Show mascot window becomes Hide and back. On 2026-12-16 a double click on Resume on
 /// Character, with the inspector shown, also pressed Show mascot window in the still-off row and put the character
 /// back in OBS right after an Emergency stop. A control that resumes, unmutes, shows the mascot window, plays the
-/// sample line, starts the microphone or dismisses a safety notice runs its action here, and the guard ignores a click
-/// that was not aimed at it:
+/// sample line, starts the microphone, shows the Twitch sign-in code or dismisses a safety notice runs its action here,
+/// and the guard ignores a click that was not aimed at it:
 ///
 /// - The second click of a double click, in either direction, so a double click is one press.
 /// - A third or later click of the same burst, unless the press turns something off. Mashing a control after a
-///   mistaken click always ends with it off: muted, hidden, not listening.
+///   mistaken click always ends with it off: muted, hidden, not listening, code masked.
 /// - Any click made before the last guarded action ran, however late the app handles it. That click was aimed at what
 ///   the window showed before the change.
 ///

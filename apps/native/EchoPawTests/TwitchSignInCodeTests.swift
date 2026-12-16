@@ -6,6 +6,7 @@
 //  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
 //
 
+import AppKit
 import Foundation
 import Testing
 @testable import EchoPaw
@@ -40,6 +41,56 @@ struct TwitchSignInCodeTests {
         #expect(display.copyTitle == "Copied")
         #expect(display.text == "••••••••")
         #expect(display.accessibilityValue == "Hidden")
+    }
+}
+
+/// Show code and Hide code swap in place, so a click aimed at one must not press the other. Times are injected, and
+/// each click is handled as it is made, as a live click is.
+@MainActor
+@Suite("Twitch sign-in code visibility", .serialized)
+struct TwitchSignInCodeVisibilityTests {
+    @Test("Fast clicks on Hide code leave the code hidden, however many there are", arguments: 2...6)
+    func fastClicksOnHideCode(clicks: Int) throws {
+        #expect(try !press(clicks: clicks, startingShown: true))
+    }
+
+    @Test("A double click on Show code shows the code once, and mashing ends with it hidden")
+    func fastClicksOnShowCode() throws {
+        #expect(try press(clicks: 2, startingShown: false), "The second click lands on Hide code and is ignored")
+        for clicks in 3...6 {
+            #expect(try !press(clicks: clicks, startingShown: false), "\(clicks) fast clicks")
+        }
+    }
+
+    @Test("A single click, a key press or a VoiceOver press shows and hides the code")
+    func deliberatePressesAct() throws {
+        #expect(try press(clicks: 1, startingShown: false))
+        #expect(try !press(clicks: 1, startingShown: true))
+        var isShown = false
+        let clickGuard = DoubleClickGuard(currentEvent: { nil }, now: { 1_000 }, doubleClickInterval: { 0.5 })
+        TwitchSignInCode.toggleShown(&isShown, clickGuard: clickGuard)
+        #expect(isShown)
+        TwitchSignInCode.toggleShown(&isShown, clickGuard: clickGuard)
+        #expect(!isShown)
+    }
+
+    /// Presses the visibility button with one fast burst of `clicks` clicks and returns whether the code is shown.
+    private func press(clicks: Int, startingShown: Bool) throws -> Bool {
+        var now: TimeInterval = 1_000
+        var event: NSEvent?
+        let clickGuard = DoubleClickGuard(currentEvent: { event }, now: { now }, doubleClickInterval: { 0.5 })
+        var isShown = startingShown
+        for count in 1...clicks {
+            let click = try #require(NSEvent.mouseEvent(
+                with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: now, windowNumber: 0, context: nil,
+                eventNumber: 0, clickCount: count, pressure: 0
+            ))
+            event = click
+            clickGuard.noteHandled(click)
+            TwitchSignInCode.toggleShown(&isShown, clickGuard: clickGuard)
+            now += 0.2
+        }
+        return isShown
     }
 }
 
