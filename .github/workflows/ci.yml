@@ -167,9 +167,13 @@ jobs:
           test "$(uname -m)" = arm64
           sw_vers
           xcodebuild -version
+          # On the hosted macos-15 image, actool crashed once while Xcode 26.3 compiled the Icon Composer app icon, with
+          # IBPlatformToolFailureException from AssetCatalogAgent-AssetRuntime (CI run 49878683756, 2026-12-16). This
+          # job builds without the icon, so its app shows the generic icon. The macOS 26 jobs still compile it.
           xcodebuild -project apps/native/EchoPaw.xcodeproj -scheme EchoPaw \
             -destination 'platform=macOS,arch=arm64' \
-            -derivedDataPath "$RUNNER_TEMP/build" build-for-testing
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            EXCLUDED_SOURCE_FILE_NAMES=AppIcon.icon ASSETCATALOG_COMPILER_APPICON_NAME= build-for-testing
       - name: Run EchoPawTests
         timeout-minutes: 10
         run: |
