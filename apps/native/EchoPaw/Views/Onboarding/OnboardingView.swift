@@ -195,7 +195,8 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: EP.space3) {
                     DevicePicker(audio: session.audio)
                     testSoundButton
-                    playbackHelp
+                    // The output picker is right above, so a missing output needs no Choose audio output here.
+                    PlaybackReason(session: session, offersResume: true)
                     if session.character == nil {
                         Button("Use starter wolf", action: session.useSample)
                     }
@@ -228,7 +229,7 @@ struct OnboardingView: View {
             obsStep(4) {
                 Text("Start recording, then play the sample line and watch the EchoPaw meter in the OBS mixer.")
                 testSoundButton
-                playbackHelp
+                PlaybackReason(session: session, offersResume: true, chooseOutput: { showPage(.audio) })
             }
             obsStep(5) {
                 Text("Stop recording and play it back. Check that you see your character and hear the line once.")
@@ -273,22 +274,6 @@ struct OnboardingView: View {
             if session.audio.isPlaying { wolfPlayed = true }
         }
         .disabled(!session.canControlTestOutput)
-    }
-
-    @ViewBuilder
-    private var playbackHelp: some View {
-        if session.isStopped {
-            Button("Resume preview", action: session.resume)
-        } else if session.isMuted {
-            Button("Unmute speech", action: session.toggleMute)
-        } else if let error = session.audio.lastError {
-            Label(error, systemImage: "exclamationmark.triangle").font(.callout)
-        } else if !session.audio.isSelectedOutputAvailable {
-            Label(PreviewAudio.notConnectedStatus, systemImage: "speaker.slash").font(.callout)
-            if step == .obs {
-                Button("Choose audio output") { showPage(.audio) }
-            }
-        }
     }
 
     private func showPage(_ page: WorkspacePage) {
