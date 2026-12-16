@@ -36,8 +36,8 @@ struct HeadlessSnapshotTests {
     }
 
     enum Screen: CaseIterable {
-        case dashboard, dashboardStopped
-        case character, characterStopped
+        case dashboard, dashboardStopped, dashboardResumed
+        case character, characterStopped, characterResumed
         case output, microphone
         case twitch, twitchWaiting
         case apiKeys, general
@@ -49,8 +49,10 @@ struct HeadlessSnapshotTests {
             switch self {
             case .dashboard: "01-dashboard"
             case .dashboardStopped: "01-dashboard-stopped"
+            case .dashboardResumed: "01-dashboard-resumed"
             case .character: "02-character"
             case .characterStopped: "02-character-stopped"
+            case .characterResumed: "02-character-resumed"
             case .output: "03-output"
             case .microphone: "04-microphone"
             case .twitch: "05-twitch"
@@ -67,8 +69,8 @@ struct HeadlessSnapshotTests {
 
         var page: WorkspacePage? {
             switch self {
-            case .dashboard, .dashboardStopped: .dashboard
-            case .character, .characterStopped: .character
+            case .dashboard, .dashboardStopped, .dashboardResumed: .dashboard
+            case .character, .characterStopped, .characterResumed: .character
             case .output: .audio
             case .microphone: .microphone
             case .twitch, .twitchWaiting: .twitch
@@ -165,9 +167,15 @@ struct HeadlessSnapshotTests {
     private func render(_ screen: Screen, appearance: Appearance, size: CGSize) async throws -> NSBitmapImageRep {
         let fixture = try await SnapshotFixture(waitingForTwitch: screen == .twitchWaiting)
         defer { fixture.remove() }
-        if [.dashboardStopped, .characterStopped, .quickStartFinishStopped].contains(screen) {
+        if [.dashboardStopped, .characterStopped, .dashboardResumed, .characterResumed, .quickStartFinishStopped]
+            .contains(screen) {
             fixture.session.emergencyStop()
             try #require(fixture.session.isStopped)
+        }
+        if screen == .dashboardResumed || screen == .characterResumed {
+            // Resume leaves the mascot window, listening and speech off, so the still-off row lists all three.
+            fixture.session.resume()
+            try #require(fixture.session.stillOffAfterResume.count == 3)
         }
         if let step = screen.quickStartStep {
             fixture.preferences.set(step, forKey: "onboardingStep")
