@@ -11,6 +11,7 @@ Where wave 1 differs from the proposals:
 - B3: the Sensitivity slider has no tick marks and rounds to whole decibels. There is no hold slider, per C10.
 - B5: the panel also drops its `performClose` override, because Escape still closed it through that path.
 - B2: a part that comes back on keeps its place in the still-off row with a check mark until the row closes, so a fast double click cannot press the next button. Only listening that moves the mouth takes Microphone off the list, not a Talk turn.
+- B2 and B6, final check on December 16, 2026: the still-off row takes the stopped banner's place, and on Character with the inspector shown its Show mascot window sat under Resume, so a double click on Resume reopened the mascot window. Quick Start's fix slot turned Resume into Unmute speech the same way. Every control that turns something back on now ignores the second click of a double click (`DoubleClickGuard`), and the UI tests double-click Resume on Character and in Quick Start.
 - B6: on Microphone the shared reason row hides while stopped, because the A2 row already names the stop. On Character it hides while the still-off row offers Unmute speech. The Play sample line help names blockers in the Playback status order.
 - B11: the Character menu keeps the proposed "Auto-blink". The copy pass decides whether Title Case makes it "Auto-Blink".
 - B13: a dropped folder replaces the saved imported character without a question, as Import Character Folder does. Whether folder import should confirm first is an open owner question.

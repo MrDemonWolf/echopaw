@@ -228,7 +228,8 @@ struct OnboardingView: View {
             Text("Record, play and play back: make a short test recording in a local OBS scene.")
             obsStep(1) {
                 Text("Show the mascot window that OBS captures.")
-                Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
+                Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle",
+                       action: DoubleClickGuard.guarded(session.toggleCapture))
                     .disabled(session.character == nil || session.isStopped)
             }
             obsStep(2) {
@@ -315,12 +316,12 @@ struct OnboardingView: View {
     }
 
     private var testSoundButton: some View {
-        Button(session.testOutputActionTitle,
-               systemImage: session.audio.isPlaying ? "stop.fill" : "play.fill") {
-            session.toggleTestOutput()
-            if session.audio.isPlaying { wolfPlayed = true }
-        }
-        .disabled(!session.canControlTestOutput)
+        Button(session.testOutputActionTitle, systemImage: session.audio.isPlaying ? "stop.fill" : "play.fill",
+               action: DoubleClickGuard.guarded {
+                   session.toggleTestOutput()
+                   if session.audio.isPlaying { wolfPlayed = true }
+               })
+            .disabled(!session.canControlTestOutput)
     }
 
     private func showPage(_ page: WorkspacePage) {

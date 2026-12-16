@@ -10,7 +10,8 @@ import SwiftUI
 
 /// Says why Play sample line is dimmed and offers the one button that fixes it, so Quick Start, Character and the
 /// Microphone Sample line row give the same reason and the same fix. Each fix is a button the streamer presses.
-/// Nothing here resumes or unmutes by itself.
+/// Nothing here resumes or unmutes by itself. The fix changes in place, Resume to Unmute speech after a stop, so every
+/// fix ignores the second click of a double click (see `DoubleClickGuard`).
 struct PlaybackReason: View {
     /// What blocks the sample line, in the order of the Playback status, so the fix always matches the status text.
     enum Reason: Equatable {
@@ -46,15 +47,15 @@ struct PlaybackReason: View {
         switch Reason(session) {
         case .stopped:
             row(session.playbackLabel, systemImage: "stop.circle") {
-                if offersResume { Button(PreviewSession.resumeTitle, action: session.resume) }
+                if offersResume { Button(PreviewSession.resumeTitle, action: DoubleClickGuard.guarded(session.resume)) }
             }
         case .outputMissing:
             row(session.audio.lastError ?? session.playbackLabel, systemImage: "exclamationmark.triangle") {
-                if let chooseOutput { Button("Choose audio output", action: chooseOutput) }
+                if let chooseOutput { Button("Choose audio output", action: DoubleClickGuard.guarded(chooseOutput)) }
             }
         case .muted:
             row(session.playbackLabel, systemImage: "speaker.slash") {
-                Button("Unmute speech", action: session.toggleMute)
+                Button("Unmute speech", action: DoubleClickGuard.guarded(session.toggleMute))
             }
         case .failed(let error):
             // The Playback line does not show errors, so an error always names itself.

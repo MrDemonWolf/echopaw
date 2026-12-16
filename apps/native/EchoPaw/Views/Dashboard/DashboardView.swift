@@ -231,7 +231,8 @@ struct SessionDashboard: View {
                 // The stopped banner below reports a stop, so this line keeps naming what is off.
                 Label(PreviewSession.modeLabel, systemImage: "headphones")
             } trailing: {
-                Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle", action: session.toggleCapture)
+                Button(session.captureActionTitle, systemImage: "macwindow.on.rectangle",
+                       action: DoubleClickGuard.guarded(session.toggleCapture))
                     .help("Show or hide the separate mascot window for OBS (⇧⌘O)")
                     .disabled(session.character == nil || session.isStopped)
             } detail: {

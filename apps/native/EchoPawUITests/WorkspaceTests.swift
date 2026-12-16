@@ -54,6 +54,9 @@ final class WorkspaceTests: XCTestCase {
     func testOfflinePreviewAndDeliberateResume() throws {
         let app = XCUIApplication()
         app.launchEnvironment["ECHOPAW_CONNECTION_TEST_ID"] = UUID().uuidString
+        // The double click on Resume below must never start listening, so a microphone request stops the app instead
+        // of waiting on a permission prompt.
+        app.launchEnvironment["ECHOPAW_TEST_FORBID_MIC_PERMISSION"] = "1"
         app.launchArguments = ["-useSampleCharacter", "YES", "-blinkAutomatically", "NO", "-ApplePersistenceIgnoreState", "YES", "-onboardingCompleted", "YES"]
         app.launch()
         let window = app.windows["dashboard"]
@@ -119,26 +122,38 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(window.buttons.matching(NSPredicate(format: "label == %@", "Resume")).count, 1,
                        "Only the stopped banner should offer Resume")
         XCTAssertFalse(app.buttons["Unmute speech"].isEnabled)
-        sidebar.staticTexts["Character"].click()
-        XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the stopped banner")
         // Output has no banner, and its Show mascot window dims while stopped, as the Dashboard's does.
         sidebar.staticTexts["Output"].click()
         XCTAssertTrue(window.wait(for: \.title, toEqual: "Output", timeout: 5))
         XCTAssertTrue(greenScreen.waitForExistence(timeout: 5))
         XCTAssertTrue(outputMascot.waitForExistence(timeout: 5))
         XCTAssertTrue(outputMascot.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Show mascot window dims while stopped")
-        sidebar.staticTexts["Dashboard"].click()
-        XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
+        sidebar.staticTexts["Character"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Character", timeout: 5))
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Character should show the stopped banner")
+        // With the inspector shown, the still-off row takes the banner's place and its first button sat under Resume,
+        // so a double click on Resume also showed the mascot window (final check, 2026-12-16). Resume acts once, and
+        // the second click presses nothing in the row.
+        let idlePicker = app.buttons["Choose idle image"]
+        if !idlePicker.waitForExistence(timeout: 2) { window.buttons["workspace.inspectorToggle"].click() }
+        XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
         let resume = window.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        resume.click()
+        resume.doubleClick()
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
         XCTAssertTrue(stop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertFalse(preview.isEnabled)
         // After Resume the still-off row lists what the stop left off, each with its own button. Its buttons share
         // titles with the header and the control row, so use their identifiers.
         let stillOff = window.descendants(matching: .any).matching(identifier: "session.stillOff").firstMatch
+        XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Character should list what is still off")
+        for part in ["mascotWindow", "listening", "speech", "dismiss"] {
+            XCTAssertTrue(window.buttons["stillOff." + part].exists, "The second click of the double click pressed \(part)")
+        }
+        XCTAssertFalse(window.descendants(matching: .any).matching(identifier: "stillOff.backOn.mascotWindow").firstMatch
+            .exists, "The mascot window stays hidden")
+        sidebar.staticTexts["Dashboard"].click()
+        XCTAssertTrue(window.wait(for: \.title, toEqual: "Dashboard", timeout: 5))
         XCTAssertTrue(stillOff.waitForExistence(timeout: 5), "Dashboard should list what is still off")
         XCTAssertTrue(window.buttons["stillOff.mascotWindow"].waitForExistence(timeout: 5))
         let startListening = window.buttons["stillOff.listening"]
@@ -165,7 +180,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(stillOff.waitForNonExistence(timeout: 5))
         let blink = app.buttons["Preview blink"]
         XCTAssertTrue(blink.waitForExistence(timeout: 4))
-        if !app.buttons["Choose idle image"].waitForExistence(timeout: 2) {
+        if !idlePicker.waitForExistence(timeout: 2) {
             window.buttons["workspace.inspectorToggle"].click()
         }
         for label in ["Choose idle image", "Choose talking image", "Play sample line", "Preview blink"] {
@@ -353,12 +368,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(tryStop.wait(for: \.isEnabled, toEqual: false, timeout: 5), "The stop stays, disabled")
         let resume = guide.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        resume.click()
+        // Unmute speech takes the banner's place, so a double click on Resume must resume once and leave speech muted.
+        resume.doubleClick()
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
         XCTAssertTrue(tryStop.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         // Resume keeps speech muted, so the finish screen offers the fix and nothing unmutes by itself.
         let unmute = guide.buttons["Unmute speech"]
-        XCTAssertTrue(unmute.waitForExistence(timeout: 5))
+        XCTAssertTrue(unmute.waitForExistence(timeout: 5), "The second click of the double click must not unmute")
         unmute.click()
         XCTAssertTrue(unmute.waitForNonExistence(timeout: 5))
         XCTAssertFalse(guide.waitForNonExistence(timeout: 2))

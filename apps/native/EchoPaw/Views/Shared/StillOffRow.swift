@@ -27,8 +27,9 @@ struct StopNotices: View {
 /// After Resume, lists what is still off, each with its own button, so the streamer turns each part back on by choice
 /// (design review round 2, B2). Before this, the preview looked the same whether or not the OBS window was open, and
 /// the streamer found out from chat. Nothing here turns anything on by itself. A part that comes back on keeps its
-/// place with a short note, so a fast double click on one button cannot press the one after it. The row goes away
-/// once every part is back on or the streamer dismisses it.
+/// place with a short note, so a button never slides under the pointer. The row appears where the stopped banner was,
+/// under its Resume, so every button here ignores the second click of a double click (see `DoubleClickGuard`). The
+/// row goes away once every part is back on or the streamer dismisses it.
 struct StillOffRow: View {
     typealias Part = PreviewSession.SessionPart
 
@@ -71,7 +72,7 @@ struct StillOffRow: View {
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
-                    Button("Dismiss", systemImage: "xmark", action: session.dismissStillOff)
+                    Button("Dismiss", systemImage: "xmark", action: DoubleClickGuard.guarded(session.dismissStillOff))
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .help("Hide this list. Nothing turns back on.")
@@ -147,7 +148,7 @@ struct StillOffRow: View {
     @ViewBuilder private func button(for part: Part) -> some View {
         switch part {
         case .mascotWindow:
-            Button(action: session.toggleCapture) {
+            Button(action: DoubleClickGuard.guarded(session.toggleCapture)) {
                 SteadyLabel(current: session.isCaptureVisible ? Self.hideWindow : Self.showWindow,
                             variants: [Self.showWindow, Self.hideWindow])
             }
@@ -156,10 +157,8 @@ struct StillOffRow: View {
             .disabled(session.character == nil || session.isStopped)
         case .listening:
             if let mic {
-                // Dims while listening starts, so the second press of a double click cannot cancel it. The part
-                // leaves the list once mouth movement is listening.
+                // The part leaves the list once mouth movement is listening.
                 ListeningButton(mic: mic, session: session)
-                    .disabled(mic.state == .starting)
             }
         case .speech:
             MuteSpeechButton(session: session)

@@ -39,7 +39,7 @@ struct StoppedBanner: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(PreviewSession.resumeTitle, systemImage: "play.circle", action: session.resume)
+            Button(PreviewSession.resumeTitle, systemImage: "play.circle", action: DoubleClickGuard.guarded(session.resume))
                 .fixedSize()
                 .help("Bring the controls back. Nothing turns back on by itself.")
         }

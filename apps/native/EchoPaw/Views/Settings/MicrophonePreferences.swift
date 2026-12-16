@@ -151,10 +151,10 @@ struct MicrophonePreferences: View {
                 if microphoneBlocked && mic.state == .off {
                     Button(PrivacyPane.openTitle) { NSWorkspace.shared.open(PrivacyPane.microphone.settingsURL) }
                 }
-                Button(mic.state == .off ? "Start listening" : "Stop listening") {
+                Button(mic.state == .off ? "Start listening" : "Stop listening", action: DoubleClickGuard.guarded {
                     if mic.state != .off { mic.stop(); return }
                     mic.startListening(followsVoice: followsVoice)
-                }
+                })
                 .disabled(!canToggleListening)
                 .help(reason ?? "")
                 .accessibilityHint(reason ?? "")
@@ -171,7 +171,7 @@ struct MicrophonePreferences: View {
     private var talkRehearsal: some View {
         Section {
             LabeledContent("Sample line") {
-                Button(session.testOutputActionTitle, action: session.toggleTestOutput)
+                Button(session.testOutputActionTitle, action: DoubleClickGuard.guarded(session.toggleTestOutput))
                     .disabled(!session.canControlTestOutput)
             }
             // The stopped row at the top of the page already names a stop, so this row covers a missing
@@ -233,9 +233,10 @@ struct MicrophonePreferences: View {
                         pressed = true
                     })
                     .accessibilityHidden(true)
-                Button(mic.isTalkActive ? "End Talk" : "Start Talk") {
+                // End Talk turns back into Start Talk in place, so a double click cannot start a second turn.
+                Button(mic.isTalkActive ? "End Talk" : "Start Talk", action: DoubleClickGuard.guarded {
                     if mic.isTalkActive { mic.endTalk() } else { beginTalk() }
-                }
+                })
                 .help(reason ?? "")
                 .accessibilityHint(reason ?? "Starts or ends a local microphone test that lasts up to eight seconds.")
             }

@@ -37,6 +37,7 @@ The [shared stylesheet](../../design-system/tokens.css) is the source for the do
 | Needs attention | User action can unblock work | Give a concise cause and one nearby action such as **Choose another output**. Offer Retry only when meaningful. Keep previously valid settings. |
 | Unavailable | Required permission, information or device is absent | Give a reason next to the disabled control and link to its recovery if available. Maintain readable labels at every contrast setting. |
 | Stopped | Emergency action has latched | Confirm current output state with **Stopped** text and announce one change. Discard queued work. Resume is a separate action requiring safe current conditions. |
+| Changed in place | A press swaps the control under the pointer | Updated December 16, 2026. Resume gives way to the still-off row or Unmute speech, and Mute, Show mascot window and listening swap titles in place. A control that resumes, unmutes, shows the mascot window, plays the sample line, starts the microphone or dismisses a safety notice ignores the second and later clicks of a double click (`DoubleClickGuard`), so a double click acts once. Keyboard, VoiceOver and Voice Control presses act at once. Emergency stop is never guarded or delayed. |
 
 ## Contrast and verification
 

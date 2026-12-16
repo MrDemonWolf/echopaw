@@ -32,7 +32,8 @@ struct SteadyLabel: View {
     }
 }
 
-/// Mute speech or Unmute speech. The symbol shows the current state, the convention the design review kept.
+/// Mute speech or Unmute speech. The symbol shows the current state, the convention the design review kept. The title
+/// swaps in place, so the second click of a double click is ignored and cannot unmute right after a mute.
 struct MuteSpeechButton: View {
     static let mute = SteadyLabel.Variant(title: "Mute speech", systemImage: "speaker.wave.2")
     static let unmute = SteadyLabel.Variant(title: "Unmute speech", systemImage: "speaker.slash")
@@ -41,7 +42,7 @@ struct MuteSpeechButton: View {
 
     var body: some View {
         let current = session.isMuted ? Self.unmute : Self.mute
-        Button(action: session.toggleMute) {
+        Button(action: DoubleClickGuard.guarded(session.toggleMute)) {
             SteadyLabel(current: current, variants: [Self.mute, Self.unmute])
         }
         .accessibilityLabel(current.title)
@@ -51,7 +52,8 @@ struct MuteSpeechButton: View {
 
 /// Start listening or Stop listening, with the input and the mouth switch saved on Microphone. Listening starts off at
 /// every launch, and only a person choosing this button or the one on Microphone turns it on. The first start asks
-/// macOS for microphone access.
+/// macOS for microphone access. The title swaps in place, so the second click of a double click is ignored and cannot
+/// start listening again right after a stop.
 struct ListeningButton: View {
     static let start = SteadyLabel.Variant(title: "Start listening", systemImage: "waveform.slash")
     static let stop = SteadyLabel.Variant(title: "Stop listening", systemImage: "waveform")
@@ -74,7 +76,7 @@ struct ListeningButton: View {
 
     var body: some View {
         let current = Self.variant(for: mic.state)
-        Button(action: toggle) {
+        Button(action: DoubleClickGuard.guarded(toggle)) {
             SteadyLabel(current: current, variants: [Self.start, Self.stop, Self.cancel])
         }
         .accessibilityLabel(current.title)
