@@ -46,11 +46,6 @@ struct MicrophonePreferences: View {
 
     private var microphoneBlocked: Bool { mic.permissions.microphone == .denied }
 
-    private var canToggleListening: Bool {
-        guard mic.state == .off else { return !session.isStopped && !mic.isTalkActive && !mic.requestingTalkAccess }
-        return mic.canStartListening(followsVoice: followsVoice, isStopped: session.isStopped)
-    }
-
     /// Why Start listening is disabled. The stopped row above already explains a stop.
     private var listeningReason: String? {
         guard mic.state == .off, !session.isStopped else { return nil }
@@ -136,13 +131,11 @@ struct MicrophonePreferences: View {
                 if microphoneBlocked && mic.state == .off {
                     Button(PrivacyPane.openTitle) { NSWorkspace.shared.open(PrivacyPane.microphone.settingsURL) }
                 }
-                Button(mic.state == .off ? "Start listening" : "Stop listening", action: DoubleClickGuard.guarded {
-                    if mic.state != .off { mic.stop(); return }
-                    mic.startListening(followsVoice: followsVoice)
-                })
-                .disabled(!canToggleListening)
-                .help(reason ?? "")
-                .accessibilityHint(reason ?? "")
+                // The same button as the Dashboard and the still-off row, so its titles, its rule for when it works
+                // and its double click guard match everywhere. Text only, like the other buttons on this page.
+                ListeningButton(mic: mic, session: session)
+                    .labelStyle(.titleOnly)
+                    .accessibilityHint(reason ?? "")
             }
         } label: {
             Text("Microphone")

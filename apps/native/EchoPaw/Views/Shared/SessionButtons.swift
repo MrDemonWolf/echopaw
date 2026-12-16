@@ -50,9 +50,10 @@ struct MuteSpeechButton: View {
     }
 }
 
-/// Start listening or Stop listening, with the input and the mouth switch saved on Microphone. Listening starts off at
-/// every launch, and only a person choosing this button or the one on Microphone turns it on. The first start asks
-/// macOS for microphone access. The title swaps in place, so the second click of a double click is ignored and cannot
+/// Start listening, Cancel listening or Stop listening, with the input and the mouth switch saved on Microphone. The
+/// Dashboard control row, the still-off row and Microphone all use this one button, so the titles match everywhere.
+/// Listening starts off at every launch and turns on only when a person chooses to start it, here or in a menu. The
+/// first start asks macOS for microphone access. The title swaps in place, so the second click of a double click is ignored and cannot
 /// start listening again right after a stop.
 struct ListeningButton: View {
     static let start = SteadyLabel.Variant(title: "Start listening", systemImage: "waveform.slash")
@@ -80,7 +81,7 @@ struct ListeningButton: View {
             SteadyLabel(current: current, variants: [Self.start, Self.stop, Self.cancel])
         }
         .accessibilityLabel(current.title)
-        // The same rule as Start listening on Microphone.
+        // Starting needs the checks Microphone explains; stopping or cancelling works unless stopped or in Talk.
         .disabled(mic.state == .off
                   ? !mic.canStartListening(followsVoice: followsVoice, isStopped: session.isStopped)
                   : session.isStopped || mic.isTalkActive || mic.requestingTalkAccess)
