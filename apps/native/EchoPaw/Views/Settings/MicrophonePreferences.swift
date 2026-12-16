@@ -92,7 +92,7 @@ struct MicrophonePreferences: View {
                     .frame(width: 132, height: 152)
                 VStack(alignment: .leading, spacing: EP.space3) {
                     sensitivity
-                    meter
+                    InputLevelRow(mic: mic)
                     listeningRow
                     messages(for: .mouthMovement)
                 }
@@ -127,21 +127,6 @@ struct MicrophonePreferences: View {
         } label: {
             Text("Sensitivity")
         }
-    }
-
-    /// Levels draw on screen only. VoiceOver reads whether the meter is live, never a reading, so nothing is
-    /// announced per tick and no level leaves the page.
-    private var meter: some View {
-        LabeledContent {
-            InputLevelMeter(level: mic.inputLevel, opensAt: mic.opensAt)
-                .frame(maxWidth: 240)
-        } label: {
-            Text("Input level")
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel("Input level")
-        .accessibilityValue(mic.inputLevel == nil ? "Off" : "Live. Levels show on screen and are not read aloud.")
     }
 
     private var listeningRow: some View {
@@ -303,6 +288,26 @@ struct MicrophonePreferences: View {
         return mic.beginTalk(deviceID: mic.selectedInput, preparePlayback: session.prepareTalk) { [weak session] in
             session?.releaseTalk()
         }
+    }
+}
+
+/// The Input level row. It is the only view that reads the level, so each meter tick redraws this row alone and not the
+/// whole Mouth movement section. Levels draw on screen only. VoiceOver reads whether the meter is live, never a
+/// reading, so nothing is announced per tick and no level leaves the page.
+private struct InputLevelRow: View {
+    let mic: LocalMicrophone
+
+    var body: some View {
+        LabeledContent {
+            InputLevelMeter(level: mic.inputLevel, opensAt: mic.opensAt)
+                .frame(maxWidth: 240)
+        } label: {
+            Text("Input level")
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("Input level")
+        .accessibilityValue(mic.inputLevel == nil ? "Off" : "Live. Levels show on screen and are not read aloud.")
     }
 }
 
