@@ -63,15 +63,14 @@ struct EchoPawApp: App {
         let testID = environment["ECHOPAW_CONNECTION_TEST_ID"].flatMap(UUID.init(uuidString:))
         if let testID {
             let suite = "com.mrdemonwolf.echopaw.tests." + testID.uuidString
-            domain = suite
+            let storage = UITestStorage(suite: suite, run: environment["ECHOPAW_TEST_STORAGE_RUN"])
+            domain = storage.domain
             service = suite
-            defaults = UserDefaults(suiteName: suite)!
+            defaults = storage.defaults
             // The UI test runner is sandboxed and cannot write to this app's temporary folder, so the
             // app seeds a saved character that will not open into its own throwaway test storage.
             if environment["ECHOPAW_TEST_UNREADABLE_CHARACTER"] == "1" {
-                let storage = FileManager.default.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
-                try? FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
-                try? Data("not a character".utf8).write(to: storage.appending(path: "character.plist"))
+                try? Data("not a character".utf8).write(to: storage.folder.appending(path: "character.plist"))
             }
         }
         #endif
@@ -438,6 +437,52 @@ extension PreviewSession {
 }
 
 #if DEBUG
+/// A UI test's throwaway storage: preferences and the saved character in one folder in this app's temporary folder,
+/// and Keychain items under the suite name. Each UI test passes a fixed suite name, so reruns reuse one folder instead
+/// of adding a suite to ~/Library/Preferences on every launch, and a new run ID, which empties everything the first
+/// time an app instance launches. Relaunches of that instance keep the storage, as the tests that relaunch need. A
+/// launch with no run ID keeps what is there, so only a new suite name starts it empty, as before run IDs. Only a
+/// name under com.mrdemonwolf.echopaw.tests. reaches here.
+private struct UITestStorage {
+    let folder: URL
+    /// The preferences plist's path without its extension. CFPreferences keeps a domain named by an absolute path at
+    /// that path, as the unit tests' throwaway preferences rely on (measured on macOS 27.0.1, 2026-12-16).
+    let domain: String
+    let defaults: UserDefaults
+
+    init(suite: String, run: String?) {
+        let files = FileManager.default
+        folder = files.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+        domain = folder.appending(path: "preferences").path(percentEncoded: false)
+        guard let defaults = UserDefaults(suiteName: domain) else {
+            preconditionFailure("UI test preferences at \(domain) could not be opened")
+        }
+        self.defaults = defaults
+        let marker = folder.appending(path: "run")
+        let previous = try? String(contentsOf: marker, encoding: .utf8)
+        let run = run ?? previous ?? UUID().uuidString
+        guard previous != run else { return }
+        // Empty the domain through cfprefsd, which keeps a cached copy, and keep its file, which cfprefsd writes to.
+        defaults.removePersistentDomain(forName: domain)
+        let items = (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for item in items where item.lastPathComponent != "preferences.plist" {
+            try? files.removeItem(at: item)
+        }
+        Self.removeKeychainItems(service: suite)
+        try? Data(run.utf8).write(to: marker)
+    }
+
+    /// Deletes this suite's Keychain items. It looks first, so a run with none never asks the Keychain to delete.
+    private static func removeKeychainItems(service: String) {
+        let items: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
+        var lookup = items
+        lookup[kSecMatchLimit as String] = kSecMatchLimitOne
+        guard SecItemCopyMatching(lookup as CFDictionary, nil) == errSecSuccess else { return }
+        _ = SecItemDelete(items as CFDictionary)
+    }
+}
+
 private struct OpenGalleryButton: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View { Button("Show Component Gallery") { openWindow(id: "component-gallery") } }
