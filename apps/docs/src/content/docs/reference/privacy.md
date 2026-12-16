@@ -2,7 +2,7 @@
 title: Security and privacy
 ---
 
-The current offline app uses local character files and a bundled sample line. Optional microphone activity and supported keyword detection run on this Mac. Listening stops on emergency stop. Recent activity is limited to five action labels in memory.
+The current offline app uses local character files and a bundled sample line. Optional microphone activity and supported keyword detection run on this Mac. Listening stops on emergency stop. Recent activity is limited to the last five action labels and their times, kept in memory only.
 
 EchoPaw keeps saved OpenAI, Google Gemini and ElevenLabs keys and each Twitch account’s OAuth tokens in macOS Keychain. **Check and save** sends the candidate key to its provider’s HTTPS API for a read-only authentication check before storing it. No chat, prompts or audio are part of that request. The public Twitch client ID is built into the app. Twitch sign-in, token checks, refresh and revocation contact Twitch. The offline preview needs no accounts.
 

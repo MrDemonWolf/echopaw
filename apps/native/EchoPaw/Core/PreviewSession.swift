@@ -69,6 +69,13 @@ final class PreviewSession {
         }
     }
 
+    /// One action in Recent activity and when it happened. Entries stay in memory and are never saved.
+    struct ActivityEntry: Identifiable, Equatable {
+        let id = UUID()
+        let event: String
+        let date: Date
+    }
+
     /// What closed the eyes.
     private enum Blink {
         /// Auto-blink. The OBS mascot window always shows it, and the in-app preview pauses it under Reduce Motion.
@@ -87,6 +94,7 @@ final class PreviewSession {
     private let characterStorage: URL?
     private let schedule: BlinkScheduler
     private let blinkInterval: () -> Duration
+    private let now: () -> Date
 
     @ObservationIgnored private var blinkTask: Task<Void, Never>?
     @ObservationIgnored private var blinkRevision: UInt64 = 0
@@ -130,7 +138,10 @@ final class PreviewSession {
     private var talkOwnsMicrophone = false
     private(set) var isMicrophoneActive = false
     private(set) var isCaptureVisible = false
-    private(set) var recentActivity: [String] = []
+    /// The last five actions, newest first.
+    private(set) var activityLog: [ActivityEntry] = []
+    /// The names in `activityLog`, for checks that do not need the time.
+    var recentActivity: [String] { activityLog.map(\.event) }
     private var previewVisible = false
 
     var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -216,12 +227,14 @@ final class PreviewSession {
                 fire()
             }
         },
-        blinkInterval: @escaping () -> Duration = { .seconds(Double.random(in: 3.2...5.6)) }
+        blinkInterval: @escaping () -> Duration = { .seconds(Double.random(in: 3.2...5.6)) },
+        now: @escaping () -> Date = Date.init
     ) {
         self.preferences = preferences
         self.characterStorage = characterStorage
         self.schedule = schedule
         self.blinkInterval = blinkInterval
+        self.now = now
         audio = PreviewAudio(preferences: preferences)
         usesChromaKey = preferences.bool(forKey: "usesChromaKey")
         blinksAutomatically = preferences.object(forKey: "blinkAutomatically") as? Bool ?? true
@@ -556,7 +569,7 @@ final class PreviewSession {
         onEmergencyStop?()
         if isCaptureVisible { capture.hide() }
         scheduleBlinking()
-        record("Emergency stop")
+        record("Emergency stop pressed")
     }
 
     func resume() {
@@ -608,7 +621,7 @@ final class PreviewSession {
     }
 
     private func record(_ event: String) {
-        recentActivity.insert(event, at: 0)
-        if recentActivity.count > 5 { recentActivity.removeLast() }
+        activityLog.insert(ActivityEntry(event: event, date: now()), at: 0)
+        if activityLog.count > 5 { activityLog.removeLast() }
     }
 }

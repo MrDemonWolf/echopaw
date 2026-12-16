@@ -250,17 +250,24 @@ struct SessionDashboard: View {
             HStack(spacing: EP.space3) {
                 AudioDestination(audio: session.audio, chooseOutput: chooseOutput)
                 Spacer(minLength: 0)
-                if !session.recentActivity.isEmpty {
+                if !session.activityLog.isEmpty {
                     Button("Recent activity", systemImage: "clock.arrow.circlepath") {
                         showsActivity.toggle()
                     }
                     .labelStyle(.iconOnly)
-                    .help("Recent activity")
+                    .help("Show the last five actions")
                     .popover(isPresented: $showsActivity) {
                         VStack(alignment: .leading, spacing: EP.space2) {
                             Text("Recent activity").font(.headline).accessibilityAddTraits(.isHeader)
-                            ForEach(Array(session.recentActivity.enumerated()), id: \.offset) { _, event in
-                                Text(event)
+                            // The time stays its own element, so VoiceOver and UI tests still find each action by name.
+                            ForEach(session.activityLog) { entry in
+                                HStack(spacing: EP.space3) {
+                                    Text(entry.event)
+                                    Spacer(minLength: EP.space3)
+                                    Text(entry.date, style: .time)
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                         .padding(EP.space4)

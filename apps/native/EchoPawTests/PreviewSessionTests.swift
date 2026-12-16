@@ -262,7 +262,7 @@ struct PreviewSessionTests {
         #expect(!session.isTalking)
         #expect(!session.isBlinking)
         #expect(!session.canTestOutput)
-        #expect(session.recentActivity.first == "Emergency stop")
+        #expect(session.recentActivity.first == "Emergency stop pressed")
 
         session.resume()
         #expect(!session.isStopped)
@@ -270,6 +270,31 @@ struct PreviewSessionTests {
         #expect(!session.canTestOutput)
         session.toggleMute()
         #expect(session.canTestOutput)
+    }
+
+    @Test("Recent activity keeps the last five actions in memory, newest first, each with its time")
+    func recentActivityKeepsTimes() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 819_000_000)
+        let clock = ActivityClock(date: start)
+        let fixture = try Fixture(now: { clock.date })
+        defer { fixture.cleanUp() }
+        let session = fixture.session
+        #expect(session.activityLog.isEmpty)
+
+        for minute in 0..<6 {
+            clock.date = start.addingTimeInterval(Double(minute) * 60)
+            session.toggleMute()
+        }
+        #expect(session.activityLog.count == 5)
+        #expect(session.recentActivity == ["Unmuted speech", "Muted speech", "Unmuted speech", "Muted speech",
+                                           "Unmuted speech"])
+        #expect(session.activityLog.map(\.date) == (1..<6).reversed().map { start.addingTimeInterval(Double($0) * 60) })
+
+        clock.date = start.addingTimeInterval(600)
+        session.emergencyStop()
+        #expect(session.activityLog.first?.event == "Emergency stop pressed")
+        #expect(session.activityLog.first?.date == clock.date)
+        #expect(session.activityLog.count == 5)
     }
 
     /// Shows the OBS mascot window and returns its image view, so a test reads what viewers see.
@@ -291,13 +316,13 @@ struct PreviewSessionTests {
         let clock = BlinkClock()
         let session: PreviewSession
 
-        init() throws {
+        init(now: @escaping () -> Date = Date.init) throws {
             testPreferences = try TestPreferences()
             preferences = testPreferences.defaults
             characterStorage = testPreferences.folder.appending(path: "Characters", directoryHint: .isDirectory)
             preferences.set(true, forKey: "useSampleCharacter")
             session = PreviewSession(preferences: preferences, characterStorage: characterStorage,
-                                     schedule: clock.schedule, blinkInterval: { .seconds(4) })
+                                     schedule: clock.schedule, blinkInterval: { .seconds(4) }, now: now)
             session.reducesMotion = false
         }
 
@@ -306,6 +331,13 @@ struct PreviewSessionTests {
             if session.isCaptureVisible { session.toggleCapture() }
             testPreferences.remove()
         }
+    }
+
+    /// A wall clock the test moves by hand.
+    @MainActor
+    private final class ActivityClock {
+        var date: Date
+        init(date: Date) { self.date = date }
     }
 
     @MainActor
