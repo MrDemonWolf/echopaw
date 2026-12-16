@@ -42,7 +42,9 @@ struct DashboardView: View {
     let resetApp: () async throws -> Void
     @SceneStorage("characterInspector") private var inspector = true
     @State private var columns: NavigationSplitViewVisibility = .all
-    private var showsSidebar: Bool { columns != .detailOnly }
+    /// Set on toggle and synced from `columns`, which SwiftUI updates when AppKit collapses the item, as on a divider drag.
+    /// Do not write `columns` on the AppKit path, because that resizes the window.
+    @State private var sidebarCollapsed = false
 
     var body: some View {
         // Follow WolfWave Settings: keep the toggle in the detail toolbar during sidebar collapse.
@@ -56,12 +58,13 @@ struct DashboardView: View {
                 .navigationTitle(destination.rawValue)
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
-                        Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
+                        Button(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar", systemImage: "sidebar.leading") {
                             toggleSidebar()
                         }
                         .labelStyle(.iconOnly)
                         .keyboardShortcut("s", modifiers: [.control, .command])
-                        .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")
+                        .help(sidebarCollapsed ? "Show Sidebar (⌃⌘S)" : "Hide Sidebar (⌃⌘S)")
+                        .accessibilityLabel(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar")
                         .accessibilityIdentifier("workspace.sidebarToggle")
                     }
                     ToolbarItemGroup(placement: .primaryAction) {
@@ -88,6 +91,7 @@ struct DashboardView: View {
         }
         .frame(minWidth: EP.workspaceMinWidth, maxWidth: EP.workspaceMaxWidth,
                minHeight: EP.workspaceMinHeight, maxHeight: EP.workspaceMaxHeight)
+        .onChange(of: columns) { _, visibility in sidebarCollapsed = visibility == .detailOnly }
         .onAppear { session.setPreviewVisible(true) }
         .onDisappear { session.setPreviewVisible(false) }
         .onChange(of: session.isStopped) { _, stopped in
@@ -115,8 +119,10 @@ struct DashboardView: View {
            let sidebar = splitController(in: view)?.splitViewItems.first {
             sidebar.collapseBehavior = .useConstraints
             sidebar.isCollapsed.toggle()
+            sidebarCollapsed = sidebar.isCollapsed
         } else {
-            columns = showsSidebar ? .detailOnly : .all
+            columns = columns == .detailOnly ? .all : .detailOnly
+            sidebarCollapsed = columns == .detailOnly
         }
     }
 

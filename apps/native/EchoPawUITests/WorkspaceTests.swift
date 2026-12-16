@@ -372,6 +372,7 @@ final class WorkspaceTests: XCTestCase {
         let window = app.windows["dashboard"]
         let toggle = window.buttons["workspace.sidebarToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.label, "Hide Sidebar")
         openSidebarPage("Character", in: app)
         let row = window.outlines.firstMatch.staticTexts["Character"]
         let preview = window.buttons["Play sample line"]
@@ -387,6 +388,7 @@ final class WorkspaceTests: XCTestCase {
 
         for _ in 0..<3 {
             toggle.click()
+            XCTAssertEqual(toggle.label, "Show Sidebar")
             XCTAssertFalse(row.isHittable)
             XCTAssertEqual(window.title, "Character")
             XCTAssertTrue(toggle.isHittable)
@@ -394,11 +396,13 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertTrue(inspector.isHittable)
             XCTAssertTrue(idlePicker.isHittable)
             toggle.click()
+            XCTAssertEqual(toggle.label, "Hide Sidebar")
             XCTAssertTrue(row.isHittable)
             XCTAssertEqual(window.title, "Character")
             XCTAssertEqual(window.frame.width, 864, accuracy: 4)
         }
         app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertEqual(toggle.label, "Show Sidebar")
         XCTAssertFalse(row.isHittable)
         app.typeKey("i", modifierFlags: [.command, .control])
         XCTAssertTrue(idlePicker.waitForNonExistence(timeout: 5))
@@ -407,6 +411,7 @@ final class WorkspaceTests: XCTestCase {
         app.typeKey("i", modifierFlags: [.command, .control])
         XCTAssertTrue(idlePicker.waitForExistence(timeout: 5))
         app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertEqual(toggle.label, "Hide Sidebar")
         XCTAssertTrue(row.isHittable)
         openSidebarPage("Twitch", in: app)
         XCTAssertTrue(window.buttons["Connect broadcaster"].isHittable)
