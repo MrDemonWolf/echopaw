@@ -69,9 +69,13 @@ struct OnboardingView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: EP.space4) {
                     if step == .welcome && completion == nil {
+                        // The icon art sits inside a transparent margin, so pull it left to line the art up with the
+                        // title. The 2026-12-16 tour measured the art at x 31 and the title at x 24. Shifted, both
+                        // start at 24.5 points in the 2026-12-16 headless snapshots, light and dark.
                         Image(nsImage: NSApplication.shared.applicationIconImage)
                             .resizable()
                             .frame(width: 72, height: 72)
+                            .offset(x: -6)
                             .accessibilityHidden(true)
                     }
                     Text(completion?.title ?? step.title)
