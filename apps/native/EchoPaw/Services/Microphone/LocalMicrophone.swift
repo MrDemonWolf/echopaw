@@ -57,7 +57,9 @@ final class LocalMicrophone {
     private let authorize: () async -> Bool
     private let authorizeSpeech: () async -> Bool
     private let readPermissions: () -> TalkPermissions
-    private let discoverInputs: @MainActor () -> [MicrophoneInput]
+    private let discoverInputs: @Sendable () async -> [MicrophoneInput]
+    /// The input listing in flight. Only the latest one publishes, and tests wait on it.
+    @ObservationIgnored private(set) var inputDiscovery: Task<Void, Never>?
     private let preferences: UserDefaults
     private let sleep: (Duration) async throws -> Void
     private let activity: (Bool) -> Void
@@ -69,7 +71,7 @@ final class LocalMicrophone {
              }
          },
          permissions: @escaping () -> TalkPermissions = TalkPermissions.current,
-         discoverInputs: @escaping @MainActor () -> [MicrophoneInput] = MicrophoneInput.connected,
+         discoverInputs: @escaping @Sendable () async -> [MicrophoneInput] = { await MicrophoneInput.discover() },
          preferences: UserDefaults = .standard,
          worker: (any MicrophoneCapture)? = nil,
          sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -88,15 +90,27 @@ final class LocalMicrophone {
         self.worker.setOpensAt(opensAt)
     }
 
-    /// Rereads both permissions, and lists inputs once microphone access allows it. Reading never prompts.
+    /// Rereads both permissions, and lists inputs once microphone access allows it. Reading never prompts. The list
+    /// comes from a background thread a moment later, and until then the picker keeps its last list.
     func refreshInputs() {
         permissions = readPermissions()
-        canListInputs = permissions.microphone == .allowed
-        guard canListInputs else { return }
-        inputs = discoverInputs()
-        // Keep the saved name current, so it still matches the input if it goes missing later.
-        if let picked = inputs.first(where: { $0.id == selectedInput }), picked.name != selectedInputName {
-            rememberName(picked.name)
+        inputDiscovery?.cancel()
+        inputDiscovery = nil
+        guard permissions.microphone == .allowed else {
+            canListInputs = false
+            return
+        }
+        let discover = discoverInputs
+        inputDiscovery = Task { [weak self] in
+            let found = await discover()
+            // A newer refresh, or access turned off meanwhile, makes this list stale.
+            guard !Task.isCancelled, let self else { return }
+            inputs = found
+            canListInputs = true
+            // Keep the saved name current, so it still matches the input if it goes missing later.
+            if let picked = found.first(where: { $0.id == selectedInput }), picked.name != selectedInputName {
+                rememberName(picked.name)
+            }
         }
     }
 

@@ -133,9 +133,16 @@ struct MicrophoneInput: Sendable, Equatable, Identifiable {
     let id: String
     let name: String
 
-    @MainActor static func connected() -> [MicrophoneInput] {
+    static func connected() -> [MicrophoneInput] {
         AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio,
                                          position: .unspecified)
             .devices.map { MicrophoneInput(id: $0.uniqueID, name: $0.localizedName) }
+    }
+
+    /// Lists inputs off the main thread. On 2026-12-16 a standalone probe took 2.3, 1.1 and 0.96 seconds for the first
+    /// listing in three of five processes, and Microphone listed on the main thread as it opened, so the app stalled
+    /// while the streamer was clicking. `list` is for tests.
+    @concurrent static func discover(_ list: @Sendable () -> [MicrophoneInput] = connected) async -> [MicrophoneInput] {
+        list()
     }
 }

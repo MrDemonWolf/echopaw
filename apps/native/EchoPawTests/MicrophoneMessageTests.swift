@@ -144,12 +144,13 @@ struct MicrophoneMessageTests {
     }
 
     /// The name is saved when the input is picked, so the picker can still name it once it is unplugged.
-    @Test func pickedInputKeepsItsNameAfterItGoesMissing() throws {
+    @Test func pickedInputKeepsItsNameAfterItGoesMissing() async throws {
         let connected = ConnectedInputs([MicrophoneInput(id: "synthetic-desk", name: "Synthetic Desk Mic")])
         let mic = microphone(ScriptedCapture([]), permissions: { .init(microphone: .allowed, speech: .allowed) },
-                             discoverInputs: { connected.list() })
+                             discoverInputs: { await connected.list() })
         defer { cleanUp() }
         mic.refreshInputs()
+        await mic.inputDiscovery?.value
         mic.selectInput("synthetic-desk")
         #expect(preferences.string(forKey: LocalMicrophone.Keys.input) == "synthetic-desk")
         #expect(preferences.string(forKey: LocalMicrophone.Keys.inputName) == "Synthetic Desk Mic")
@@ -157,6 +158,7 @@ struct MicrophoneMessageTests {
 
         connected.inputs = []
         mic.refreshInputs()
+        await mic.inputDiscovery?.value
         #expect(mic.missingInputTitle == "Synthetic Desk Mic (not connected)")
 
         mic.selectInput("")
@@ -170,13 +172,45 @@ struct MicrophoneMessageTests {
         preferences.set("Synthetic Desk Mic", forKey: LocalMicrophone.Keys.inputName)
         let connected = ConnectedInputs([])
         let mic = microphone(ScriptedCapture([]), permissions: { .init(microphone: .notDetermined, speech: .allowed) },
-                             discoverInputs: { connected.list() })
+                             discoverInputs: { await connected.list() })
         defer { cleanUp() }
         mic.refreshInputs()
 
+        #expect(mic.inputDiscovery == nil)
         #expect(connected.lists == 0)
         #expect(!mic.canListInputs)
         #expect(mic.missingInputTitle == "Synthetic Desk Mic")
+    }
+
+    /// Listing inputs held the main thread for up to 2.3 seconds in a probe on 2026-12-16, so it runs elsewhere.
+    @Test func inputsAreListedOffTheMainThread() async {
+        let listed = await MicrophoneInput.discover {
+            [MicrophoneInput(id: pthread_main_np() == 0 ? "background" : "main", name: "Synthetic Desk Mic")]
+        }
+        #expect(listed.map(\.id) == ["background"])
+    }
+
+    /// The picker keeps what it showed until a list arrives, and a list that arrives after access was turned off is
+    /// dropped, so it never names an input as connected or missing on stale information.
+    @Test func aStaleInputListIsDropped() async throws {
+        var status = TalkPermissions(microphone: .allowed, speech: .allowed)
+        let gate = AsyncStream.makeStream(of: Void.self)
+        let mic = microphone(ScriptedCapture([]), permissions: { status }, discoverInputs: {
+            for await _ in gate.stream { break }
+            return [MicrophoneInput(id: "synthetic-desk", name: "Synthetic Desk Mic")]
+        })
+        defer { cleanUp() }
+        mic.refreshInputs()
+        let pending = try #require(mic.inputDiscovery)
+        #expect(mic.inputs.isEmpty && !mic.canListInputs, "Nothing changes before the list arrives")
+
+        status.microphone = .denied
+        mic.refreshInputs()
+        gate.continuation.yield()
+        await pending.value
+        #expect(mic.inputs.isEmpty)
+        #expect(!mic.canListInputs)
+        #expect(mic.inputDiscovery == nil)
     }
 
     /// Microphone, the Dashboard, the still-off row and the menus all ask this one rule before Start listening.
@@ -227,7 +261,7 @@ struct MicrophoneMessageTests {
                             authorize: @escaping () async -> Bool = { true },
                             authorizeSpeech: @escaping () async -> Bool = { true },
                             permissions: @escaping () -> TalkPermissions = { .unknown },
-                            discoverInputs: @escaping @MainActor () -> [MicrophoneInput] = { [] },
+                            discoverInputs: @escaping @Sendable () async -> [MicrophoneInput] = { [] },
                             sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) })
         -> LocalMicrophone {
         LocalMicrophone(authorize: authorize, authorizeSpeech: authorizeSpeech, permissions: permissions,
