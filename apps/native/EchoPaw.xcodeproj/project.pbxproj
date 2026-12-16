@@ -18,6 +18,9 @@
 
 /* Begin PBXFileReference section */
 		A00000000000000000000050 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Debug.xcconfig; sourceTree = "<group>"; };
+		A00000000000000000000051 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Shared.xcconfig; sourceTree = "<group>"; };
+		A00000000000000000000052 /* Config.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Config/Config.xcconfig.example; sourceTree = "<group>"; };
+		A00000000000000000000053 /* EchoPaw-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Config/EchoPaw-Info.plist"; sourceTree = "<group>"; };
 		A00000000000000000000008 /* EchoPaw.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EchoPaw.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000009 /* EchoPawTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EchoPawTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000040 /* EchoPawUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = EchoPawUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -70,6 +73,9 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000050 /* Debug.xcconfig */,
+				A00000000000000000000051 /* Shared.xcconfig */,
+				A00000000000000000000052 /* Config.xcconfig.example */,
+				A00000000000000000000053 /* EchoPaw-Info.plist */,
 				A00000000000000000000006 /* EchoPaw */,
 				A00000000000000000000007 /* EchoPawTests */,
 				A00000000000000000000041 /* EchoPawUITests */,
@@ -283,6 +289,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_DEBUG_DYLIB = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/EchoPaw-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "EchoPaw Dev";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 MrDemonWolf, Inc.";
@@ -296,6 +303,7 @@
 		};
 		A00000000000000000000033 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A00000000000000000000051 /* Shared.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -304,6 +312,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/EchoPaw-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = EchoPaw;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 MrDemonWolf, Inc.";

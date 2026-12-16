@@ -1,0 +1,9 @@
+// The Twitch client ID that EchoPaw builds into its Info.plist.
+//
+// Copy this file to Config.xcconfig in the same folder. That file is ignored, so your ID stays out of Git.
+// The value is the Client ID of a Twitch application whose client type is Public, registered at
+// https://dev.twitch.tv/console/apps.
+// It is public, not a secret. Never add a client secret.
+// EchoPaw accepts only ASCII letters and digits, up to 128 of them.
+// Leaving it empty builds an app with Connect off.
+TWITCH_CLIENT_ID =

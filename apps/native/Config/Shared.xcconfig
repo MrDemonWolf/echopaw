@@ -1,0 +1,7 @@
+// Settings both configurations of the EchoPaw app share.
+
+// The public Twitch client ID. It stays empty unless the ignored Config.xcconfig sets it, and an empty ID keeps
+// Twitch Connect off with a reason. This explicit default also keeps a TWITCH_CLIENT_ID shell variable out of the
+// build. See Config.xcconfig.example.
+TWITCH_CLIENT_ID =
+#include? "Config.xcconfig"

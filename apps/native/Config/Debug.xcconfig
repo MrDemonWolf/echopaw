@@ -1,2 +1,5 @@
+// Debug settings for the EchoPaw app. Release uses Shared.xcconfig directly.
+#include "Shared.xcconfig"
+
 // Optional per-developer signing overrides for local microphone and Keychain testing.
 #include? "LocalSigning.xcconfig"
