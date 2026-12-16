@@ -284,7 +284,8 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     /// The broadcaster sign-in waiting for approval, shot with its code hidden as every new sign-in starts. Then it
-    /// checks Show code, a double click on Hide code and Copy code, and cancels so the later pages are unchanged. The
+    /// checks that Cancel sign-in shares the deadline's row on the trailing side, Show code, a double click on Hide
+    /// code and Copy code, and cancels so the later pages are unchanged. The
     /// Debug app uses the synthetic client ID eptestclient and hands out the synthetic code TESTCODE, so this never
     /// contacts Twitch.
     private func keepTwitchSignIn(in window: XCUIElement, as name: String) {
@@ -301,6 +302,21 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertEqual(shown.count, 0, "No label or title shows the hidden code")
         keepWorkspace(window, as: name)
 
+        // The deadline is the last row's label, with Cancel sign-in on its trailing side like every other settings
+        // row, under the code row (design review round 2, C12). Before, Cancel sign-in sat alone on the leading edge.
+        let deadline = window.descendants(matching: .any).matching(identifier: "twitch.approveBy").firstMatch
+        let cancel = window.buttons["Cancel sign-in"]
+        let copy = window.buttons["Copy code"]
+        XCTAssertTrue(deadline.waitForExistence(timeout: 5), "The waiting state says when to approve by")
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(deadline.frame.minY, code.frame.maxY, "The deadline comes after the code")
+        XCTAssertTrue(cancel.frame.minY < deadline.frame.maxY && cancel.frame.maxY > deadline.frame.minY,
+                      "Cancel sign-in at \(cancel.frame) shares the deadline's row at \(deadline.frame)")
+        XCTAssertGreaterThanOrEqual(cancel.frame.minX, deadline.frame.maxX, "Cancel sign-in follows the deadline")
+        XCTAssertEqual(cancel.frame.maxX, copy.frame.maxX, accuracy: 2,
+                       "Cancel sign-in lines up with Copy code on the trailing edge")
+
         let show = window.buttons["Show code"]
         XCTAssertTrue(show.waitForExistence(timeout: 5))
         show.click()
@@ -313,12 +329,11 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(waitForValue("Hidden", of: code), "Hide code masks it again")
         settle()
         XCTAssertEqual(code.value as? String, "Hidden", "The second click must not show the code again")
-        let copy = window.buttons["Copy code"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.click()
         XCTAssertTrue(window.buttons["Copied"].waitForExistence(timeout: 5))
         XCTAssertEqual(code.value as? String, "Hidden", "Copy code keeps the code hidden")
-        window.buttons["Cancel sign-in"].click()
+        cancel.click()
         XCTAssertTrue(code.waitForNonExistence(timeout: 5))
         XCTAssertTrue(connect.waitForExistence(timeout: 5))
     }

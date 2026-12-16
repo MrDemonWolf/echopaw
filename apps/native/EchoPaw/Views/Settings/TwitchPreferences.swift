@@ -64,6 +64,12 @@ private struct TwitchAccountSection: View {
     let twitch: TwitchConnections
     @State private var confirmingRemoval = false
 
+    /// The waiting row's label: when the code expires, and a reminder to check the account.
+    static func approveBy(_ expiry: Date) -> String {
+        "Approve in your browser by \(expiry.formatted(date: .omitted, time: .shortened)). "
+            + "Check which Twitch account is signed in."
+    }
+
     var body: some View {
         let state = twitch.state(for: role)
         Section {
@@ -73,9 +79,15 @@ private struct TwitchAccountSection: View {
                 Link("Open Twitch to approve", destination: url)
                 // Keyed by the code, so every new sign-in starts hidden with Copy code reset.
                 TwitchSignInCodeRow(code: code).id(code)
-                Text("Approve in your browser by \(expiry.formatted(date: .omitted, time: .shortened)). Check which Twitch account is signed in.")
-                    .font(.callout)
-                cancel
+                // The deadline is the row's label and Cancel sign-in sits on its trailing side, like every other
+                // settings row. It was the only left-aligned button on the settings pages (design review round 2,
+                // C12).
+                LabeledContent {
+                    cancel
+                } label: {
+                    Text(Self.approveBy(expiry))
+                        .accessibilityIdentifier("twitch.approveBy")
+                }
             case .requestingCode:
                 status(state) { cancel }
             case .checking:
