@@ -765,6 +765,24 @@ struct PackGuardTests {
         #expect(throws: PackError.savedUnavailable) { try files.savedPack() }
     }
 
+    @Test("A saved prop at the scale and rotation edges loads", arguments: [(0.05, -360.0), (4.0, 360.0)])
+    func savedPropOnTheEdges(scale: Double, rotation: Double) throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try writeSavedPack(savedWardrobe(nil, scale: scale, rotation: rotation), to: files.savedFile)
+        let glasses = try #require(try files.savedPack()?.accessories.first)
+        #expect(glasses.scale == scale)
+        #expect(glasses.rotationDegrees == rotation)
+    }
+
+    @Test("A saved PNG can use exactly 16 MiB")
+    func savedPNGAtTheByteCap() throws {
+        let files = try Folders()
+        defer { files.remove() }
+        try writeSavedPack(savedWardrobe(nil, idleBytes: PackLimit.fileBytes), to: files.savedFile)
+        #expect(try files.savedPack()?.idle.size == NSSize(width: 16, height: 16))
+    }
+
     @Test("Apply images refuses a pack the saved size cap would reject and keeps the saved character")
     func applyImagesKeepsTheSavedSizeCap() throws {
         let files = try Folders()
@@ -820,7 +838,9 @@ struct PackGuardTests {
     }
 
     /// A saved pack with one outfit, one prop and one anchor, with at most one field made hostile.
-    private func savedWardrobe(_ tamper: SavedWardrobeTamper?) throws -> SavedPackFixture {
+    /// `scale`, `rotation` and `idleBytes` set the untampered prop and idle pose for edge cases.
+    private func savedWardrobe(_ tamper: SavedWardrobeTamper?, scale: Double = 1, rotation: Double = 0,
+                               idleBytes: Int? = nil) throws -> SavedPackFixture {
         typealias Outfit = CharacterWardrobeAssets.Outfit
         typealias Accessory = CharacterWardrobeAssets.Accessory
         let pose = try imageData(width: 16)
@@ -830,8 +850,9 @@ struct PackGuardTests {
             Accessory(name: "Glasses", image: image ?? lens, anchor: anchor, scale: scale, rotationDegrees: rotation)
         }
         var outfits = ["coat": Outfit(name: "Coat", poses: poses, anchors: ["eyes": CharacterAnchor(x: 0.6, y: 0.4)])]
-        var props = ["glasses": glasses()]
+        var props = ["glasses": glasses(scale: scale, rotation: rotation)]
         var anchors = ["eyes": CharacterAnchor(x: 0.5, y: 0.4)]
+        var idle = idleBytes.map { padded(pose, to: $0) } ?? pose
 
         switch tamper {
         case nil: break
@@ -845,15 +866,19 @@ struct PackGuardTests {
         case .undeclaredOutfitAnchor: outfits["coat"] = Outfit(name: "Coat", poses: poses, anchors: ["nose": .center])
         case .undeclaredPropAnchor: props["glasses"] = glasses(anchor: "nose")
         case .scaleTooSmall: props["glasses"] = glasses(scale: 0.01)
+        case .scaleTooLarge: props["glasses"] = glasses(scale: 4.01)
         case .scaleNaN: props["glasses"] = glasses(scale: .nan)
         case .rotationTooFar: props["glasses"] = glasses(rotation: 400)
+        case .rotationTooNegative: props["glasses"] = glasses(rotation: -360.01)
         case .rotationInfinite: props["glasses"] = glasses(rotation: .infinity)
         case .outfitCanvasMismatch:
             let wide = CharacterPoseAssets(idle: try imageData(width: 24), talking: pose, blinking: nil, talkingBlinking: nil)
             outfits["coat"] = Outfit(name: "Coat", poses: wide, anchors: [:])
         case .oversizedProp: props["glasses"] = glasses(image: try imageData(width: PackLimit.side + 1, height: 1))
+        // Well under the saved file cap, so only the per-PNG byte check can reject it.
+        case .oversizedPNG: idle = padded(pose, to: PackLimit.fileBytes + 1)
         }
-        return SavedPackFixture(idle: pose, talking: pose, wardrobe: CharacterWardrobeAssets(outfits: outfits, props: props, anchors: anchors))
+        return SavedPackFixture(idle: idle, talking: pose, wardrobe: CharacterWardrobeAssets(outfits: outfits, props: props, anchors: anchors))
     }
 }
 
@@ -929,8 +954,8 @@ enum FolderEntry: CaseIterable, Sendable {
 
 enum SavedWardrobeTamper: CaseIterable, Sendable {
     case nineOutfits, nineProps, seventeenAnchors, outfitIDNotASlug, propIDNotASlug, anchorOffCanvas, anchorNaN
-    case undeclaredOutfitAnchor, undeclaredPropAnchor, scaleTooSmall, scaleNaN, rotationTooFar, rotationInfinite
-    case outfitCanvasMismatch, oversizedProp
+    case undeclaredOutfitAnchor, undeclaredPropAnchor, scaleTooSmall, scaleTooLarge, scaleNaN
+    case rotationTooFar, rotationTooNegative, rotationInfinite, outfitCanvasMismatch, oversizedProp, oversizedPNG
 }
 
 /// Mirrors the private saved pack layout, so a test can write a saved file that import would never produce.
@@ -1022,6 +1047,11 @@ private func setSize(of url: URL, to size: Int) throws {
     let handle = try FileHandle(forWritingTo: url)
     defer { try? handle.close() }
     try handle.truncate(atOffset: UInt64(size))
+}
+
+/// Appends zeros after the PNG's end. Zeros after IEND still decode, so only a byte cap can reject the result.
+private func padded(_ data: Data, to size: Int) -> Data {
+    data + Data(count: size - data.count)
 }
 
 private func fileSize(of url: URL) throws -> Int {

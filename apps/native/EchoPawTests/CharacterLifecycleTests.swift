@@ -50,6 +50,24 @@ struct CharacterLifecycleTests {
         #expect(!session.canPreviewBlink)
     }
 
+    @Test("Preview blink stays off for a pack without blink frames")
+    func previewBlinkNeedsBlinkFrames() throws {
+        let workspace = try Workspace()
+        defer { workspace.remove() }
+        try workspace.writePNG("idle.png", width: 16)
+        try workspace.writePNG("talking.png", width: 16)
+        let session = workspace.session()
+        session.importCharacter(.success(workspace.source))
+        try #require(session.character?.name == "Pack")
+        session.setPreviewVisible(true)
+        defer { session.setPreviewVisible(false) }
+
+        #expect(!session.hasBlinkFrames)
+        #expect(!session.canPreviewBlink)
+        session.previewBlink()
+        #expect(!session.isBlinking)
+    }
+
     @Test("A saved character that fails at launch stays flagged until the streamer picks a character")
     func launchFailureStaysVisibleUntilResolved() throws {
         let workspace = try Workspace()

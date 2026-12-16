@@ -296,7 +296,7 @@ struct TwitchOAuthErrorTests {
         }
     }
 
-    @Test("A reason that echoes the device code or refresh token is never shown")
+    @Test("A reason that echoes the device code, refresh token or access token is never shown")
     func reasonNeverEchoesSecrets() async {
         await #expect(throws: TwitchAuthError.rejected(status: 400, reason: nil)) {
             try await api(400, #"{"message":"code fixture-device was refused"}"#)
@@ -306,11 +306,21 @@ struct TwitchOAuthErrorTests {
             try await api(400, #"{"message":"refresh+fixture is not valid"}"#)
                 .refresh(clientID: "fixtureClient", token: "refresh+fixture")
         }
+        // "access-fixture" has no digits and is short, so only the secret check can hide it.
+        let echoesAccessToken = #"{"message":"access-fixture is not valid"}"#
+        await #expect(throws: TwitchAuthError.rejected(status: 400, reason: nil)) {
+            try await api(400, echoesAccessToken).revoke(clientID: "fixtureClient", token: "access-fixture")
+        }
+        await #expect(throws: TwitchAuthError.rejected(status: 400, reason: nil)) {
+            _ = try await api(400, echoesAccessToken).validate("access-fixture")
+        }
     }
 
     @Test("Twitch's reason is cleaned and loses token-shaped words", arguments: [
         (#"{"message":"bad\nscope\u202e list"}"#, "bad scope list"),
         (#"{"message":"token abcdefghijklmnopqrstuvwxyz0123 and a1b2c3d4e5f6 refused"}"#, "token and refused"),
+        // A 24-letter word goes even without digits, and an 11-character word with digits stays.
+        (#"{"message":"scope abcdefghijklmnopqrstuvwx and a1b2c3d4e5f refused"}"#, "scope and a1b2c3d4e5f refused"),
     ])
     func reasonIsSanitized(body: String, expected: String) async {
         await #expect(throws: TwitchAuthError.rejected(status: 400, reason: expected)) {
