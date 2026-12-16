@@ -41,6 +41,9 @@ struct PreviewSurface: View {
             if let image = heldPose?.image ?? session.image {
                 Image(nsImage: image)
                     .resizable().scaledToFit()
+                    // Poses swap at once, even when a notice animates the page around the stage (design review
+                    // round 2, B9). Only the stage's size and place follow the animation.
+                    .contentTransition(.identity)
                     .padding(EP.space3)
                     .accessibilityLabel(heldPose.map { "\($0.name) pose" }
                         ?? (session.isTalking ? "Talking character" : "Idle character"))
@@ -88,13 +91,19 @@ struct TalkingButton: View {
     let session: PreviewSession
 
     var body: some View {
-        Button(session.testOutputActionTitle,
-               systemImage: session.audio.isPlaying ? "stop.fill" : "play.fill",
-               // Stop sample line turns back into Play sample line in place, so a double click plays it once.
-               action: DoubleClickGuard.guarded(turnsOff: session.audio.isPlaying, session.toggleTestOutput))
-            .buttonStyle(.borderedProminent)
-            .disabled(!session.canControlTestOutput)
-            .help(session.testOutputUnavailableReason ?? "Play the sample line on the selected output (⇧⌘T)")
+        // Stop sample line turns back into Play sample line in place, so a double click plays it once.
+        Button(action: DoubleClickGuard.guarded(turnsOff: session.audio.isPlaying, session.toggleTestOutput)) {
+            // Only the symbol plays the Replace effect. The title swaps at once (design review round 2, B9).
+            Label {
+                Text(session.testOutputActionTitle)
+            } icon: {
+                ReplacingSymbol(systemName: session.audio.isPlaying ? "stop.fill" : "play.fill")
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityLabel(session.testOutputActionTitle)
+        .disabled(!session.canControlTestOutput)
+        .help(session.testOutputUnavailableReason ?? "Play the sample line on the selected output (⇧⌘T)")
     }
 }
 

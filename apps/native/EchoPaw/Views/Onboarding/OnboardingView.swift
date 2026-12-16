@@ -99,6 +99,11 @@ struct OnboardingView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(EP.space6)
+                // A sample line notice fades and the steps below it slide, as on the Dashboard (design review round 2,
+                // B9). Stop and mute stay instant, so the practice stop's banner appears at once.
+                .withoutMotion(when: session.isStopped)
+                .withoutMotion(when: session.isMuted)
+                .motion(value: PlaybackReason.Reason(session))
             }
             .scrollBounceBehavior(.basedOnSize)
 
@@ -122,6 +127,8 @@ struct OnboardingView: View {
                         .frame(width: marker == step ? EP.space6 : EP.space2, height: EP.space2)
                 }
             }
+            // The current step's capsule grows and the fills follow it (design review round 2, B9).
+            .motion(value: step)
             Text("\(progressText) · \(step.title)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -316,12 +323,19 @@ struct OnboardingView: View {
     }
 
     private var testSoundButton: some View {
-        Button(session.testOutputActionTitle, systemImage: session.audio.isPlaying ? "stop.fill" : "play.fill",
-               action: DoubleClickGuard.guarded(turnsOff: session.audio.isPlaying) {
-                   session.toggleTestOutput()
-                   if session.audio.isPlaying { wolfPlayed = true }
-               })
-            .disabled(!session.canControlTestOutput)
+        Button(action: DoubleClickGuard.guarded(turnsOff: session.audio.isPlaying) {
+            session.toggleTestOutput()
+            if session.audio.isPlaying { wolfPlayed = true }
+        }) {
+            // Only the symbol plays the Replace effect, as on Play sample line in the workspace (B9).
+            Label {
+                Text(session.testOutputActionTitle)
+            } icon: {
+                ReplacingSymbol(systemName: session.audio.isPlaying ? "stop.fill" : "play.fill")
+            }
+        }
+        .accessibilityLabel(session.testOutputActionTitle)
+        .disabled(!session.canControlTestOutput)
     }
 
     private func showPage(_ page: WorkspacePage) {

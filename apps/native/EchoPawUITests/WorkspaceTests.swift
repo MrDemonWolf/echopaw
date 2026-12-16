@@ -513,7 +513,8 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertFalse(window.buttons["Apply images"].isEnabled)
             XCTAssertTrue(window.staticTexts["character.applyReason"].exists)
             window.buttons["Cancel"].click()
-            XCTAssertFalse(window.buttons["Apply images"].exists)
+            // The Apply row fades out over 150 ms where Reduce Motion is off (design review round 2, B9), so wait.
+            XCTAssertTrue(window.buttons["Apply images"].waitForNonExistence(timeout: 5))
             XCTAssertNotEqual(idlePicker.value as? String, filename)
             keepScreenshot("Character inspector " + appearance, of: window)
 

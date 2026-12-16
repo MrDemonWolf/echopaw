@@ -326,6 +326,13 @@ struct SessionDashboard: View {
             }
         }
         .padding(StageLayout.margin)
+        // Notices fade and the stage and controls slide (design review round 2, B9). Stop and mute stay instant, so
+        // the stopped banner, and the still-off row that takes its place on Resume, appear at once.
+        .withoutMotion(when: session.isStopped)
+        .withoutMotion(when: session.isMuted)
+        .motion(value: session.savedCharacterFailedToLoad)
+        .motion(value: session.audio.lastError)
+        .motion(value: session.stillOffAfterResume.isEmpty)
     }
 
     private var savedCharacterNotice: some View {

@@ -38,11 +38,18 @@ struct CharacterView: View {
             preview
                 .frame(maxWidth: .infinity)
             if inspector {
-                Divider()
-                imageSettings
-                    .frame(width: EP.inspectorWidth)
+                HStack(spacing: 0) {
+                    Divider()
+                    imageSettings
+                        .frame(width: EP.inspectorWidth)
+                }
+                // Slides in from the trailing edge while the stage narrows (design review round 2, B9). The window
+                // width must not change. CI runs with Reduce Motion on, so the design system checklist asks for a
+                // hands-on check of the slide.
+                .transition(.move(edge: .trailing))
             }
         }
+        .motion(value: inspector)
         .confirmationDialog(session.pendingImageReplacement?.title ?? "",
                             isPresented: $session.isConfirmingImageReplacement,
                             presenting: session.pendingImageReplacement) { pending in
@@ -100,6 +107,14 @@ struct CharacterView: View {
             }
         }
         .padding(StageLayout.margin)
+        // Notices fade and the stage and buttons slide, as on the Dashboard (design review round 2, B9). Stop and mute
+        // stay instant, so the stopped banner, and the still-off row that takes its place on Resume, appear at once.
+        .withoutMotion(when: session.isStopped)
+        .withoutMotion(when: session.isMuted)
+        .motion(value: session.characterError)
+        .motion(value: session.character?.idleHasOpaqueBorder)
+        .motion(value: PlaybackReason.Reason(session))
+        .motion(value: session.stillOffAfterResume.isEmpty)
     }
 
     private var heldPose: HeldPose? {
@@ -205,6 +220,8 @@ struct CharacterView: View {
             }
         }
         .formStyle(.grouped)
+        // The pending Apply row fades in under the picks and Look slides down to make room (design review round 2, B9).
+        .motion(value: characterImport.picks.isEmpty)
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png]) { result in
             characterImport.pick(result, for: choosingSlot)
         }

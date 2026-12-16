@@ -19,6 +19,9 @@ struct SteadyLabel: View {
 
     let current: Variant
     let variants: [Variant]
+    /// Plays the symbol Replace effect when the variant changes, while the title swaps at once (design review round 2,
+    /// B9). Mute speech uses it.
+    var replacesSymbol = false
 
     var body: some View {
         ZStack {
@@ -27,7 +30,11 @@ struct SteadyLabel: View {
                     .hidden()
                     .accessibilityHidden(true)
             }
-            Label(current.title, systemImage: current.systemImage)
+            if replacesSymbol {
+                Label { Text(current.title) } icon: { ReplacingSymbol(systemName: current.systemImage) }
+            } else {
+                Label(current.title, systemImage: current.systemImage)
+            }
         }
     }
 }
@@ -43,7 +50,7 @@ struct MuteSpeechButton: View {
     var body: some View {
         let current = session.isMuted ? Self.unmute : Self.mute
         Button(action: DoubleClickGuard.guarded(turnsOff: !session.isMuted, session.toggleMute)) {
-            SteadyLabel(current: current, variants: [Self.mute, Self.unmute])
+            SteadyLabel(current: current, variants: [Self.mute, Self.unmute], replacesSymbol: true)
         }
         .accessibilityLabel(current.title)
         .disabled(session.isStopped)
