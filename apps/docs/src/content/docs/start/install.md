@@ -23,4 +23,6 @@ Read [releases and updates](/develop/releases/) for the stable and nightly polic
 3. Revoke online access in your provider accounts, such as [Twitch Connections](https://www.twitch.tv/settings/connections).
 4. Reset quits EchoPaw. Move the app from Applications to the Trash.
 
-EchoPaw keeps its files in `~/Library/Application Support/com.mrdemonwolf.echopaw`. A Debug build from source uses `~/Library/Application Support/com.mrdemonwolf.echopaw.dev` instead. Your imported character is `Characters/character.plist` inside that folder. To remove everything that is left, open Finder, choose **Go > Go to Folder…**, enter the path and move the folder to the Trash.
+EchoPaw keeps its files in `~/Library/Application Support/com.mrdemonwolf.echopaw`. A Debug build from source uses `~/Library/Application Support/com.mrdemonwolf.echopaw.dev` instead. Your imported character is `Characters/character.plist` inside that folder. To remove that folder, open Finder, choose **Go > Go to Folder…**, enter the path and move the folder to the Trash.
+
+Reset leaves one small preferences file, `~/Library/Preferences/com.mrdemonwolf.echopaw.plist` (`com.mrdemonwolf.echopaw.dev.plist` for a Debug build). To remove it, quit EchoPaw and run `defaults delete com.mrdemonwolf.echopaw` in Terminal, or `defaults delete com.mrdemonwolf.echopaw.dev` for a Debug build.
