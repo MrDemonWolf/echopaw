@@ -81,7 +81,7 @@ docs/             Research, design, architecture and legal drafts
 EchoPaw is licensed under [GPL-3.0](LICENSE). The character skill with its
 prompts and soul.md template (`apps/docs/src/skills/`) and the page prompts
 (`apps/docs/src/character-kit/page-prompts.md`) are dedicated to the public
-domain under [CC0-1.0](LICENSES/CC0-1.0.txt). See [third-party
+domain by MrDemonWolf, Inc. under [CC0-1.0](LICENSES/CC0-1.0.txt). See [third-party
 disclosures](docs/legal/third-party.md) for service and asset terms.
 
 ## Contact
