@@ -16,6 +16,8 @@ struct CharacterView: View {
     var chooseOutput: (() -> Void)? = nil
     @State private var choosingImage = false
     @State private var choosingSlot = Slot.idle
+    @State private var stageTargeted = false
+    @State private var targetedSlot: Slot?
 
     private typealias Slot = CharacterImport.Slot
     private var characterImport: CharacterImport { session.characterImport }
@@ -59,6 +61,11 @@ struct CharacterView: View {
                     .padding(.bottom, EP.space3)
             }
             PreviewSurface(session: session)
+                .overlay { DropHighlight(isTargeted: stageTargeted, cornerRadius: EP.radiusPanel) }
+                // One folder imports through PackGuard, the same as Import Character Folder.
+                .dropDestination(for: URL.self) { urls, _ in
+                    characterImport.dropOnStage(urls)
+                } isTargeted: { stageTargeted = $0 }
                 .padding(.horizontal, EP.space4)
                 .frame(maxHeight: .infinity)
             // The same status as on Dashboard, shown in every state, so the reason sits beside any dimmed button.
@@ -284,6 +291,27 @@ struct CharacterView: View {
             .accessibilityLabel(slot.title)
             .accessibilityValue(selection?.lastPathComponent
                 ?? (pose == nil ? "None supplied" : "No replacement selected"))
+        }
+        .overlay { DropHighlight(isTargeted: targetedSlot == slot, cornerRadius: EP.radiusControl).padding(-EP.space1) }
+        // One PNG only becomes this pose's pending pick. Apply images checks it with PackGuard.
+        .dropDestination(for: URL.self) { urls, _ in
+            characterImport.dropOnPose(urls, slot: slot)
+        } isTargeted: { targeted in
+            if targeted { targetedSlot = slot } else if targetedSlot == slot { targetedSlot = nil }
+        }
+    }
+
+    /// A dashed accent outline while a drag hovers a drop target.
+    private struct DropHighlight: View {
+        let isTargeted: Bool
+        let cornerRadius: CGFloat
+
+        var body: some View {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(.tint, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                .opacity(isTargeted ? 1 : 0)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
         }
     }
 
