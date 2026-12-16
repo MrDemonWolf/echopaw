@@ -170,7 +170,9 @@ struct EchoPawApp: App {
             }
             WorkspacePageCommands(destination: $destination)
             WorkspaceViewCommands()
-            CommandGroup(after: .windowList) {
+            // Above Bring All to Front and the list of open windows, where Mac apps put their own window commands,
+            // rather than below the window list, where they moved down as windows opened.
+            CommandGroup(before: .windowArrangement) {
                 Button(session.captureMenuTitle, action: session.toggleCapture)
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                     .disabled(session.character == nil || session.isStopped)
