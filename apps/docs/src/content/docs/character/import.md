@@ -2,7 +2,7 @@
 title: Import character images
 ---
 
-## Import two PNGs
+## Choose images in the inspector
 
 In **Character**, open the inspector and click **Choose…** beside **Idle** and **Speaking**. Add **Idle blink** and **Speaking blink** too if you have closed-eye art. Select **Apply images** to use them, or **Cancel** to keep your current poses, then choose **Play sample line**. The files can have any names and can come from different folders. Use matching static PNGs within the [pack limits](/reference/pack-limits/). Apply images keeps a saved character's name, blink frames you did not replace, outfits and accessories, and asks first when any of that art no longer fits or when the starter wolf is showing in its place. With your imported character on screen, you can also choose only blink images to add them to it. When Apply images is unavailable, the reason shows below it.
 
