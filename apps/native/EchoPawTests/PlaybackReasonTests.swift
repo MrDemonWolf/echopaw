@@ -37,7 +37,7 @@ struct PlaybackReasonTests {
         defer { fixture.remove() }
         let session = fixture.session
         session.toggleMute()
-        #expect(session.playbackLabel == "Output unavailable")
+        #expect(session.playbackLabel == PreviewAudio.notConnectedStatus)
         #expect(PlaybackReason.Reason(session) == .outputMissing)
         session.emergencyStop()
         #expect(PlaybackReason.Reason(session) == .stopped)

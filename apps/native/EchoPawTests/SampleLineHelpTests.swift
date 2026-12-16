@@ -52,5 +52,9 @@ struct SampleLineHelpTests {
         defer { cleanUp() }
 
         #expect(session.testOutputUnavailableReason == "Output not connected. Choose an output on the Output page.")
+        // The Playback status and the reason beside the button name a missing output before mute, so the help does too.
+        session.toggleMute()
+        #expect(session.playbackLabel == PreviewAudio.notConnectedStatus)
+        #expect(session.testOutputUnavailableReason == "Output not connected. Choose an output on the Output page.")
     }
 }

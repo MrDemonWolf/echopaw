@@ -220,7 +220,7 @@ final class PreviewSession {
         return "Idle"
     }
 
-    /// True when `playbackLabel` gives the reason the sample line cannot play: Stopped, Output unavailable or Muted.
+    /// True when `playbackLabel` gives the reason the sample line cannot play: Stopped, Output not connected or Muted.
     var playbackIsBlocked: Bool { isStopped || !audio.isSelectedOutputAvailable || isMuted }
 
     convenience init(preferences: UserDefaults, testSuite: String?) {

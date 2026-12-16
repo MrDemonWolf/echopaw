@@ -111,14 +111,17 @@ struct TalkingButton: View {
 }
 
 extension PreviewSession {
-    /// Why Play sample line is disabled, in the order the streamer has to fix things, or nil while it works. It
-    /// follows the conditions in `canTestOutput`, and the last one left is Talk holding the microphone.
+    /// Why Play sample line is disabled, or nil while it works. It follows the conditions in `canTestOutput` in the
+    /// order of the Playback status and `PlaybackReason`, so the help names the same blocker as the text beside the
+    /// button. The last one left is Talk holding the microphone.
     var testOutputUnavailableReason: String? {
         guard !canControlTestOutput else { return nil }
         if isStopped { return "Stopped. Resume preview to play the sample line." }
         if character == nil { return "Choose a character to play the sample line." }
+        if !audio.isSelectedOutputAvailable {
+            return PreviewAudio.notConnectedStatus + ". Choose an output on the Output page."
+        }
         if isMuted { return "Speech is muted. Unmute speech to play the sample line." }
-        if !audio.isSelectedOutputAvailable { return "Output not connected. Choose an output on the Output page." }
         return "Talk is using the microphone. End Talk to play the sample line."
     }
 }

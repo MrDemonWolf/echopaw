@@ -345,7 +345,7 @@ struct SessionControls: View {
         .fixedSize()
     }
 
-    /// Stopped, Muted and Output unavailable explain why the buttons beside them are dimmed, so they keep full contrast.
+    /// Stopped, Muted and Output not connected explain why the buttons beside them are dimmed, so they keep full contrast.
     private var status: some View {
         Text(session.playbackLabel)
             .font(.callout)
