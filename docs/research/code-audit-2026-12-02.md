@@ -165,7 +165,7 @@ App paths are relative to `apps/native/EchoPaw/`. Docs paths shortened from `app
 | L7 | Low (P) | A Confidential Twitch app works for about 4 hours, then retries every 60 s with "check your connection" | `Services/Connections/TwitchOAuth.swift:81` | Test a refresh right after sign-in; show a "not a Public app" error | gap-2 |
 | L8 | Low | The bot role requests `user:read:chat`, but nothing reads chat | `Services/Connections/TwitchOAuth.swift:14` | Request no scopes until a chat feature ships | appstore-privacy |
 | L9 | Low | Changes to the System Default output are not observed, so a clip plays on through a newly selected device | `Services/Audio/PreviewAudio.swift:144` | Add a default-output listener, stop on change, revalidate on wake | gap-1 |
-| L10 | Low (P) | Mic "System Default" is bound once and never named. On the audit Mac it was a loopback device. | `Services/Microphone/LocalMicrophone.swift:245` | Show the device name, warn on loopback, add a default-input listener | gap-1 |
+| L10 | Low (P) | Mic "System Default" is bound once and never named. A loopback device set as System Default reproduces it. | `Services/Microphone/LocalMicrophone.swift:245` | Show the device name, warn on loopback, add a default-input listener | gap-1 |
 | L11 | Low | The mic is not turned off on system sleep, which `microphone.md:17` requires | `Services/Microphone/LocalMicrophone.swift:261` | Observe `willSleepNotification` and call `mic.stop()` | standards-spec |
 | L12 | Low | At volume 0 the mascot still lip-flaps, because the meter reads before gain | `Services/Audio/PreviewAudio.swift:133` | Treat volume 0 as silent | gap-1 |
 | L13 | Low | Onboarding's "Choose audio output" button can never appear | `Views/Onboarding/OnboardingView.swift:262` | Check availability before `lastError` | gap-1 |
@@ -197,7 +197,7 @@ App paths are relative to `apps/native/EchoPaw/`. Docs paths shortened from `app
 | L39 | Low (P) | GPL contributions without a CLA could block the planned Mac App Store edition | `CONTRIBUTING.md:10` | Add a CLA before accepting outside PRs | appstore-privacy |
 | L40 | Low | Tests poll with sleeps in 8 copies. MicrophoneTests has no deadline and can hang CI for 25 min. | `apps/native/EchoPawTests/MicrophoneTests.swift:32` | One shared `waitUntil` plus `.timeLimit` | concurrency, tests, duplicates |
 | L41 | Low | UI-test isolation is opt-in per test. A missing env var hits your real Keychain. | `apps/native/EchoPawUITests/WorkspaceTests.swift:16` | One launch helper; fail closed in DEBUG | tests, duplicates |
-| L42 | Low | Test runs leave 81 plists in `~/Library/Preferences` and share the real Debug window frame | `apps/native/EchoPawUITests/WorkspaceTests.swift:13` | Remove domains in teardown; reset frames | tests, xcode-project |
+| L42 | Low | Test runs leave plists in `~/Library/Preferences` and share the real Debug window frame | `apps/native/EchoPawUITests/WorkspaceTests.swift:13` | Remove domains in teardown; reset frames | tests, xcode-project |
 | L43 | Low | The reset test writes to the real login Keychain and skips cleanup on failure | `apps/native/EchoPawTests/EchoPawResetTests.swift:20` | Clean up in `defer`; use an in-memory store | tests |
 | L44 | Low | The credential URLSession is built 3 ways, Twitch's lacks the hardening, and redirect blocking is untested | `Services/Connections/ProviderKeyVerification.swift:19` | One factory; add URLProtocol tests | tests, duplicates |
 | L45 | Low | Status tests assert only the error type, so wrong mappings pass | `apps/native/EchoPawTests/ProviderKeysTests.swift:158` | Assert exact cases | tests |
@@ -206,7 +206,7 @@ App paths are relative to `apps/native/EchoPaw/`. Docs paths shortened from `app
 | L48 | Low (P) | The slow-test fix was never timed, and the fallback still types a path | `apps/native/EchoPawUITests/WorkspaceTests.swift:340` | Run it on HEAD and time it | claims |
 | L49 | Low | Hardened runtime and the mic entitlement apply only to Release, and CI never checks them | `apps/native/EchoPaw.xcodeproj/project.pbxproj:303` | Assert entitlements and the runtime flag in CI | xcode-project, security-packguard |
 | L50 | Low | The default scheme and the README command run all 10 UI tests, which take over the mouse | `apps/native/EchoPaw.xcodeproj/xcshareddata/xcschemes/EchoPaw.xcscheme:15` | Add a test plan or `-only-testing:EchoPawTests` | xcode-project |
-| L51 | Low (P) | CI pins Xcode 26.6, local is 27.2, and no doc names a minimum version | `.github/workflows/ci.yml:60` | Align the versions and document them | xcode-project, brand-docs |
+| L51 | Low (P) | CI pins Xcode 26.6, newer local Xcode versions differ, and no doc names a minimum version | `.github/workflows/ci.yml:60` | Align the versions and document them | xcode-project, brand-docs |
 | L52 | Low | The ad hoc test build has no Gatekeeper or permission-reset instructions | `.github/workflows/ci.yml:104` | Document "Open Anyway" | xcode-project |
 | L53 | Low (P) | Product > Profile builds hardened Release, so Allocations may not attach | `apps/native/EchoPaw.xcodeproj/project.pbxproj:301` | Add a Profile config | xcode-project |
 | L54 | Low (P) | The "EchoPaw Dev" name is invisible on macOS | `apps/native/EchoPaw.xcodeproj/project.pbxproj:285` | Set the Debug `PRODUCT_NAME` | xcode-project |
@@ -238,7 +238,7 @@ App paths are relative to `apps/native/EchoPaw/`. Docs paths shortened from `app
 | N13 | Nit | Some API surface is unused | `Services/Capture/MascotWindow.swift:21` | Delete it | duplicates |
 | N14 | Nit | Dead-code stripping is off | `apps/native/EchoPaw.xcodeproj/project.pbxproj:161` | Set `DEAD_CODE_STRIPPING` | xcode-project |
 | N15 | Nit | Compilation caching and eager linking are off | `apps/native/EchoPaw.xcodeproj/project.pbxproj:246` | Optional; benchmark first | xcode-project |
-| N16 | Nit | The README is off the house format | `README.md:1` | Apply mrdw-readme | brand-docs |
+| N16 | Nit | The README is off the house format | `README.md:1` | Apply the MrDemonWolf README format | brand-docs |
 | N17 | Nit | Design-system examples and the screenshot are stale | `apps/docs/src/components/DesignSystemExamples.astro:34` | Update the label; retake the screenshot | brand-docs |
 | N18 | Nit (P) | Welcome statuses "Working" and "Coming" are unclear | `Views/Onboarding/OnboardingView.swift:16` | Plainer status text | uiux |
 | N19 | Nit | The -16 dBFS threshold comment describes the deleted tone | `Services/Audio/PreviewAudio.swift:132` | Update the comment | gap-1 |
@@ -254,29 +254,27 @@ Lower confidence instead: 18 items shown here are marked (P). Their code paths a
 
 The claims lens compared stated progress with the repo and GitHub runs. The gaps were CI never finishing the December 1 UI fixes (M1), runs cancelling each other (M2), a header template that wrote dates the check rejects (M10) and a stale design-system doc (M11). The platform targets, window limits, test counts, header and token checks, and GitHub secret scanning matched their descriptions.
 
-## Coverage and skills used
+## Coverage
 
 All lenses were read-only. Nothing was built, launched or run as a UI test. The docs site was not rebuilt.
 
-| Lens | Skills loaded | Notes |
-| --- | --- | --- |
-| swiftui | swiftui-pro, swiftui-expert-skill | All views read in full. Invalidation counts not measured. |
-| concurrency | swift-concurrency-pro | URLSession cancellation proven with a scratch harness. Decode cost measured. |
-| tests | swift-testing-pro, swift-testing-expert | All 9 test files read. Tests not run. |
-| security-creds | security-audit | No secrets in git. No live Twitch check. |
-| security-packguard | security-audit | Import hardening strong. 16-bit decode probed. |
-| logic | code-review | All Services read. No reachable crashes found. |
-| standards-spec | code-review | Header, token and icon checks pass. Docs build not run. |
-| duplicates | audit-duplicates | Token and asset usage grepped. |
-| xcode-project | xcode-project-analyzer, spm-build-analysis | No Swift packages, so spm-build-analysis had nothing to check. |
-| appstore-privacy | app-store-review-audit, gdpr-compliance | A privacy manifest is not required on macOS. |
-| brand-docs | mrdw-brand-guidelines, mrdw-readme | Contrast and cost math recomputed and correct. |
-| uiux | uiux-review | Contrast measured from a screenshot. VoiceOver not run. |
-| claims | none | Stated progress compared with the repo and GitHub runs. |
-| gap-1 audio routing | code-review, swift-concurrency-pro | Silent probes at volume 0. Mid-playback device removal not tested. |
-| gap-2 provider APIs | code-review, security-audit | Primary docs fetched 2026-12-02. No paid or live account calls. |
-
-**Skills that failed to load:** none.
+| Lens | Notes |
+| --- | --- |
+| swiftui | All views read in full. Invalidation counts not measured. |
+| concurrency | URLSession cancellation proven with a scratch harness. Decode cost measured. |
+| tests | All 9 test files read. Tests not run. |
+| security-creds | No secrets in git. No live Twitch check. |
+| security-packguard | Import hardening strong. 16-bit decode probed. |
+| logic | All Services read. No reachable crashes found. |
+| standards-spec | Header, token and icon checks pass. Docs build not run. |
+| duplicates | Token and asset usage grepped. |
+| xcode-project | No Swift packages to analyze. |
+| appstore-privacy | A privacy manifest is not required on macOS. |
+| brand-docs | Contrast and cost math recomputed and correct. |
+| uiux | Contrast measured from a screenshot. VoiceOver not run. |
+| claims | Stated progress compared with the repo and GitHub runs. |
+| gap-1 audio routing | Silent probes at volume 0. Mid-playback device removal not tested. |
+| gap-2 provider APIs | Primary docs fetched 2026-12-02. No paid or live account calls. |
 
 **Not checked anywhere:** a full `xcodebuild`, UI tests on HEAD, `bun run check` and `bun run build` (the baseline logs are pending), OBS or Mac mini hardware, live Twitch and provider accounts, VoiceOver and Voice Control.
 
