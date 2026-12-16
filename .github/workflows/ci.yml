@@ -102,14 +102,15 @@ jobs:
             echo "No UI test result bundle, so there are no tour screenshots."
             exit 0
           fi
+          mkdir -p "$exported"
           xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported"
           mkdir -p "$tour"
           # Xcode suggests names such as tour-dark-default-01-dashboard_0_<UUID>.png, so keep the part before the _.
-          shots='def tour: .suggestedHumanReadableName | startswith("tour-");
+          shots='def tour: (.suggestedHumanReadableName // "") | startswith("tour-");
             def file: (.suggestedHumanReadableName | capture("^(?<name>tour-[a-z0-9-]+)").name) + ".png";'
           jq -r "$shots"' .[].attachments[] | select(tour) | [.exportedFileName, file] | @tsv' "$exported/manifest.json" |
             while IFS=$'\t' read -r exported_file file; do cp "$exported/$exported_file" "$tour/$file"; done
-          jq "$shots"' [.[] | {testIdentifier, attachments: [.attachments[] | select(tour) | . + {fileName: file}]}
+          jq "$shots"' [.[] | {testIdentifier, attachments: [.attachments[] | select(tour) | {fileName: file, timestamp}]}
             | select(.attachments | length > 0)]' "$exported/manifest.json" > "$tour/manifest.json"
           echo "Kept $(find "$tour" -name 'tour-*.png' | wc -l | tr -d ' ') tour screenshots."
       - name: Save UI tour screenshots
