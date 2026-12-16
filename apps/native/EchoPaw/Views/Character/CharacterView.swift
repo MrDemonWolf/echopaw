@@ -10,7 +10,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct CharacterView: View {
+    /// The narrowest Character page that shows the inspector beside the stage. The workspace collapses the inspector
+    /// below it without resizing the window, and keeps the streamer's choice for when the page grows. It is the
+    /// inspector and its divider, 273 points, plus the stage column's own minimum, 405 points, which the still-off row
+    /// sets when each part's state and button take a line, measured offscreen on macOS 27.0.1 on 2026-12-16, rounded
+    /// up. 680 is also the page at the old 864-point minimum window on the macOS 26 runner, where CI checked this
+    /// layout, and it stays under the 740-point minimum window, so hiding the sidebar always makes room.
+    nonisolated static let inspectorMinimumPageWidth: CGFloat = 680
+
     @Bindable var session: PreviewSession
+    /// Whether the inspector shows. The workspace passes the streamer's choice only while the page has room for it.
     @Binding var inspector: Bool
     /// Opens the Output page when the selected output is missing.
     var chooseOutput: (() -> Void)? = nil

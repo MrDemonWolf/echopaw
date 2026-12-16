@@ -9,6 +9,7 @@
 import AppKit
 import SwiftUI
 import Testing
+import os
 @testable import EchoPaw
 
 /// The workspace window sizes to its content, and its split view takes each column's minimum from a zero size proposal.
@@ -21,8 +22,14 @@ struct WorkspaceLayoutTests {
         case savedCharacter, audioError, both
     }
 
-    /// The detail column's width at the minimum window size with the sidebar shown.
+    /// The detail column's width at the minimum window size with the sidebar shown. The Character inspector is
+    /// collapsed there, so a page with the inspector only has to fit `CharacterView.inspectorMinimumPageWidth`.
     private static let detailWidth = EP.workspaceMinWidth - EP.sidebarWidth
+
+    /// The narrowest page a Character layout gets: the threshold with the inspector, the minimum window without it.
+    private static func characterPageWidth(inspector: Bool) -> CGFloat {
+        inspector ? CharacterView.inspectorMinimumPageWidth : detailWidth
+    }
 
     @Test("Dashboard notices fit the minimum window", arguments: Notice.allCases)
     func dashboardNoticesFit(_ notice: Notice) throws {
@@ -47,7 +54,7 @@ struct WorkspaceLayoutTests {
         let minimum = Self.minimumSize(of: CharacterView(session: fixture.session, inspector: .constant(inspector)),
                                        in: fixture)
         #expect(minimum.height <= EP.workspaceMinHeight)
-        #expect(minimum.width <= Self.detailWidth)
+        #expect(minimum.width <= Self.characterPageWidth(inspector: inspector))
     }
 
     enum StoppedPage: String, CaseIterable, Sendable {
@@ -73,11 +80,12 @@ struct WorkspaceLayoutTests {
             Self.minimumSize(of: CharacterView(session: session, inspector: .constant(false)), in: fixture)
         }
         #expect(minimum.height <= EP.workspaceMinHeight)
-        #expect(minimum.width <= Self.detailWidth)
+        #expect(minimum.width <= Self.characterPageWidth(inspector: page == .characterWithInspector))
     }
 
     /// After Resume the still-off row lists all three parts, each with a button, and the OBS hint wraps. It takes the
-    /// banner's place, so it must fit the minimum window too.
+    /// banner's place, so it must fit the minimum window too. Beside the inspector it is the widest content, and it
+    /// sets `CharacterView.inspectorMinimumPageWidth`.
     @Test("The still-off row fits the minimum window", arguments: StoppedPage.allCases)
     func stillOffRowFits(_ page: StoppedPage) throws {
         let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
@@ -97,7 +105,7 @@ struct WorkspaceLayoutTests {
             Self.minimumSize(of: CharacterView(session: session, inspector: .constant(false)), in: fixture)
         }
         #expect(minimum.height <= EP.workspaceMinHeight)
-        #expect(minimum.width <= Self.detailWidth)
+        #expect(minimum.width <= Self.characterPageWidth(inspector: page == .characterWithInspector))
     }
 
     /// Dashboard fills the eyebrow and detail lines and Character leaves them empty, so the shared header must keep its
@@ -190,14 +198,19 @@ struct WorkspaceLayoutTests {
 
     /// A streamer reaches for Emergency stop by habit, so it must not move between pages. Until the final check on
     /// 2026-12-16 the Character inspector toggle came after it and took its place at the trailing end. SwiftUI fills
-    /// the toolbar of a window that is never shown, as it does the app's, so this measures the real toolbar items.
-    @Test("Emergency stop is the last toolbar item, in one place, on every workspace page")
-    func emergencyStopKeepsItsPlace() async throws {
+    /// the toolbar of a window that is never shown, as it does the app's, so this measures the real toolbar items. At
+    /// the minimum window the Character inspector is collapsed, so its toggle offers Show Inspector there.
+    @Test("Emergency stop is the last toolbar item, in one place, on every workspace page",
+          arguments: [(EP.workspaceMinWidth, "Show Inspector"), (940, "Hide Inspector")])
+    func emergencyStopKeepsItsPlace(windowWidth: CGFloat, inspectorTitle: String) async throws {
         let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
         defer { fixture.remove() }
         var places = [WorkspacePage: CGRect]()
         for page in [WorkspacePage.dashboard, .character] + WorkspacePage.settings {
-            let items = try await Self.toolbarItems(on: page, in: fixture)
+            // The inspector toggle settles once the page has measured its width.
+            let items = try await Self.toolbarItems(on: page, width: windowWidth, in: fixture) { items in
+                page != .character || items.contains { $0.label == inspectorTitle }
+            }
             guard !items.isEmpty else {
                 withKnownIssue("SwiftUI filled no toolbar in a window that is never shown on this macOS") {
                     Issue.record("No toolbar items on \(page.rawValue)")
@@ -208,7 +221,7 @@ struct WorkspaceLayoutTests {
             #expect(stop.label == "Emergency stop", "The last item on \(page.rawValue) is \(stop.label)")
             places[page] = stop.frame
             if page == .character {
-                #expect(items.contains { $0.label == "Hide Inspector" }, "Character keeps its inspector toggle")
+                #expect(items.contains { $0.label == inspectorTitle }, "Character offers \(inspectorTitle)")
             }
         }
         let dashboard = try #require(places[.dashboard])
@@ -217,24 +230,130 @@ struct WorkspaceLayoutTests {
         }
     }
 
-    /// The workspace at the minimum size in a window that is never shown, with services that refuse the network and
-    /// the microphone. Returns each toolbar item that has a view, in toolbar order, with its frame in the window.
-    private static func toolbarItems(on page: WorkspacePage, in fixture: Fixture) async throws
-        -> [(label: String, frame: CGRect)] {
+    /// Before 2026-12-16 the inspector toggle sat just before the microphone stop, so when listening stopped, the
+    /// toggle slid into the stop's place under the second click of a double click. A control that comes and goes now
+    /// leads the trailing group, so the items after it stay put (design review round 2, C2).
+    @Test("The microphone stop comes and goes without moving the toolbar items after it", arguments: [true, false])
+    func microphoneStopMovesNothing(onCharacter: Bool) async throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        let page = onCharacter ? WorkspacePage.character : .dashboard
+        let quiet = try await Self.toolbarItems(on: page, width: 940, in: fixture)
+        guard !quiet.isEmpty else {
+            withKnownIssue("SwiftUI filled no toolbar in a window that is never shown on this macOS") {
+                Issue.record("No toolbar items on \(page.rawValue)")
+            }
+            return
+        }
+        // Starting, held there by an access request that never answers, which is enough to show the stop button.
+        let mic = LocalMicrophone(authorize: { await Self.neverAnswers() }, authorizeSpeech: { false },
+                                  permissions: { .unknown }, discoverInputs: { [] }, preferences: fixture.preferences,
+                                  worker: NoCapture()) { _ in }
+        mic.startListening(followsVoice: true)
+        defer { mic.stop() }
+        try #require(mic.state == .starting)
+        let stopTitle = ListeningButton.variant(for: mic.state).title
+        let listening = try await Self.toolbarItems(on: page, width: 940, mic: mic, in: fixture) { items in
+            items.contains { $0.label == stopTitle }
+        }
+
+        // Toolbar spacers carry no label.
+        let primary = listening.filter { !$0.label.isEmpty && $0.label != "Hide Sidebar" }
+        #expect(primary.first?.label == stopTitle, "The microphone stop leads the trailing items: \(primary.map(\.label))")
+        for item in quiet where !item.label.isEmpty && item.label != "Hide Sidebar" {
+            let moved = listening.first { $0.label == item.label }
+            #expect(moved?.frame == item.frame, "\(item.label) moved from \(item.frame) to \(String(describing: moved?.frame))")
+        }
+    }
+
+    /// The inspector collapses by itself where the page is narrower than its threshold and comes back where it is
+    /// wider, and the window keeps its size through every change. The hosting controller here reports its minimum
+    /// size, as the app's content-sized window does, so a page that needed more width than the window has would grow
+    /// the window, as an offscreen probe of a 600-point window showed on 2026-12-16. The sidebar collapses the way the
+    /// sidebar button does it, through AppKit. The still-off row is the widest content beside the inspector.
+    @Test("The inspector collapses below its threshold without resizing the window")
+    func inspectorCollapsesWithoutResizing() async throws {
+        let fixture = try Fixture(unreadableCharacter: false, missingOutput: false)
+        defer { fixture.remove() }
+        #expect(CharacterView.inspectorMinimumPageWidth > Self.detailWidth,
+                "At the minimum window the inspector is collapsed beside the sidebar")
+        #expect(CharacterView.inspectorMinimumPageWidth <= EP.workspaceMinWidth,
+                "Hiding the sidebar always makes room for the inspector")
+
+        try await Self.withWorkspace(on: .character, width: EP.workspaceMinWidth, reportsMinimumSize: true,
+                                     in: fixture) { window, frameView in
+            try await Self.waitForToolbar(of: window, in: frameView) { $0.contains("Show Inspector") }
+            try await Self.settle(frameView)
+            // The window takes the content's minimum size, so the workspace minimum is the token.
+            let size = window.frame.size
+            #expect(size.width == EP.workspaceMinWidth)
+            let sidebar = try #require(Self.sidebarItem(in: frameView), "The workspace has an AppKit sidebar item")
+            sidebar.collapseBehavior = .useConstraints
+            sidebar.isCollapsed = true
+            try await Self.waitForToolbar(of: window, in: frameView) { $0.contains("Hide Inspector") }
+            #expect(window.frame.size == size, "Hiding the sidebar kept the window size")
+
+            fixture.session.emergencyStop()
+            fixture.session.resume()
+            try await Self.settle(frameView)
+            #expect(window.frame.size == size, "The still-off row beside the inspector kept the window size")
+            #expect(window.contentMinSize.width == EP.workspaceMinWidth)
+
+            sidebar.isCollapsed = false
+            try await Self.waitForToolbar(of: window, in: frameView) { $0.contains("Show Inspector") }
+            #expect(window.frame.size == size, "Showing the sidebar collapsed the inspector and kept the window size")
+            #expect(window.contentMinSize.width == EP.workspaceMinWidth)
+        }
+        try await Self.withWorkspace(on: .character, width: 940, in: fixture) { window, view in
+            try await Self.waitForToolbar(of: window, in: view) { $0.contains("Hide Inspector") }
+        }
+    }
+
+    /// Every toolbar item that has a view, in toolbar order, once `ready` accepts them. Each frame is measured from the
+    /// window's top trailing corner, where the trailing items are pinned, because the toolbar can arrive after the
+    /// window takes its size and make one window 52 points taller than another (2026-12-16).
+    private static func toolbarItems(on page: WorkspacePage, width: CGFloat, mic: LocalMicrophone? = nil,
+                                     in fixture: Fixture,
+                                     until ready: @escaping ([(label: String, frame: CGRect)]) -> Bool = { _ in true })
+        async throws -> [(label: String, frame: CGRect)] {
+        try await withWorkspace(on: page, width: width, mic: mic, in: fixture) { window, frameView in
+            var items = [(label: String, frame: CGRect)]()
+            for _ in 0..<50 {
+                frameView.layoutSubtreeIfNeeded()
+                let corner = CGPoint(x: frameView.bounds.maxX, y: frameView.bounds.maxY)
+                items = (window.toolbar?.items ?? []).compactMap { item in
+                    item.view.map { view in
+                        let frame = frameView.convert(view.bounds, from: view)
+                        return (item.label, CGRect(x: corner.x - frame.maxX, y: corner.y - frame.maxY,
+                                                   width: frame.width, height: frame.height))
+                    }
+                }
+                if items.contains(where: { $0.label == "Emergency stop" && $0.frame.width > 0 }), ready(items) { break }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            return items
+        }
+    }
+
+    /// The workspace in a window that is never shown, with services that refuse the network and the microphone. The
+    /// window carries the workspace identifier, so the sidebar button would find it as it finds the app's.
+    private static func withWorkspace<Result>(on page: WorkspacePage, width: CGFloat, mic: LocalMicrophone? = nil,
+                                              reportsMinimumSize: Bool = false, in fixture: Fixture,
+                                              _ body: (NSWindow, NSView) async throws -> Result) async throws -> Result {
         let store = OfflineSecretStore()
         let offline: @Sendable (URLRequest) async throws -> Int = { _ in throw URLError(.notConnectedToInternet) }
-        let mic = LocalMicrophone(authorize: { false }, authorizeSpeech: { false }, permissions: { .unknown },
-                                  discoverInputs: { [] }, preferences: fixture.preferences) { _ in }
+        let mic = mic ?? LocalMicrophone(authorize: { false }, authorizeSpeech: { false }, permissions: { .unknown },
+                                         discoverInputs: { [] }, preferences: fixture.preferences) { _ in }
         let keys = ProviderKeys(store: store, verification: ProviderKeyVerification(perform: offline),
                                 rehearsal: BrainRehearsal { _ in throw URLError(.notConnectedToInternet) })
         let twitch = TwitchConnections(store: store, clientID: "eptestclient", defaults: fixture.preferences,
                                        api: TwitchOAuth { _ in throw URLError(.notConnectedToInternet) },
                                        pollSleep: { _ in try await Task.sleep(for: .seconds(3600)) })
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: EP.workspaceMinWidth,
-                                                  height: EP.workspaceMinHeight),
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: EP.workspaceMinHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        window.identifier = NSUserInterfaceItemIdentifier(DashboardView.windowID)
         window.toolbarStyle = .unified
         let controller = NSHostingController(rootView: DashboardView(
             session: fixture.session, mic: mic, destination: .constant(page), isResetting: false, resetApp: {}
@@ -244,24 +363,51 @@ struct WorkspaceLayoutTests {
             // Never started, so it registers no system-wide shortcut.
             .environment(StopShortcut(preferences: fixture.preferences) {})
             .defaultAppStorage(fixture.preferences))
-        controller.sizingOptions = []
+        controller.sizingOptions = reportsMinimumSize ? .minSize : []
         controller.sceneBridgingOptions = .all
         window.contentViewController = controller
+        // Setting the controller sizes the window to the view, so set the width again.
+        window.setContentSize(CGSize(width: width, height: EP.workspaceMinHeight))
         defer {
             window.contentViewController = nil
             window.close()
         }
         let frameView = try #require(window.contentView?.superview, "The window has no frame view")
-        var items = [(label: String, frame: CGRect)]()
-        for _ in 0..<50 {
+        return try await body(window, frameView)
+    }
+
+    /// Waits for the toolbar labels to satisfy `ready`, and fails if they never do.
+    private static func waitForToolbar(of window: NSWindow, in frameView: NSView,
+                                       until ready: ([String]) -> Bool) async throws {
+        for _ in 0..<100 {
             frameView.layoutSubtreeIfNeeded()
-            items = (window.toolbar?.items ?? []).compactMap { item in
-                item.view.map { (item.label, frameView.convert($0.bounds, from: $0)) }
-            }
-            if items.contains(where: { $0.label == "Emergency stop" && $0.frame.width > 0 }) { break }
+            if ready((window.toolbar?.items ?? []).map(\.label)) { return }
             try await Task.sleep(for: .milliseconds(20))
         }
-        return items
+        Issue.record("The toolbar reads \((window.toolbar?.items ?? []).map(\.label))")
+    }
+
+    /// A few layout passes and run loop turns, for observation and late layout.
+    private static func settle(_ frameView: NSView) async throws {
+        for _ in 0..<10 {
+            frameView.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// The workspace's AppKit sidebar item, as the sidebar button finds it.
+    private static func sidebarItem(in view: NSView) -> NSSplitViewItem? {
+        if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
+           controller.splitViewItems.first?.behavior == .sidebar {
+            return controller.splitViewItems.first
+        }
+        return view.subviews.lazy.compactMap(sidebarItem).first
+    }
+
+    /// An access request that stays open until the test stops the microphone.
+    private static func neverAnswers() async -> Bool {
+        try? await Task.sleep(for: .seconds(3600))
+        return false
     }
 
     /// Lays out the real control row buttons under a stage that takes the height left over, as the Dashboard does, in
@@ -372,6 +518,17 @@ private actor OfflineSecretStore: ConnectionSecretStore {
     func read(_ account: String) -> Data? { items[account] }
     func write(_ data: Data, account: String) { items[account] = data }
     func remove(_ account: String) { items.removeValue(forKey: account) }
+}
+
+/// Stands in for the capture session, so no test here can open the microphone.
+private struct NoCapture: MicrophoneCapture {
+    func start(id: String, mode: MicrophoneMode, allowed: OSAllocatedUnfairLock<Bool>,
+               notify: @escaping @Sendable (MicrophoneEvent) -> Void) {
+        Issue.record("A layout test started microphone capture")
+    }
+
+    func stop() {}
+    func setPlaying(_ value: Bool) {}
 }
 
 /// Holds the frame a view reported from `onGeometryChange`.

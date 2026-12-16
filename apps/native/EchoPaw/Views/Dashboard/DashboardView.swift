@@ -54,11 +54,17 @@ struct DashboardView: View {
     @Binding var destination: WorkspacePage
     let isResetting: Bool
     let resetApp: () async throws -> Void
+    /// The streamer's choice. The inspector shows only while the page also has room for it, see `showsInspector`.
     @SceneStorage("characterInspector") private var inspector = true
     @State private var columns: NavigationSplitViewVisibility = .all
     /// Set on toggle and synced from `columns`, which SwiftUI updates when AppKit collapses the item, as on a divider drag.
     /// Do not write `columns` on the AppKit path, because that resizes the window.
     @State private var sidebarCollapsed = false
+    /// Whether the detail column is at least `CharacterView.inspectorMinimumPageWidth` wide, measured on every page so
+    /// Character knows on arrival. False until the first layout, so the inspector never makes a page wider than the
+    /// window it opens in. It changes only when the width crosses the threshold, so a live resize does not redraw the
+    /// page on every frame.
+    @State private var hasRoomForInspector = false
 
     var body: some View {
         // Follow WolfWave Settings: keep the toggle in the detail toolbar during sidebar collapse.
@@ -73,6 +79,9 @@ struct DashboardView: View {
         } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: Bool.self) { $0.size.width >= CharacterView.inspectorMinimumPageWidth } action: {
+                    hasRoomForInspector = $0
+                }
                 .navigationTitle(destination.rawValue)
                 .toolbar {
                     // The View menu owns Control-Command-S and Control-Command-I, so these buttons carry no shortcut.
@@ -83,15 +92,29 @@ struct DashboardView: View {
                             .accessibilityLabel(sidebarTitle)
                             .accessibilityIdentifier("workspace.sidebarToggle")
                     }
-                    // Primary action items line up in the order written (offscreen window, macOS 27.0.1, 2026-12-16),
-                    // so the inspector toggle comes first and Emergency stop is the last item, in one place, on every
-                    // page. A streamer who reaches for the stop by habit never toggles the inspector instead. The
-                    // toggle gets its own item, so a layout control does not share a capsule with the safety action.
+                    // Primary action items line up in the order written at the trailing end (offscreen window, macOS
+                    // 27.0.1, 2026-12-16), so Emergency stop is the last item, in one place, on every page, and a
+                    // streamer who reaches for it by habit never presses another control. An item that comes and goes
+                    // sits first: the others are pinned to the trailing end, so when it goes, nothing slides into its
+                    // place. Until 2026-12-16 the inspector toggle sat just before the microphone stop, so when
+                    // listening stopped it slid into the stop's place, under the second click of a double click
+                    // (design review round 2, C2). Each item gets its own capsule, so a layout control does not share
+                    // one with a safety action.
+                    if mic.state != .off {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(ListeningButton.variant(for: mic.state).title, systemImage: "mic.fill", action: mic.stop)
+                                .labelStyle(.iconOnly)
+                                .help(ListeningButton.stopHelp)
+                        }
+                        if #available(macOS 26, *) {
+                            ToolbarSpacer(.fixed, placement: .primaryAction)
+                        }
+                    }
                     if destination == .character {
                         ToolbarItem(placement: .primaryAction) {
                             Button(inspectorTitle, systemImage: "sidebar.trailing", action: toggleInspector)
                                 .labelStyle(.iconOnly)
-                                .help(inspectorTitle + " (⌃⌘I)")
+                                .help(inspectorHelp)
                                 .accessibilityLabel(inspectorTitle)
                                 .accessibilityIdentifier("workspace.inspectorToggle")
                         }
@@ -101,12 +124,7 @@ struct DashboardView: View {
                     }
                     // Emergency stop never turns into Resume, so a fast double click cannot stop and then resume.
                     // Resume lives in the stopped banner and the Session menu.
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        if mic.state != .off {
-                            Button(ListeningButton.variant(for: mic.state).title, systemImage: "mic.fill", action: mic.stop)
-                                .labelStyle(.iconOnly)
-                                .help(ListeningButton.stopHelp)
-                        }
+                    ToolbarItem(placement: .primaryAction) {
                         Button("Emergency stop", systemImage: "stop.circle", action: session.emergencyStop)
                             .labelStyle(.titleAndIcon)
                             .disabled(session.isStopped)
@@ -136,13 +154,50 @@ struct DashboardView: View {
     }
 
     private var sidebarTitle: String { sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar" }
-    private var inspectorTitle: String { inspector ? "Hide Inspector" : "Show Inspector" }
 
+    /// Below `CharacterView.inspectorMinimumPageWidth` the inspector collapses by itself and the stage takes the page,
+    /// without resizing the window. The streamer's choice stays saved, so the inspector comes back when the page grows.
+    private var showsInspector: Bool { inspector && hasRoomForInspector }
+    private var inspectorTitle: String { showsInspector ? "Hide Inspector" : "Show Inspector" }
+    private var inspectorHelp: String {
+        inspectorTitle + " (⌃⌘I)" + (showsInspector || hasRoomForInspector ? "" : ". " + Self.sidebarMakesRoom)
+    }
+
+    /// Help for Show Inspector on a page too narrow for it beside the sidebar.
+    static let sidebarMakesRoom = "The sidebar hides to make room."
+
+    /// Below the threshold the stage and the inspector do not both fit beside the sidebar, so showing the inspector
+    /// hides the sidebar, through the same AppKit path as the sidebar button, which keeps the window size. Covering
+    /// the stage was ruled out because the inspector would hide Change character and the stopped banner's Resume, and
+    /// a narrower stage because the still-off row needs 296 points there and would get 283 at the minimum window on
+    /// the macOS 26 runner (measured 2026-12-16). Showing the sidebar again collapses the inspector by the same rule.
     private func toggleInspector() {
-        inspector.toggle()
+        guard !showsInspector else {
+            inspector = false
+            return
+        }
+        inspector = true
+        if !hasRoomForInspector { setSidebarCollapsed(true) }
     }
 
     private func toggleSidebar() {
+        setSidebarCollapsed(!(sidebarItem?.isCollapsed ?? (columns == .detailOnly)))
+    }
+
+    private func setSidebarCollapsed(_ collapsed: Bool) {
+        if let sidebar = sidebarItem {
+            sidebar.collapseBehavior = .useConstraints
+            sidebar.isCollapsed = collapsed
+            sidebarCollapsed = sidebar.isCollapsed
+        } else {
+            columns = collapsed ? .detailOnly : .all
+            sidebarCollapsed = collapsed
+        }
+    }
+
+    /// The workspace window's AppKit sidebar item, which collapses inside the window without resizing it. Nil if
+    /// SwiftUI stops hosting the split view this way, and then the toggles fall back to `columns`.
+    private var sidebarItem: NSSplitViewItem? {
         func splitController(in view: NSView) -> NSSplitViewController? {
             if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
                controller.splitViewItems.first?.behavior == .sidebar { return controller }
@@ -151,15 +206,9 @@ struct DashboardView: View {
             }
             return nil
         }
-        if let view = NSApp.windows.first(where: { $0.identifier?.rawValue == Self.windowID })?.contentView,
-           let sidebar = splitController(in: view)?.splitViewItems.first {
-            sidebar.collapseBehavior = .useConstraints
-            sidebar.isCollapsed.toggle()
-            sidebarCollapsed = sidebar.isCollapsed
-        } else {
-            columns = columns == .detailOnly ? .all : .detailOnly
-            sidebarCollapsed = columns == .detailOnly
-        }
+        guard let view = NSApp.windows.first(where: { $0.identifier?.rawValue == Self.windowID })?.contentView
+        else { return nil }
+        return splitController(in: view)?.splitViewItems.first
     }
 
     private var sidebar: some View {
@@ -189,7 +238,8 @@ struct DashboardView: View {
                                  tryTalk: { destination = .microphone },
                                  openCharacter: { destination = .character })
             case .character:
-                CharacterView(session: session, inspector: $inspector, chooseOutput: { destination = .audio })
+                CharacterView(session: session, inspector: Binding(get: { showsInspector }, set: { inspector = $0 }),
+                              chooseOutput: { destination = .audio })
             case .audio: AudioPreferences(session: session)
             case .microphone:
                 Form { MicrophonePreferences(mic: mic, session: session, chooseOutput: { destination = .audio }) }
@@ -318,10 +368,13 @@ struct PlaybackControlRow<Buttons: View>: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: EP.space3) {
+                // Fixed, so the stack cannot squeeze the buttons onto two lines beside the status.
                 buttons
+                    .fixedSize()
                 Spacer(minLength: EP.space2)
                 statusLabel(alignment: .trailing)
             }
+            // Here the buttons get the page width, and `ControlLines` wraps them where one line does not fit it.
             VStack(alignment: .leading, spacing: EP.space2) {
                 buttons
                 statusLabel(alignment: .leading)
@@ -355,7 +408,7 @@ struct SessionPlaybackButtons: View {
     @Environment(LocalMicrophone.self) private var mic: LocalMicrophone?
 
     var body: some View {
-        HStack(spacing: EP.space2) {
+        ControlLines(spacing: EP.space2) {
             TalkingButton(session: session)
             MuteSpeechButton(session: session)
             // Listening is the start-of-stream action, so it sits here as well as on Microphone (design review
@@ -372,7 +425,50 @@ struct SessionPlaybackButtons: View {
             }
         }
         .controlSize(.large)
-        .fixedSize()
+    }
+}
+
+/// Lays its buttons out on one line where they fit, and otherwise on two lines, the first half on top, each button at
+/// its own width. At the 740-point minimum window the Dashboard's four buttons need 573 points on one line and the
+/// page has 524 on the macOS 26 runner (design review round 2, C2), so they take two lines there: Play sample line
+/// and Mute speech, then Start listening and Try Talk…. The buttons keep steady widths, so the row picks one layout
+/// for a page width and keeps it. Never more than two lines, so the zero size proposal the split view measures gives
+/// a known height rather than one button per line.
+struct ControlLines: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let lines = lines(of: sizes, width: proposal.width)
+        let width = lines.map { lineWidth(sizes[$0]) }.max() ?? 0
+        let heights = lines.map { sizes[$0].map(\.height).max() ?? 0 }
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(lines.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        var y = bounds.minY
+        for line in lines(of: sizes, width: proposal.width) {
+            let height = sizes[line].map(\.height).max() ?? 0
+            var x = bounds.minX
+            for index in line {
+                subviews[index].place(at: CGPoint(x: x, y: y + (height - sizes[index].height) / 2),
+                                      proposal: ProposedViewSize(sizes[index]))
+                x += sizes[index].width + spacing
+            }
+            y += height + spacing
+        }
+    }
+
+    /// One line when no width is given or one line fits it, otherwise two.
+    private func lines(of sizes: [CGSize], width: CGFloat?) -> [Range<Int>] {
+        guard sizes.count > 1, let width, lineWidth(sizes[...]) > width else { return [sizes.indices] }
+        let split = (sizes.count + 1) / 2
+        return [0..<split, split..<sizes.count]
+    }
+
+    private func lineWidth(_ sizes: ArraySlice<CGSize>) -> CGFloat {
+        sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(sizes.count - 1, 0))
     }
 }
 

@@ -55,7 +55,7 @@ Visible session states include Preview, Ready and Session active. Show connectio
 
 ## Interaction and accessibility
 
-- Use native controls with labels, current values and visible focus. Keep tab order meaningful through sidebar, heading, fields and actions. On a narrow window collapse the sidebar and keep all commands available through the menu.
+- Use native controls with labels, current values and visible focus. Keep tab order meaningful through sidebar, heading, fields and actions. On a narrow window collapse the sidebar and keep all commands available through the menu. Since December 16, 2026, the workspace is at least 740 points wide. Below 680 points of page, the Character inspector collapses by itself without resizing the window, and showing it again hides the sidebar to make room. The toolbar button and the View menu still reach it.
 - Use standard Command-Comma for Settings and app-menu shortcuts for stop, mute, pause, and preview after conflict testing. Since December 16, 2026, **General** offers one optional stop-only shortcut that works from any app. It is off by default and never resumes or unmutes. Provide a button and menu command for every critical operation.
 - Pair indicators with plain text such as **Mic off**, **Listening locally**, **Speech muted**, and **Cloud checks unavailable**. Never rely on color, animation, or audio alone. Visual metering can update continuously while VoiceOver announces meaningful changes only.
 - Make click targets at least 28 × 28 pt in custom controls. Check light/dark palettes, Increase Contrast, Reduce Motion, Full Keyboard Access, VoiceOver and Voice Control. Keep critical copy visible as text scales and the app window shrinks.

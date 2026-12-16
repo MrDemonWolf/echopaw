@@ -23,7 +23,7 @@ enum EP {
     static let space3: CGFloat = 12
     static let space4: CGFloat = 16
     static let space6: CGFloat = 24
-    static let workspaceMinWidth: CGFloat = 864
+    static let workspaceMinWidth: CGFloat = 740
     static let workspaceMinHeight: CGFloat = 544
     static let workspaceMaxWidth: CGFloat = 1440
     static let workspaceMaxHeight: CGFloat = 896
